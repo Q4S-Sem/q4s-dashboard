@@ -108,6 +108,7 @@ const HUB_LIST: NavHub[] = [
       // Geen `exact`: de zijbalk kiest altijd de MEEST SPECIFIEKE treffer, dus
       // het dossier (/facturatie/<plaatsing>/<week>) laat hier netjes "Week
       // verwerken" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
+      { href: "/facturatie/deze-week", label: "Deze week", icon: CalendarClock },
       { href: "/facturatie", label: "Week verwerken", icon: Wand2, badge: "verwerken" },
       { href: "/facturatie/verkoop", label: "Verkoopfacturen", icon: Receipt, badge: "facturen" },
       { href: "/facturatie/inkoop", label: "Inkoopfacturen", icon: Wallet, badge: "ontvangen" },

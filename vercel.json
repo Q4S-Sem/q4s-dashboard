@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["fra1"],
-  "git": { "deploymentEnabled": { "main": true, "*": false } },
+  "git": { "deploymentEnabled": { "main": true, "v2": true, "*": false } },
   "ignoreCommand": "git diff --quiet ${VERCEL_GIT_PREVIOUS_SHA:-HEAD^} HEAD -- . ':(exclude)tests' ':(exclude)*.md'",
   "crons": [
     {

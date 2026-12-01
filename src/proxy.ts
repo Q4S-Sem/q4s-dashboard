@@ -12,10 +12,19 @@ import { db } from "@/lib/db";
  *     PDF-/download-routes onder (app). Schrijfacties (POST) checken daarbij of
  *     de gebruiker nog actief is; lezen leunt op de cookie + de layout.
  */
+// v2 = het nieuwe dashboard naast het live dashboard, op dezelfde database.
+// Tot de bewuste overstap mag v2 NIETS wijzigen: alleen lezen + inloggen.
+// Pas weghalen als v2 het live dashboard vervangt.
+const ALLEEN_LEZEN = true;
+
 export async function proxy(request: NextRequest) {
   const pad = request.nextUrl.pathname;
+  const lezen = request.method === "GET" || request.method === "HEAD";
+  if (ALLEEN_LEZEN && !lezen && pad !== "/login") {
+    return new NextResponse("Nieuw dashboard (v2) is alleen-lezen", { status: 403, headers: { "Cache-Control": "no-store" } });
+  }
+  if (pad.startsWith("/api")) return NextResponse.next();
   if (isAuthRequired() && !isOpenbaar(pad)) {
-    const lezen = request.method === "GET" || request.method === "HEAD";
     const userId = userIdUitCookie(request.cookies.get("q4s_session")?.value, sessionSigningSecret());
     const actief = userId && (lezen || (await nogActief(userId)));
     if (!actief) {
@@ -40,6 +49,6 @@ async function nogActief(userId: string): Promise<boolean> {
 }
 
 export const config = {
-  // Alles behalve statische bestanden en API-routes; die hebben hun eigen auth.
-  matcher: ["/((?!api|_next/static|_next/image|favicon.ico|.*\\.[\\w]+$).*)"],
+  // Alles behalve statische bestanden. API-routes alleen voor de v2-schrijfblokkade; die hebben hun eigen auth.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|.*\\.[\\w]+$).*)"],
 };
