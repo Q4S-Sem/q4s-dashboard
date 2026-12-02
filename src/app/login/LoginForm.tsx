@@ -23,7 +23,6 @@ export function LoginForm() {
           autoComplete="username"
           placeholder="naam@q4s.nl"
           required
-          autoFocus
           className="h-11 px-3.5 text-[15px]"
         />
       </Field>
