@@ -66,11 +66,12 @@ function actiefItem(pathname: string, hub: NavHub): NavItem | null {
   return idx >= 0 ? hub.items[idx] : null;
 }
 
-/** Simpel woordmerk: geen plaatje, gewoon strak "Q4S" met een oranje punt. */
+/** Het Q4S-logo, alleen op de hub (startscherm). */
 function Merk() {
   return (
-    <Link href="/" aria-label="Q4S, alle apps" className="flex shrink-0 items-center gap-1 text-[17px] font-bold tracking-[-0.03em] text-ink-900">
-      Q4S<span className="h-1.5 w-1.5 translate-y-[5px] rounded-full bg-brand-600" />
+    <Link href="/" aria-label="Q4S, alle apps" className="flex shrink-0 items-center rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/logo/cv/q4s-logo.png" alt="Q4S Project Partners" width={900} height={652} className="h-8 w-auto" />
     </Link>
   );
 }
@@ -317,9 +318,8 @@ export function AppShell({
           {/* Altijd vast bovenin (position: fixed), op elke pagina dezelfde 48px hoog:
               pagina's met een eigen balk op `top-12` sluiten er precies onder aan. */}
           <header className="no-print fixed inset-x-0 top-0 z-30 flex h-12 items-center gap-2 border-b border-ink-100 bg-white px-3 sm:gap-3 sm:px-5 min-[900px]:inset-x-2.5 min-[900px]:border-x min-[900px]:border-ink-200">
-              <Merk />
-              <span aria-hidden className="text-[18px] font-light text-ink-200">/</span>
-              <AppKiezer hub={hub} hubs={hubs} />
+              {/* Logo alleen op de hub; in een app staat links direct de app-kiezer. */}
+              {hub ? <AppKiezer hub={hub} hubs={hubs} /> : <Merk />}
               <div className="ml-auto flex items-center gap-1 sm:gap-2">
                 <NieuwKnop access={access} />
                 <TopActies notifications={notifications} user={user} />
