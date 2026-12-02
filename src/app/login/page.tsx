@@ -51,7 +51,7 @@ export default async function LoginPage({
       }
     >
       {melding && (
-        <p role="alert" className="mb-4 rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className="mb-3 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-700">
           {melding}
         </p>
       )}
@@ -69,7 +69,7 @@ export default async function LoginPage({
         <MicrosoftLogo /> Inloggen met Microsoft
       </a>
 
-      <div className="my-6 flex items-center gap-3 text-xs text-ink-400" aria-hidden="true">
+      <div className="my-4 flex items-center gap-3 text-xs text-ink-400" aria-hidden="true">
         <span className="h-px flex-1 bg-ink-200" />
         of met e-mail
         <span className="h-px flex-1 bg-ink-200" />

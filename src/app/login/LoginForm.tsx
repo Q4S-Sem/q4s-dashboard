@@ -11,7 +11,7 @@ export function LoginForm() {
   const [state, action] = useActionState(login, emptyFormState);
 
   return (
-    <form action={action} className="space-y-5">
+    <form action={action} className="space-y-4">
       {state.error && (
         <p className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>
       )}
@@ -38,7 +38,7 @@ export function LoginForm() {
       </Field>
       <SubmitButton
         size="lg"
-        className="mt-2 h-11 w-full text-[15px]"
+        className="mt-1 h-11 w-full text-[15px]"
         pendingLabel="Bezig met inloggen…"
       >
         Inloggen <ArrowRight className="h-4 w-4" />

@@ -61,36 +61,36 @@ export function AuthShell({
         </div>
       </div>
 
-      <main className="relative flex flex-1 items-center justify-center px-5 py-10">
+      <main className="relative flex flex-1 items-center justify-center px-5 py-5">
         <div className="animate-fade-up w-full max-w-[420px]">
-          <div className="overflow-hidden rounded-xl border border-ink-200 bg-white p-7 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_16px_40px_rgba(16,24,40,0.08)] sm:p-9">
+          <div className="overflow-hidden rounded-xl border border-ink-200 bg-white p-7 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_16px_40px_rgba(16,24,40,0.08)] sm:px-9 sm:py-7">
             {/* Merk ín de kaart: logo als kopregel, met een dunne oranje accentlijn bovenaan. */}
-            <div aria-hidden className="-mx-7 -mt-7 mb-7 h-1 bg-brand-600 sm:-mx-9 sm:-mt-9" />
-            <div className="mb-7 flex items-center border-b border-ink-100 pb-6">
+            <div aria-hidden className="-mx-7 -mt-7 mb-6 h-1 bg-brand-600 sm:-mx-9" />
+            <div className="mb-5 flex items-center border-b border-ink-100 pb-5">
               {logoSrc ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={logoSrc} alt="Q4S Project Partners" className="h-11 w-auto rounded-md object-contain" />
+                <img src={logoSrc} alt="Q4S Project Partners" className="h-9 w-auto rounded-md object-contain" />
               ) : (
                 <span className="flex h-11 w-11 items-center justify-center rounded-md bg-ink-900 text-sm font-bold text-white">Q4S</span>
               )}
             </div>
-            <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-ink-900">{title}</h1>
-            <p className="mt-1.5 text-[14px] text-ink-500">{subtitle}</p>
-            <div className="mt-7">{children}</div>
+            <h1 className="text-[22px] font-semibold tracking-[-0.02em] text-ink-900">{title}</h1>
+            <p className="mt-1 text-[14px] text-ink-500">{subtitle}</p>
+            <div className="mt-5">{children}</div>
             {footer && (
-              <div className="mt-6 border-t border-ink-100 pt-5 text-center text-[13px] leading-relaxed text-ink-500">
+              <div className="mt-5 border-t border-ink-100 pt-4 text-center text-[13px] leading-relaxed text-ink-500">
                 {footer}
               </div>
             )}
           </div>
 
-          <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-ink-400">
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-ink-400">
             <Lock className="h-3.5 w-3.5" /> Beveiligde verbinding · alleen voor Q4S-medewerkers
           </p>
         </div>
       </main>
 
-      <footer className="relative flex items-center justify-between px-6 pb-6 text-xs text-ink-400">
+      <footer className="relative flex items-center justify-between px-6 pb-4 text-xs text-ink-400">
         <span>© {year} Q4S Project Partners</span>
         <span className="inline-flex items-center gap-1.5">
           <Globe className="h-3.5 w-3.5" /> NL
