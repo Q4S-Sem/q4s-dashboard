@@ -19,18 +19,15 @@ export default async function LoginPage({
 
   return (
     <AuthShell
-      title="Inloggen"
-      subtitle="Log in met je Q4S-werkaccount."
+      title="Welkom terug"
+      subtitle="Log in op het Q4S-dashboard met je werkaccount."
       footer={
-        <span className="text-sm leading-relaxed text-ink-500">
-          <Link
-            href="/wachtwoord-vergeten"
-            className="font-semibold text-ink-800 underline-offset-2 hover:text-ink-900 hover:underline"
-          >
-            Wachtwoord vergeten?
-          </Link>{" "}
-          — je krijgt een e-mail om een nieuw wachtwoord in te stellen. Alleen voor Q4S-medewerkers.
-        </span>
+        <Link
+          href="/wachtwoord-vergeten"
+          className="font-medium text-brand-700 underline-offset-2 hover:underline"
+        >
+          Wachtwoord vergeten?
+        </Link>
       }
     >
       {reset === "1" && (
@@ -44,7 +41,7 @@ export default async function LoginPage({
       {!authRequired() && (
         <Link
           href="/"
-          className="mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-ink-50"
+          className="mt-3 flex h-11 items-center justify-center gap-1.5 rounded-md border border-ink-200 bg-white px-4 py-2.5 text-sm font-medium text-ink-700 transition-colors hover:bg-ink-50"
         >
           Doorgaan zonder inloggen <ArrowRight className="h-4 w-4" />
         </Link>

@@ -76,6 +76,8 @@
   /* Auth-scherm (login) — een gloed die schuin van links-boven naar
      rechts-onder door het zwarte vak drijft, plus een zachte entrance. */
   --animate-diagonal-glow: diagonal-glow 14s ease-in-out infinite;
+  /* Auth-scherm — de werkplek-iconen zweven rustig rond de inlogkaart. */
+  --animate-float-y: float-y 7s ease-in-out infinite;
   --animate-fade-up: fade-up 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
   /* Kaart-entrance — subtiel opkomen bij het laden (Studio Admin-signatuur). */
   --animate-card-in: card-in 0.4s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -193,6 +195,11 @@
     transform: translate3d(-30%, -30%, 0) scale(0.9);
     opacity: 0.35;
   }
+}
+
+@keyframes float-y {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-14px); }
 }
 
 @keyframes fade-up {
