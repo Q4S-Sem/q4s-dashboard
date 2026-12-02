@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, LogOut, ChevronRight, ChevronsUpDown, LayoutGrid, Check, Sparkles, Plus } from "lucide-react";
+import { Menu, X, LogOut, ChevronRight, ChevronsUpDown, LayoutGrid, Check, Sparkles, Plus, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   hubForPath,
@@ -15,14 +15,13 @@ import {
   type NavItem,
   type UserAccess,
 } from "./nav";
-import { ConnectionStatus } from "./connection-status";
+import { useOnline } from "./online-status";
 import { NotificationCenter } from "./notification-center";
 import { AskAi, ASK_AI_EVENT } from "./ask-ai";
 import { Avatar } from "./ui/avatar";
 import { AppIcon, type AppIconName } from "./ui/app-icon";
 import { buttonVariants } from "./ui/button";
 import type { Notifications } from "@/lib/notifications";
-import { logout } from "@/app/login/actions";
 
 // ---------------------------------------------------------------------------
 // App-schil (v2): een grijze werkbank met links een zijbalk die ÓP die
@@ -30,7 +29,7 @@ import { logout } from "@/app/login/actions";
 // paneel dat op de werkbank zweeft. Bovenin de zijbalk de werkplek-wisselaar
 // met daaronder één primaire "+ Nieuw"-knop; daaronder het menu van die
 // werkplek en onderaan wie er is ingelogd. Het paneel heeft een dunne bovenbalk
-// (broodkruimel + verbinding + AI-hulp + meldingen). Zo zie je altijd waar je
+// (broodkruimel + AI-hulp + meldingen + account). Home is de hub: geen zijbalk. Zo zie je altijd waar je
 // bent en kom je met één klik in een andere werkplek.
 // ---------------------------------------------------------------------------
 
@@ -225,7 +224,7 @@ const NIEUW_ITEMS: { href: string; label: string; ico: AppIconName }[] = [
   { href: "/klanten/nieuw", label: "Klant", ico: "building" },
 ];
 
-function NieuwKnop({ access, onNavigate }: { access: UserAccess | null; onNavigate?: () => void }) {
+function NieuwKnop({ access, onNavigate, compact = false }: { access: UserAccess | null; onNavigate?: () => void; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useSluitBuiten(open, () => setOpen(false));
   const items = NIEUW_ITEMS.filter((it) => canAccessPath(it.href, access));
@@ -236,20 +235,23 @@ function NieuwKnop({ access, onNavigate }: { access: UserAccess | null; onNaviga
   };
 
   return (
-    <div ref={ref} className="relative mt-2">
+    <div ref={ref} className={compact ? "relative" : "relative mt-2"}>
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className={buttonVariants({ className: "w-full" })}
+        className={buttonVariants({ size: compact ? "sm" : undefined, className: compact ? "rounded-full px-3.5" : "w-full" })}
       >
         <Plus className="h-4 w-4" /> Nieuw
       </button>
       {open && (
         <div
           role="menu"
-          className="animate-dialog-in absolute inset-x-0 top-full z-50 mt-1 rounded-xl border border-ink-200 bg-white p-1 shadow-[0_12px_32px_rgb(16_24_40/0.14)]"
+          className={cn(
+            "animate-dialog-in absolute top-full z-50 mt-1 rounded-xl border border-ink-200 bg-white p-1 shadow-[0_12px_32px_rgb(16_24_40/0.14)]",
+            compact ? "right-0 w-64" : "inset-x-0",
+          )}
         >
           {items.map((it) => (
             <Link
@@ -276,14 +278,12 @@ function Zijbalk({
   hubs,
   badges,
   access,
-  user,
   onNavigate,
 }: {
   hub: NavHub | null;
   hubs: NavHub[];
   badges?: Record<string, number>;
   access: UserAccess | null;
-  user?: { name: string; role: string } | null;
   onNavigate?: () => void;
 }) {
   return (
@@ -301,26 +301,82 @@ function Zijbalk({
           <HubLijst hubs={hubs} onNavigate={onNavigate} />
         )}
       </nav>
-      {user && (
-        <div className="flex items-center gap-2.5 border-t border-ink-200 px-3 py-2.5">
-          <Avatar name={user.name} size="sm" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-[13px] font-semibold text-ink-900">{user.name}</p>
-            <p className="truncate text-[11px] text-ink-400">{user.role === "ADMIN" ? "Beheerder" : "Gebruiker"}</p>
+    </>
+  );
+}
+
+const ICONKNOP =
+  "grid h-9 w-9 place-items-center rounded-full text-ink-500 transition-colors hover:bg-ink-100 hover:text-ink-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200";
+
+/** Avatar rechtsboven met online-stipje; klik = wie je bent, Alle apps en uitloggen. */
+function GebruikerMenu({ user }: { user: { name: string; role: string } }) {
+  const [open, setOpen] = useState(false);
+  const ref = useSluitBuiten(open, () => setOpen(false));
+  const online = useOnline();
+  return (
+    <div ref={ref} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        aria-label={`Account van ${user.name}`}
+        className="relative ml-1 rounded-full transition-shadow hover:ring-4 hover:ring-ink-100 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-brand-200"
+      >
+        <Avatar name={user.name} size="sm" />
+        <span
+          title={online ? "Online" : "Offline: wijzigingen worden niet opgeslagen"}
+          className={cn("absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full ring-2 ring-white", online ? "bg-emerald-500" : "bg-red-500")}
+        />
+      </button>
+      {open && (
+        <div
+          role="menu"
+          className="animate-dialog-in absolute right-0 top-full z-50 mt-2 w-64 rounded-xl border border-ink-200 bg-white p-1 shadow-[0_12px_32px_rgb(16_24_40/0.14)]"
+        >
+          <div className="flex items-center gap-3 px-2.5 py-2.5">
+            <Avatar name={user.name} size="md" />
+            <div className="min-w-0">
+              <p className="truncate text-[13.5px] font-semibold text-ink-900">{user.name}</p>
+              <p className="truncate text-[12px] text-ink-500">{user.role === "ADMIN" ? "Beheerder" : "Gebruiker"}</p>
+            </div>
           </div>
-          <form action={logout}>
-            <button
-              type="submit"
-              title="Uitloggen"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-md text-ink-400 transition-colors hover:bg-ink-200/60 hover:text-ink-900"
-            >
-              <LogOut className="h-4 w-4" />
-              <span className="sr-only">Uitloggen</span>
-            </button>
-          </form>
+          <div className="my-1 h-px bg-ink-100" />
+          <Link href="/" role="menuitem" onClick={() => setOpen(false)} className={cn(ITEM, ITEM_UIT)}>
+            <LayoutGrid className="h-4 w-4 text-ink-400" /> Alle apps
+          </Link>
+          {/* GET-route: werkt ook in het alleen-lezen v2. */}
+          <a href="/api/auth/logout" role="menuitem" className={cn(ITEM, ITEM_UIT)}>
+            <LogOut className="h-4 w-4 text-ink-400" /> Uitloggen
+          </a>
         </div>
       )}
-    </>
+    </div>
+  );
+}
+
+/** Rechtsboven, op elke pagina: offline-waarschuwing (alleen als nodig) · AI-hulp · meldingen · account. */
+function TopActies({ notifications, user }: { notifications?: Notifications; user?: { name: string; role: string } | null }) {
+  const online = useOnline();
+  return (
+    <div className="ml-auto flex shrink-0 items-center gap-1">
+      {!online && (
+        <span className="mr-1 inline-flex items-center gap-1.5 rounded-full bg-red-50 px-2.5 py-1 text-[12px] font-semibold text-red-700">
+          <WifiOff className="h-3.5 w-3.5 animate-pulse" /> Offline
+        </span>
+      )}
+      <button
+        type="button"
+        onClick={() => window.dispatchEvent(new Event(ASK_AI_EVENT))}
+        title="AI-hulp: stel een vraag over het dashboard"
+        aria-label="AI-hulp"
+        className={ICONKNOP}
+      >
+        <Sparkles className="h-[18px] w-[18px]" />
+      </button>
+      {notifications && <NotificationCenter data={notifications} />}
+      {user && <GebruikerMenu user={user} />}
+    </div>
   );
 }
 
@@ -346,35 +402,39 @@ export function AppShell({
   const hub = rawHub && (access === null || hubs.some((h) => h.href === rawHub.href)) ? rawHub : null;
   const pagina = hub ? actiefItem(pathname, hub) : null;
   const hubStart = hub ? (hub.start ?? hub.href) : "/";
+  // Home = de hub met alle apps: geen zijbalk, het logo staat linksboven.
+  const isHome = pathname === "/";
 
   return (
     <div className="q4s-werkbank min-h-screen bg-canvas">
       {/* Zijbalk (desktop) — staat ÓP de grijze werkbank: geen eigen vlak, geen rand. */}
+      {!isHome && (
       <aside className="no-print hidden min-[900px]:fixed min-[900px]:inset-y-0 min-[900px]:left-0 min-[900px]:z-30 min-[900px]:flex min-[900px]:w-[248px] min-[900px]:flex-col">
-        <Zijbalk hub={hub} hubs={hubs} badges={badges} access={access} user={user} />
+        <Zijbalk hub={hub} hubs={hubs} badges={badges} access={access} />
       </aside>
+      )}
 
       {/* Zijbalk (mobiel, als lade) — dezelfde inhoud */}
-      {open && (
+      {open && !isHome && (
         <div className="no-print fixed inset-0 z-40 min-[900px]:hidden">
           <div className="animate-overlay-in absolute inset-0 bg-black/40" onClick={() => setOpen(false)} />
           <aside className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-canvas shadow-[0_0_50px_rgb(16_24_40/0.18)]">
-            <Zijbalk hub={hub} hubs={hubs} badges={badges} access={access} user={user} onNavigate={() => setOpen(false)} />
+            <Zijbalk hub={hub} hubs={hubs} badges={badges} access={access} onNavigate={() => setOpen(false)} />
           </aside>
         </div>
       )}
 
-      <div className="q4s-paneel-wrap min-[900px]:pl-[248px]">
+      <div className={cn("q4s-paneel-wrap", !isHome && "min-[900px]:pl-[248px]")}>
         {/* 10px marge rondom het paneel; op een telefoon loopt het paneel door tot de rand. */}
-        <div className="q4s-paneel-wrap min-[900px]:py-2.5 min-[900px]:pr-2.5">
+        <div className={cn("q4s-paneel-wrap min-[900px]:py-2.5 min-[900px]:pr-2.5", isHome && "min-[900px]:pl-2.5")}>
           <div className="q4s-paneel min-h-screen bg-white min-[900px]:min-h-[calc(100vh-20px)] min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-ink-200">
             {/* Bovenbalk: waar je bent (werkplek › pagina) + status en meldingen */}
-            <header className="no-print sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-ink-100 bg-white/95 px-3 backdrop-blur sm:px-5 min-[900px]:rounded-t-xl">
+            <header className={cn("no-print sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-ink-100 bg-white/95 px-3 backdrop-blur sm:px-5 min-[900px]:rounded-t-xl", isHome && "h-14 border-transparent")}>
               <button
                 type="button"
                 aria-label={open ? "Menu sluiten" : "Menu openen"}
                 onClick={() => setOpen((o) => !o)}
-                className="rounded-md p-1.5 text-ink-600 transition-colors hover:bg-ink-100 min-[900px]:hidden"
+                className={cn("rounded-md p-1.5 text-ink-600 transition-colors hover:bg-ink-100 min-[900px]:hidden", isHome && "hidden")}
               >
                 {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
               </button>
@@ -392,23 +452,14 @@ export function AppShell({
                     )}
                   </>
                 ) : (
-                  <span className="font-semibold text-ink-900">Alle apps</span>
+                  <Link href="/" className="flex items-center gap-2.5" aria-label="Q4S, alle apps">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src="/logo/cv/q4s-logo.png" alt="Q4S Project Partners" width={900} height={652} className="h-8 w-auto" />
+                  </Link>
                 )}
               </nav>
-              {/* Rechtsboven één knoppengroep: verbinding · AI-hulp · meldingen. */}
-              <div className="ml-auto flex h-8 shrink-0 items-stretch divide-x divide-ink-200 rounded-md border border-ink-200 bg-white">
-                <ConnectionStatus />
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new Event(ASK_AI_EVENT))}
-                  title="AI-hulp: stel een vraag over het dashboard"
-                  className="inline-flex items-center gap-1.5 px-2.5 text-[12px] font-medium text-ink-600 transition-colors hover:bg-brand-50 hover:text-brand-700"
-                >
-                  <Sparkles className="h-4 w-4" />
-                  <span className="hidden sm:inline">AI-hulp</span>
-                </button>
-                {notifications && <NotificationCenter data={notifications} />}
-              </div>
+              {isHome && <NieuwKnop access={access} compact />}
+              <TopActies notifications={notifications} user={user} />
             </header>
 
             <main className="w-full px-4 py-6 sm:px-6 lg:px-8">{children}</main>

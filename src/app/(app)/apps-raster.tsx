@@ -30,7 +30,7 @@ export function AppsRaster({ apps }: { apps: AppTegel[] }) {
     <div>
       <div
         className={cn(
-          "grid grid-cols-[repeat(auto-fill,minmax(140px,1fr))] gap-x-3 gap-y-5",
+          "grid grid-cols-2 gap-x-3 gap-y-6 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6",
           spelen && "icons-play",
         )}
       >
@@ -61,7 +61,7 @@ export function AppsRaster({ apps }: { apps: AppTegel[] }) {
         ))}
       </div>
 
-      <div className="mt-4 flex justify-end">
+      <div className="mt-6 flex justify-center">
         <button
           type="button"
           onClick={() => setSpelen((s) => !s)}

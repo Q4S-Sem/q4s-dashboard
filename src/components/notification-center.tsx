@@ -71,21 +71,20 @@ export function NotificationCenter({ data }: { data: Notifications }) {
   const { groups, urgent } = data;
 
   return (
-    <div ref={rootRef} className="relative h-full">
+    <div ref={rootRef} className="relative">
       <button
         type="button"
         onClick={() => setOpen((o) => !o)}
         aria-label={`Meldingen${urgent > 0 ? ` (${urgent})` : ""}`}
         aria-haspopup="menu"
         className={cn(
-          "inline-flex h-full items-center gap-1.5 px-2.5 text-[12px] font-medium transition-colors",
-          open ? "bg-ink-100 text-ink-900" : "text-ink-600 hover:bg-ink-50 hover:text-ink-900",
+          "relative grid h-9 w-9 place-items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200",
+          open ? "bg-ink-100 text-ink-900" : "text-ink-500 hover:bg-ink-100 hover:text-ink-900",
         )}
       >
-        <Bell className="h-4 w-4" />
-        <span className="hidden sm:inline">Meldingen</span>
+        <Bell className="h-[18px] w-[18px]" />
         {urgent > 0 && (
-          <span className="inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-sm bg-red-500 px-1 text-[10px] font-semibold tabular-nums text-white">
+          <span className="absolute -right-0.5 -top-0.5 inline-flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-brand-600 px-1 text-[10px] font-semibold tabular-nums text-white ring-2 ring-white">
             {urgent > 99 ? "99+" : urgent}
           </span>
         )}
@@ -94,7 +93,7 @@ export function NotificationCenter({ data }: { data: Notifications }) {
       {open && (
         <div
           role="menu"
-          className="absolute right-0 top-full z-50 mt-2 w-[24rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-md border border-ink-200 bg-white shadow-2xl"
+          className="animate-dialog-in absolute right-0 top-full z-50 mt-2 w-[24rem] max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-xl border border-ink-200 bg-white shadow-[0_12px_32px_rgb(16_24_40/0.14)]"
         >
           {/* Kop: titel links, aantal nieuw rechts. */}
           <div className="flex items-center justify-between gap-3 border-b border-ink-100 px-5 py-3.5">
