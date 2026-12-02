@@ -68,6 +68,20 @@ Rapportage) move under a "Meer" menu inside Facturatie; nothing is deleted.
   click on *Verstuur* / *SEPA-batch*. `KLANTMAIL_UIT` flips to `false` only
   after the owner says "klantmail aan" following a test week.
 
+## Manual override (hard rule, owner 2026-12-01)
+Automation is a shortcut, never the only path. Every automatic step keeps a manual way that
+already exists in the current dashboard (reuse those actions, never remove them):
+| Automatic | Manual fallback (stays) |
+|---|---|
+| Mail intake + split + link to person/week | Manual upload / drag-drop per person and week; re-link a loose upload (`koppelLosseUpload`) |
+| AI extraction of hours, rate, VAT, signature | Every extracted field editable in the dossier (document left, fields right) |
+| Checks auto-approve green weeks | HR can reopen an approved week, approve a red one with a note, or reject (`sendDiscrepancyMail`) |
+| Draft sales invoice from hours × rate | Edit lines/amounts/text before sending (`updateInvoice`), add lines (declaraties), delete draft |
+| SEPA batch / bank import marks paid | "Markeer betaald" / status change by hand (`setReceivedStatus`, `setInvoiceStatus`) |
+| SnelStart push after send | Manual "Naar SnelStart" retry button per invoice |
+Every manual change is logged (who, when, old → new). In the UI: each row with an error shows
+**Aanpassen** next to the error, and each tab has **+ Handmatig toevoegen**.
+
 ## Go-live prerequisites (owner actions, not code)
 1. SnelStart: request B2B API subscription key + client key, put them in Vercel
    env (`SNELSTART_SUBSCRIPTION_KEY`, `SNELSTART_CLIENT_KEY`, ledger ids). We

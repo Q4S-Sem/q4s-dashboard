@@ -174,6 +174,24 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fafbfc}
 @media (max-width:560px){.metrics{grid-template-columns:1fr}.m{border-right:0!important;border-bottom:1px solid var(--line2)}.m:last-child{border-bottom:0}.task .btn span{display:none}.task .btn{padding:0 10px}h1{font-size:22px}.tbar .in{min-width:0;flex:1}}
 .ph-duotone:before{opacity:1!important;color:color-mix(in srgb,currentColor 38%,#fff)}
 .metrics{border-radius:8px}
+.scrim{position:fixed;inset:0;background:rgba(16,24,40,.35);z-index:60;display:none}
+.scrim.open{display:block}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(980px,100%);background:#fff;z-index:61;transform:translateX(101%);transition:transform .25s cubic-bezier(.16,1,.3,1);display:flex;flex-direction:column;border-left:1px solid var(--line)}
+.drawer.open{transform:none}
+.dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line2)}
+.db{flex:1;display:grid;grid-template-columns:1fr 1fr;min-height:0}
+.doc{background:#f5f5f6;padding:18px;overflow:auto;border-right:1px solid var(--line2)}
+.sheet{background:#fff;border:1px solid var(--line);border-radius:6px;padding:18px;font-size:12px;color:var(--ink2);line-height:1.7}
+.sheet .sig{margin-top:14px;height:46px;border:1px dashed var(--bad);border-radius:4px;display:grid;place-items:center;color:var(--bad)}
+.fields{padding:18px;overflow:auto;display:flex;flex-direction:column;gap:12px}
+.f label{display:block;font-size:12px;font-weight:550;color:var(--ink2);margin-bottom:5px}
+.f input,.f select,.f textarea{width:100%;height:34px;border:1px solid var(--line);border-radius:6px;padding:0 10px;font:inherit;background:#fff}
+.f textarea{height:70px;padding:8px 10px;resize:vertical}
+.f input:focus,.f select:focus,.f textarea:focus{outline:2px solid var(--acctint);border-color:var(--acc)}
+.f .was{font-size:11.5px;color:var(--ink3);margin-top:3px}
+.f.err input,.f.err select{border-color:var(--bad);background:var(--badbg)}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line2);flex-wrap:wrap}
+@media (max-width:760px){.db{grid-template-columns:1fr;overflow:auto}.doc{max-height:38vh;border-right:0;border-bottom:1px solid var(--line2)}}
 </style>
 </head>
 <body>
@@ -316,20 +334,21 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fafbfc}
     </div>
     <div class="box" style="margin-top:14px">
       <div class="ftab" data-t="contr">
-        <div class="tbar"><span class="pill warn"><i class="ph-fill ph-warning"></i>2 weken wijken af</span><span style="color:var(--ink3);font-size:12.5px">9 weken klopten en zijn automatisch doorgezet</span></div>
+        <div class="tbar"><span class="pill warn"><i class="ph-fill ph-warning"></i>2 weken wijken af</span><span class="hidem" style="color:var(--ink3);font-size:12.5px">9 weken klopten en zijn automatisch doorgezet</span><div class="sp"></div><button class="btn"><i class="ph ph-arrow-counter-clockwise"></i><span class="hidem">Week heropenen</span></button><button class="btn"><i class="ph ph-plus"></i>Handmatig toevoegen</button></div>
         <table><thead><tr><th>Persoon</th><th>Handtekening</th><th class="hidem">Uren</th><th class="hidem">Tarief</th><th class="hidem">Btw</th><th class="right">Actie</th></tr></thead><tbody>
-          <tr><td><div class="who"><div class="av">JW</div><div>Jan Wink<small>Chane Terminal, 40 u</small></div></div></td><td><span class="chk bad"><i class="ph-fill ph-x-circle"></i>Ontbreekt</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>40 = 40</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>€ 100</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>21%</span></td><td class="right"><button class="btn p"><i class="ph ph-file-magnifying-glass"></i>Open</button></td></tr>
-          <tr><td><div class="who"><div class="av">RH</div><div>Rene Hartman<small>HSM Smulders, 44 u</small></div></div></td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Getekend</span></td><td class="hidem"><span class="chk warn"><i class="ph-fill ph-warning-circle"></i>40 ≠ 44</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>€ 70</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>21%</span></td><td class="right"><button class="btn p"><i class="ph ph-file-magnifying-glass"></i>Open</button></td></tr>
+          <tr><td><div class="who"><div class="av">JW</div><div>Jan Wink<small>Chane Terminal, 40 u</small></div></div></td><td><span class="chk bad"><i class="ph-fill ph-x-circle"></i>Ontbreekt</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>40 = 40</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>€ 100</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>21%</span></td><td class="right"><button class="btn p" data-fix="Jan Wink|Chane Terminal|40|40|100|21|nee"><i class="ph ph-pencil-simple"></i>Aanpassen</button></td></tr>
+          <tr><td><div class="who"><div class="av">RH</div><div>Rene Hartman<small>HSM Smulders, 44 u</small></div></div></td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Getekend</span></td><td class="hidem"><span class="chk warn"><i class="ph-fill ph-warning-circle"></i>40 ≠ 44</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>€ 70</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>21%</span></td><td class="right"><button class="btn p" data-fix="Rene Hartman|HSM Smulders|40|44|70|21|ja"><i class="ph ph-pencil-simple"></i>Aanpassen</button></td></tr>
         </tbody></table>
       </div>
       <div class="ftab" data-t="verst" hidden>
+        <div class="tbar"><span style="color:var(--ink3);font-size:12.5px">Concepten: regels en bedragen zijn aan te passen voor versturen</span><div class="sp"></div><button class="btn"><i class="ph ph-plus"></i>Handmatige factuur</button></div>
         <table><thead><tr><th>Klant</th><th class="hidem">Personen</th><th>Bedrag</th><th class="hidem">Bijlagen</th><th class="right">Actie</th></tr></thead><tbody>
-          <tr><td><div class="who"><span class="ti" style="width:32px;height:32px;font-size:18px"><i class="ph-duotone ph-buildings"></i></span><div>HSM Smulders<small>week 49</small></div></div></td><td class="hidem">3</td><td class="num">€ 11.240</td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-paperclip"></i>3 timesheets</span></td><td class="right"><button class="btn hidem">Bekijk</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Verstuur</button></td></tr>
-          <tr><td><div class="who"><span class="ti" style="width:32px;height:32px;font-size:18px"><i class="ph-duotone ph-buildings"></i></span><div>IMG Tec GmbH<small>btw verlegd</small></div></div></td><td class="hidem">4</td><td class="num">€ 16.900</td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-paperclip"></i>4 timesheets</span></td><td class="right"><button class="btn hidem">Bekijk</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Verstuur</button></td></tr>
+          <tr><td><div class="who"><span class="ti" style="width:32px;height:32px;font-size:18px"><i class="ph-duotone ph-buildings"></i></span><div>HSM Smulders<small>week 49</small></div></div></td><td class="hidem">3</td><td class="num">€ 11.240</td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-paperclip"></i>3 timesheets</span></td><td class="right"><button class="btn hidem"><i class="ph ph-pencil-simple"></i>Bewerk</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Verstuur</button></td></tr>
+          <tr><td><div class="who"><span class="ti" style="width:32px;height:32px;font-size:18px"><i class="ph-duotone ph-buildings"></i></span><div>IMG Tec GmbH<small>btw verlegd</small></div></div></td><td class="hidem">4</td><td class="num">€ 16.900</td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-paperclip"></i>4 timesheets</span></td><td class="right"><button class="btn hidem"><i class="ph ph-pencil-simple"></i>Bewerk</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Verstuur</button></td></tr>
         </tbody></table>
       </div>
       <div class="ftab" data-t="betal" hidden>
-        <div class="tbar"><span style="color:var(--ink3);font-size:12.5px">Gesorteerd op vervaldatum</span><div class="sp"></div><button class="btn ok"><i class="ph ph-bank"></i>SEPA-batch maken</button></div>
+        <div class="tbar"><span style="color:var(--ink3);font-size:12.5px">Gesorteerd op vervaldatum</span><div class="sp"></div><button class="btn"><i class="ph ph-check"></i><span class="hidem">Markeer betaald</span></button><button class="btn ok"><i class="ph ph-bank"></i>SEPA-batch</button></div>
         <table><thead><tr><th>ZZP'er</th><th>Bedrag</th><th>Vervalt</th></tr></thead><tbody>
           <tr><td><div class="who"><div class="av">PR</div>Peter Rosenberg</div></td><td class="num">€ 3.960</td><td><span class="pill bad"><i class="ph-fill ph-warning"></i>3 dagen te laat</span></td></tr>
           <tr><td><div class="who"><div class="av">MS</div>Mikhail Stasevich</div></td><td class="num">€ 3.520</td><td><span class="pill warn">morgen</span></td></tr>
@@ -337,6 +356,7 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fafbfc}
         </tbody></table>
       </div>
       <div class="ftab" data-t="binnen" hidden>
+        <div class="tbar"><span style="color:var(--ink3);font-size:12.5px">Automatisch uit de mailbox. Verkeerd gekoppeld? Upload of koppel het zelf.</span><div class="sp"></div><button class="btn"><i class="ph ph-upload-simple"></i>Handmatig uploaden</button></div>
         <table><thead><tr><th>Persoon</th><th>Timesheet</th><th>Factuur</th></tr></thead><tbody>
           <tr><td>Arend de Jong</td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Binnen</span></td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Binnen</span></td></tr>
           <tr><td>Ben Luijs</td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Binnen</span></td><td><span class="chk warn"><i class="ph-fill ph-clock"></i>Ontbreekt</span></td></tr>
@@ -366,6 +386,25 @@ tbody tr{transition:background .12s}tbody tr:hover{background:#fafbfc}
 </div></div>
 </div>
 
+<div class="scrim" id="scrim"></div>
+<aside class="drawer" id="drawer" aria-label="Handmatig aanpassen">
+  <div class="dh"><span class="ti warn" style="width:30px;height:30px;font-size:17px"><i class="ph-duotone ph-pencil-simple"></i></span><div><b id="dName" style="font-weight:600"></b><div style="font-size:12px;color:var(--ink3)" id="dSub"></div></div><div style="flex:1"></div><button class="iconbtn" id="dClose" aria-label="Sluiten"><i class="ph ph-x"></i></button></div>
+  <div class="db">
+    <div class="doc"><div class="sheet"><b>Urenstaat week 49</b><br>Ma t/m vr, 8 uur per dag<br>Totaal: <b id="dSheet"></b> uur<br>Opdrachtgever: <span id="dClient"></span><div class="sig" id="dSig"><span><i class="ph ph-signature"></i> Geen handtekening gevonden</span></div></div>
+      <div class="sheet" style="margin-top:12px"><b>Factuur ZZP-er</b><br>Uren: <b id="dInv"></b><br>Tarief: &euro; <span id="dRate2"></span><br>Btw: <span id="dVat2"></span>%</div></div>
+    <div class="fields">
+      <div class="pill n" style="align-self:flex-start;white-space:normal"><i class="ph-fill ph-info"></i>Alles wat het systeem heeft uitgelezen kun je hier zelf aanpassen</div>
+      <div class="f"><label for="iSheet">Uren volgens timesheet</label><input id="iSheet"><div class="was">Uitgelezen door het systeem</div></div>
+      <div class="f" id="fInv"><label for="iInv">Uren volgens factuur</label><input id="iInv"><div class="was">Uitgelezen door het systeem</div></div>
+      <div class="f"><label for="iRate">Inkooptarief per uur</label><input id="iRate"></div>
+      <div class="f"><label for="iVat">Btw</label><select id="iVat"><option>21%</option><option>0% (verlegd)</option></select></div>
+      <div class="f" id="fSig"><label for="iSig">Handtekening klant</label><select id="iSig"><option value="nee">Ontbreekt</option><option value="ja">Aanwezig</option><option value="los">Akkoord apart per mail ontvangen</option></select></div>
+      <div class="f"><label for="iNote">Notitie (verplicht bij handmatig akkoord)</label><textarea id="iNote" placeholder="Bijv. akkoord uitvoerder per mail ontvangen op 2 december"></textarea></div>
+      <div style="font-size:12px;color:var(--ink3)"><i class="ph ph-clock-counter-clockwise"></i> Elke wijziging wordt vastgelegd: wie, wanneer, oud en nieuw.</div>
+    </div>
+  </div>
+  <div class="df"><button class="btn"><i class="ph ph-envelope-simple"></i>Afwijzen en mailen</button><button class="btn"><i class="ph ph-floppy-disk"></i>Opslaan</button><button class="btn p"><i class="ph ph-check"></i>Opslaan en akkoord</button></div>
+</aside>
 <script>
 const side=document.getElementById('side'),rolemenu=document.getElementById('rolemenu');
 const C={home:'<b>Home</b>',kand:'Kandidaten <i class="ph ph-caret-right"></i> <b>Beoordelen</b>',plaats:'<b>Plaatsingen</b>',fact:'Facturatie <i class="ph ph-caret-right"></i> <b>Week 49</b>',beheer:'<b>Alle apps</b>'};
@@ -392,6 +431,19 @@ document.querySelectorAll('#ftabs button').forEach(b=>b.onclick=()=>{
   document.querySelectorAll('.ftab').forEach(t=>t.hidden=t.dataset.t!==b.dataset.t);
 });
 const q=new URLSearchParams(location.search).get('v');if(q&&C[q])go(q);
+
+const dr=document.getElementById('drawer'),sc=document.getElementById('scrim');
+function closeD(){dr.classList.remove('open');sc.classList.remove('open')}
+document.getElementById('dClose').onclick=closeD;sc.onclick=closeD;
+document.querySelectorAll('[data-fix]').forEach(b=>b.onclick=()=>{
+  const [n,c,sh,inv,rate,vat,sig]=b.dataset.fix.split('|');
+  dName.textContent=n;dSub.textContent=c+', week 49';dClient.textContent=c;dSheet.textContent=sh;dInv.textContent=inv;dRate2.textContent=rate;dVat2.textContent=vat;
+  iSheet.value=sh;iInv.value=inv;iRate.value='\u20ac '+rate;iSig.value=sig;
+  fInv.classList.toggle('err',sh!==inv);fSig.classList.toggle('err',sig==='nee');
+  dSig.style.display=sig==='nee'?'':'none';
+  dr.classList.add('open');sc.classList.add('open');
+});
+if(new URLSearchParams(location.search).get('fix'))document.querySelector('[data-fix]').click();
 </script>
 </body>
 </html>
