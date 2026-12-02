@@ -18,6 +18,8 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Notifications } from "@/lib/notifications";
+import { opPrioriteit } from "@/lib/meldingen-prio";
+import { AppIcon } from "@/components/ui/app-icon";
 
 // Per categorie: icoon en een korte omschrijving. Monochroom (grijs), zoals de
 // referentielayout — de kleur zit alleen nog in het urgentie-stipje.
@@ -68,7 +70,9 @@ export function NotificationCenter({ data }: { data: Notifications }) {
     };
   }, [open]);
 
-  const { groups, urgent } = data;
+  const { urgent } = data;
+  // Zelfde volgorde als de Meldingen-pagina: belangrijkste bovenaan.
+  const groups = opPrioriteit(data.groups);
 
   return (
     <div ref={rootRef} className="relative">
@@ -114,8 +118,7 @@ export function NotificationCenter({ data }: { data: Notifications }) {
           ) : (
             <ul className="max-h-[26rem] space-y-1 overflow-y-auto p-2">
               {groups.map((g) => {
-                const meta = META[g.key] ?? { icon: Bell, desc: "" };
-                const Icon = meta.icon;
+                const meta = META[g.key] ?? { icon: Bell, desc: g.uitleg };
                 // Urgentie-stip: rood (te laat) > oranje (vandaag) > grijs.
                 const dot = g.late > 0 ? "bg-red-500" : g.today > 0 ? "bg-amber-500" : "bg-ink-300";
                 return (
@@ -125,8 +128,8 @@ export function NotificationCenter({ data }: { data: Notifications }) {
                       onClick={() => setOpen(false)}
                       className="flex items-start gap-3 rounded-md p-3 transition-colors hover:bg-ink-50"
                     >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-ink-100 text-ink-500">
-                        <Icon className="h-[18px] w-[18px]" />
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-ink-100 bg-white">
+                        <AppIcon name={g.icoon} size={22} />
                       </span>
                       <div className="min-w-0 flex-1">
                         <span className="flex items-center gap-1.5">
@@ -146,11 +149,11 @@ export function NotificationCenter({ data }: { data: Notifications }) {
           {/* Voetregel: link naar het volledige overzicht. */}
           <div className="border-t border-ink-100 px-4 py-2.5">
             <Link
-              href="/dashboard"
+              href="/meldingen"
               onClick={() => setOpen(false)}
-              className="flex items-center justify-center gap-1.5 rounded-md py-1.5 text-sm font-medium text-ink-600 transition-colors hover:bg-ink-50 hover:text-ink-900"
+              className="flex items-center justify-center gap-1.5 rounded-md py-1.5 text-sm font-semibold text-brand-700 transition-colors hover:bg-brand-50"
             >
-              <CheckCheck className="h-4 w-4" /> Volledig overzicht op het dashboard
+              <CheckCheck className="h-4 w-4" /> Alle meldingen op prioriteit
             </Link>
           </div>
         </div>
