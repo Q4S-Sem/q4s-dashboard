@@ -311,11 +311,12 @@ export function AppShell({
 
   return (
     <div className="q4s-werkbank min-h-screen bg-canvas">
-      {/* 10px marge rondom het witte paneel; op een telefoon loopt het door tot de rand. */}
-      <div className="q4s-paneel-wrap min-[900px]:p-2.5">
-        <div className="q4s-paneel min-h-screen bg-white min-[900px]:min-h-[calc(100vh-20px)] min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-ink-200">
-          {/* h-12 + sticky: pagina's met een eigen balk op `top-12` sluiten hier precies op aan. */}
-          <header className={cn("no-print sticky top-0 z-20 flex h-12 items-center gap-2 bg-white/95 px-3 backdrop-blur sm:gap-3 sm:px-5 min-[900px]:rounded-t-xl", !hub && "border-b border-ink-100")}>
+      {/* Wit paneel met 10px marge opzij en onder; bovenaan sluit het aan op de vaste balk. */}
+      <div className="q4s-paneel-wrap min-[900px]:px-2.5 min-[900px]:pb-2.5">
+        <div className="q4s-paneel min-h-screen bg-white pt-12 min-[900px]:min-h-[calc(100vh-10px)] min-[900px]:rounded-b-xl min-[900px]:border-x min-[900px]:border-b min-[900px]:border-ink-200">
+          {/* Altijd vast bovenin (position: fixed), op elke pagina dezelfde 48px hoog:
+              pagina's met een eigen balk op `top-12` sluiten er precies onder aan. */}
+          <header className="no-print fixed inset-x-0 top-0 z-30 flex h-12 items-center gap-2 border-b border-ink-100 bg-white px-3 sm:gap-3 sm:px-5 min-[900px]:inset-x-2.5 min-[900px]:border-x min-[900px]:border-ink-200">
               <Merk />
               <span aria-hidden className="text-[18px] font-light text-ink-200">/</span>
               <AppKiezer hub={hub} hubs={hubs} />
