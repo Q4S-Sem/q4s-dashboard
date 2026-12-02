@@ -63,16 +63,21 @@ export function AuthShell({
 
       <main className="relative flex flex-1 items-center justify-center px-5 py-10">
         <div className="animate-fade-up w-full max-w-[420px]">
-          <div className="mb-7 flex justify-center">
-            {logoSrc ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={logoSrc} alt="Q4S Project Partners" className="h-12 w-auto object-contain" />
-            ) : (
-              <span className="text-xl font-bold text-ink-900">Q4S</span>
-            )}
-          </div>
-
-          <div className="rounded-xl border border-ink-200 bg-white p-7 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_16px_40px_rgba(16,24,40,0.08)] sm:p-9">
+          <div className="overflow-hidden rounded-xl border border-ink-200 bg-white p-7 shadow-[0_1px_2px_rgba(16,24,40,0.04),0_16px_40px_rgba(16,24,40,0.08)] sm:p-9">
+            {/* Merk ín de kaart: logo + naam als kopregel, met een dunne oranje accentlijn bovenaan. */}
+            <div aria-hidden className="-mx-7 -mt-7 mb-7 h-1 bg-brand-600 sm:-mx-9 sm:-mt-9" />
+            <div className="mb-7 flex items-center gap-3 border-b border-ink-100 pb-6">
+              {logoSrc ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={logoSrc} alt="Q4S Project Partners" className="h-11 w-auto rounded-md object-contain" />
+              ) : (
+                <span className="flex h-11 w-11 items-center justify-center rounded-md bg-ink-900 text-sm font-bold text-white">Q4S</span>
+              )}
+              <div className="leading-tight">
+                <div className="text-[14px] font-semibold text-ink-900">Q4S Dashboard</div>
+                <div className="text-[12.5px] text-ink-500">Detacheren · Factureren · Groeien</div>
+              </div>
+            </div>
             <h1 className="text-[24px] font-semibold tracking-[-0.02em] text-ink-900">{title}</h1>
             <p className="mt-1.5 text-[14px] text-ink-500">{subtitle}</p>
             <div className="mt-7">{children}</div>
