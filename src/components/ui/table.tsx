@@ -16,10 +16,10 @@ export function Table({
   );
 }
 
-/** Eén tabelkop-stijl voor het hele dashboard (zoals Medewerkers): klein, uppercase, muted.
+/** Eén tabelkop-stijl voor het hele dashboard: 11,5px kapitalen op een ink-50 balk.
  *  `[&_button]`: sorteerknoppen erven anders geen uppercase/tracking (preflight). */
 export const TABEL_KOP =
-  "border-b border-ink-200 bg-ink-50 text-left text-[12px] font-medium text-ink-500 [&_button]:font-medium";
+  "border-b border-ink-100 bg-ink-50 text-left text-[11.5px] font-semibold uppercase tracking-[0.04em] text-ink-500 [&_button]:font-semibold [&_button]:uppercase [&_button]:tracking-[0.04em]";
 
 export function THead({
   className,
@@ -28,8 +28,8 @@ export function THead({
   return (
     <thead
       className={cn(
-        // Studio Admin-stijl kop: kleine uppercase labels, rustig en muted,
-        // op een lichte achtergrond met een dunne onderrand.
+        // Kop zoals in de mockup: kleine kapitalen, rustig en muted, op een
+        // lichte balk met een dunne onderrand.
         TABEL_KOP,
         className,
       )}
@@ -42,7 +42,7 @@ export function TBody({
   className,
   ...props
 }: React.HTMLAttributes<HTMLTableSectionElement>) {
-  return <tbody className={cn("divide-y divide-ink-200/70", className)} {...props} />;
+  return <tbody className={cn("divide-y divide-ink-100", className)} {...props} />;
 }
 
 export function TR({
@@ -53,7 +53,7 @@ export function TR({
   // zich over de héle rij kan uitrekken. Kost niets als je 'm niet gebruikt.
   return (
     <tr
-      className={cn("group relative transition-colors hover:bg-ink-50/80", className)}
+      className={cn("group relative transition-colors hover:bg-ink-50", className)}
       {...props}
     />
   );
@@ -94,7 +94,9 @@ export function TH({
   ...props
 }: React.ThHTMLAttributes<HTMLTableCellElement>) {
   // Spreadsheet-dichtheid: compacte rijen, cijfers op één lijn (tabular-nums).
-  return <th className={cn("h-9 whitespace-nowrap px-4 font-medium", className)} {...props} />;
+  // font-semibold hoort bij TABEL_KOP; zonder deze regel wint `th` met een
+  // lichter gewicht van de thead.
+  return <th className={cn("h-9 whitespace-nowrap px-4 font-semibold", className)} {...props} />;
 }
 
 export function TD({

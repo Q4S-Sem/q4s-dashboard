@@ -5,20 +5,25 @@
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
 
   /* ---------------------------------------------------------------------
-     Merkkleur = zwart/antraciet (#1c1c1e, hover #000000) — hetzelfde
-     zwart-wit als het logo en de factuur. De hele app tekent hierop via
-     `bg-brand-600`, `text-brand-700`, enz.
+     Merkkleur (v2) = Databricks-oranje. De hele app tekent hierop via
+     `bg-brand-600` (primair), `hover:bg-brand-700`, `text-brand-700`,
+     `bg-brand-50` (licht vlak), `ring-brand-200` (focus), enz.
      --------------------------------------------------------------------- */
-  --color-brand-50: #f6f6f7;
-  --color-brand-100: #e7e7e9;
-  --color-brand-200: #c9c9cd;
-  --color-brand-300: #a3a3a9;
-  --color-brand-400: #6f6f77;
-  --color-brand-500: #45454b;
-  --color-brand-600: #1c1c1e; /* primair — inktzwart, als het logo */
-  --color-brand-700: #000000; /* hover */
-  --color-brand-800: #000000;
-  --color-brand-900: #000000;
+  --color-brand-50: #fff4f2;
+  --color-brand-100: #ffe4de;
+  --color-brand-200: #ffc9be; /* focusring */
+  --color-brand-300: #ffa797;
+  --color-brand-400: #ff806b;
+  --color-brand-500: #ff6b53;
+  --color-brand-600: #ff5f46; /* primair */
+  --color-brand-700: #e2412a; /* hover / tekst op licht vlak */
+  --color-brand-800: #b8321f;
+  --color-brand-900: #8f2415;
+
+  /* Lichte icoontint: de tweede kleur van de illustratie-iconen (AppIcon). */
+  --color-accent-light: #ffbcae;
+  /* Grijze werkbank waar het witte paneel op zweeft. */
+  --color-canvas: #f5f5f6;
 
   /* Neutraal koel grijs (zwart · lichtgrijs · wit) — koppen, knoppen, randen,
      zijbalk. 400 blijft leesbaar als tekst (≥4,5:1 op wit). */
@@ -34,16 +39,26 @@
   --color-ink-900: #09090b;
 
   /* ---------------------------------------------------------------------
-     q4s.nl gebruikt vrijwel geen ronde hoeken. We schalen de hele
-     radius-schaal terug, zodat élke bestaande `rounded-lg` / `rounded-xl`
-     meteen de strakke, industriële uitstraling van de site krijgt.
-     `rounded-full` blijft rond — dat houdt pillen, badges en profielfoto's
-     speels.
+     Statuskleuren — bewust GEEN merkkleur: groen/amber/rood moeten op één
+     oogopslag te onderscheiden zijn van het oranje accent. We verschuiven de
+     bestaande Tailwind-tinten naar de waarden uit de mockup, zodat élke
+     bestaande `text-red-600` / `bg-emerald-50` meteen meeschuift (rood wordt
+     donkerder en dus duidelijk anders dan het accent).
      --------------------------------------------------------------------- */
+  --color-emerald-50: #e8f7f0;
+  --color-emerald-600: #12976a;
+  --color-emerald-700: #0d7d58;
+  --color-amber-50: #fef7e0;
+  --color-amber-700: #a16207;
+  --color-red-50: #fdecec;
+  --color-red-600: #c0262d;
+  --color-red-700: #a21f25;
+
   /* ---------------------------------------------------------------------
-     Zacht afgeronde hoeken (~6px) — de tussenweg tussen de strakke Q4S-
-     signatuur en het rondere Studio Admin-dashboard. Elke bestaande
-     `rounded-*` schaalt hierop mee. `rounded-full` blijft rond.
+     Hoeken, teruggeschaald zodat élke bestaande `rounded-*` meteen de v2-maat
+     pakt: kaarten `rounded-lg` = 8px, knoppen en invoervelden `rounded-md` =
+     6px, het zwevende paneel `rounded-xl` = 10px. `rounded-full` blijft rond —
+     dat houdt pillen, badges en profielfoto's speels.
      --------------------------------------------------------------------- */
   --radius-xs: 3px;
   --radius-sm: 4px;
@@ -71,6 +86,15 @@
   --animate-spark-draw: spark-draw 0.9s 0.3s ease-out both;
   /* Dashboard — balkjes (pipeline/top-klanten) schuiven uit bij het laden. */
   --animate-bar-in: bar-in 0.7s 0.25s cubic-bezier(0.22, 1, 0.36, 1) both;
+  /* Alle apps — tegels poppen na elkaar op (delay per tegel, inline gezet). */
+  --animate-tile-pop: tile-pop 0.55s cubic-bezier(0.34, 1.56, 0.64, 1) backwards;
+}
+
+@keyframes tile-pop {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.85);
+  }
 }
 
 @keyframes overlay-in {
@@ -190,7 +214,8 @@
   .animate-overlay-in,
   .animate-dialog-in,
   .animate-spark-draw,
-  .animate-bar-in {
+  .animate-bar-in,
+  .animate-tile-pop {
     animation: none !important;
   }
 }
@@ -201,7 +226,10 @@ body {
 }
 
 body {
-  background: #ffffff; /* witte werkruimte; de zijbalk is lichtgrijs */
+  /* Wit blijft de basis (login, vacature-pagina's, talentpool). De grijze
+     werkbank zet de app-schil zelf (`bg-canvas`), zodat publieke pagina's
+     buiten het dashboard niet meeverkleuren. */
+  background: #ffffff;
   color: #18181b;
   font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
@@ -209,8 +237,8 @@ body {
 
 /* Selectie in merkkleur */
 ::selection {
-  background: #c9c9cd;
-  color: #000000;
+  background: var(--color-brand-100);
+  color: var(--color-brand-800);
 }
 
 /* Subtle, modern scrollbars */
@@ -257,20 +285,20 @@ body {
 
 /* Paginakop / grote getallen */
 @utility q4s-display {
-  font-weight: 700;
-  letter-spacing: -0.01em;
+  font-weight: 600;
+  letter-spacing: -0.02em;
   line-height: 1.15;
   color: var(--color-ink-900);
 }
 
-/* Klikbare kaart: bij hover een iets donkerdere rand en lichtgrijs vlak (vlak, geen schaduw). */
+/* Klikbare kaart: bij hover een licht oranje rand en vlak (vlak, geen schaduw). */
 @utility q4s-hoverable {
   transition:
     border-color 120ms ease,
     background-color 120ms ease;
   &:hover {
-    border-color: var(--color-ink-300);
-    background-color: var(--color-ink-50);
+    border-color: var(--color-brand-200);
+    background-color: var(--color-brand-50);
   }
 }
 
@@ -289,6 +317,19 @@ input[type="number"] {
 @media print {
   body {
     background: #ffffff;
+  }
+  /* De grijze werkbank en het zwevende paneel zijn schermdecoratie: op papier
+     geen grijs vlak, geen rand om de pagina en geen marge van de zijbalk. */
+  .q4s-werkbank {
+    background: #ffffff !important;
+  }
+  .q4s-paneel-wrap,
+  .q4s-paneel {
+    padding: 0 !important;
+    margin: 0 !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    min-height: 0 !important;
   }
   .no-print {
     display: none !important;
@@ -327,6 +368,231 @@ input[type="number"] {
     height: auto !important;
     overflow: visible !important;
     box-shadow: none !important;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+   Illustratie-iconen (`<AppIcon>` uit src/components/ui/app-icon.tsx).
+   Tweekleurig en geometrisch: `.s` = merkkleur, `.l` = lichte icoontint,
+   `.w` = wit detail, `.ln` = lijn (met `.sst`/`.wst`/`.lst` voor de lijnkleur).
+   Alles staat bewust ÍN `.q4s-ico` (de <svg> zelf), zodat deze korte namen
+   nergens anders in de app kunnen botsen.
+
+   Beweging: de animatieklassen zitten op losse onderdelen van het icoon en
+   lopen alleen als het icoon `animate` heeft (`.q4s-ico-anim`) én
+     - het icoon in een `.icons-play`-container staat (blijft lopen), of
+     - er met de muis boven de omliggende `.group` wordt gehangen.
+   `transform-box: fill-box` staat ALLEEN op de bewegende onderdelen: zo rekent
+   `transform-origin` per vorm en niet over de hele viewBox.
+   --------------------------------------------------------------------------- */
+.q4s-ico {
+  display: block;
+  overflow: visible;
+}
+.q4s-ico .s {
+  fill: var(--color-brand-600);
+}
+.q4s-ico .l {
+  fill: var(--color-accent-light);
+}
+.q4s-ico .w {
+  fill: #fff;
+}
+.q4s-ico .ln {
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.q4s-ico .ln.sst {
+  stroke: var(--color-brand-600);
+}
+.q4s-ico .ln.lst {
+  stroke: var(--color-accent-light);
+}
+.q4s-ico .ln.wst {
+  stroke: #fff;
+}
+.q4s-ico :is(.bar, .pl, .lf, .wr, .up, .sp, .fl, .sh, .sw, .dp, .wb) {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.q4s-ico .bar {
+  transform-origin: 50% 100%;
+}
+.q4s-ico .wr {
+  transform-origin: 0 50%;
+}
+.q4s-ico .sw {
+  transform-origin: 50% 0;
+}
+.q4s-ico .wb {
+  transform-origin: 30% 30%;
+}
+.q4s-ico .dr {
+  stroke-dasharray: 30;
+}
+
+@keyframes ico-grow {
+  0%,
+  100% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.55);
+  }
+}
+@keyframes ico-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.2);
+  }
+}
+@keyframes ico-lift {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+@keyframes ico-write {
+  0% {
+    transform: scaleX(0);
+  }
+  45%,
+  100% {
+    transform: scaleX(1);
+  }
+}
+@keyframes ico-draw {
+  0% {
+    stroke-dashoffset: 30;
+  }
+  45%,
+  100% {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes ico-up {
+  0% {
+    transform: translateY(7px);
+    opacity: 0;
+  }
+  25%,
+  70% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateY(-6px);
+    opacity: 0;
+  }
+}
+@keyframes ico-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes ico-fly {
+  0%,
+  100% {
+    transform: translate(0, 0);
+  }
+  50% {
+    transform: translate(4px, -4px);
+  }
+}
+@keyframes ico-shake {
+  0%,
+  55%,
+  100% {
+    transform: rotate(0);
+  }
+  10%,
+  30%,
+  50% {
+    transform: rotate(-9deg);
+  }
+  20%,
+  40% {
+    transform: rotate(9deg);
+  }
+}
+@keyframes ico-swing {
+  0%,
+  100% {
+    transform: rotate(-7deg);
+  }
+  50% {
+    transform: rotate(7deg);
+  }
+}
+@keyframes ico-drop {
+  0%,
+  100% {
+    transform: translateY(-3px);
+  }
+  50% {
+    transform: translateY(3px);
+  }
+}
+@keyframes ico-wob {
+  0%,
+  100% {
+    transform: rotate(0);
+  }
+  50% {
+    transform: rotate(-14deg);
+  }
+}
+
+/* Geen beweging voor wie dat uitzet: de triggers staan alléén in deze query. */
+@media (prefers-reduced-motion: no-preference) {
+  :is(.icons-play, .group:hover) .q4s-ico-anim .bar {
+    animation: ico-grow 2.6s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .pl {
+    animation: ico-pulse 2.4s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .lf {
+    animation: ico-lift 2.4s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .wr {
+    animation: ico-write 3s ease-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .dr {
+    animation: ico-draw 3s ease-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .up {
+    animation: ico-up 2.2s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .sp {
+    animation: ico-spin 9s linear infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .fl {
+    animation: ico-fly 2.2s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .sh {
+    animation: ico-shake 2.4s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .sw {
+    animation: ico-swing 2.6s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .dp {
+    animation: ico-drop 2s ease-in-out infinite;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .wb {
+    animation: ico-wob 2.4s ease-in-out infinite;
+  }
+  /* Broertjes starten na elkaar (balkjes, knooppunten, regels tekst). */
+  :is(.icons-play, .group:hover) .q4s-ico-anim .d2 {
+    animation-delay: 0.3s;
+  }
+  :is(.icons-play, .group:hover) .q4s-ico-anim .d3 {
+    animation-delay: 0.6s;
   }
 }
 

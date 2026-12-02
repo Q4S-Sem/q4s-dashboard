@@ -45,6 +45,7 @@ import {
   Megaphone,
   Share2,
 } from "lucide-react";
+import type { AppIconName } from "./ui/app-icon";
 
 // Single source of truth for navigation — used by the app-launcher (home grid)
 // and the per-app contextual sidebar.
@@ -73,6 +74,8 @@ export type NavHub = {
   /** Waar de tegel op het startscherm naartoe gaat, als dat niet `href` is. */
   start?: string;
   icon: LucideIcon;
+  /** Het illustratie-icoon van deze werkplek (zie `ui/app-icon.tsx`). */
+  illustration: AppIconName;
   items: NavItem[];
 };
 
@@ -88,6 +91,7 @@ const HUB_LIST: NavHub[] = [
     label: "Analytics",
     href: "/dashboard",
     icon: ChartNoAxesCombined,
+    illustration: "rapport",
     items: [
       { href: "/dashboard", label: "Overzicht", icon: LayoutDashboard, exact: true },
       // Geen "Facturatie"-tegel meer: die cijfers staan nu compleet onder
@@ -104,6 +108,7 @@ const HUB_LIST: NavHub[] = [
     label: "Facturatie",
     href: "/facturatie",
     icon: Receipt,
+    illustration: "receipt",
     items: [
       // Geen `exact`: de zijbalk kiest altijd de MEEST SPECIFIEKE treffer, dus
       // het dossier (/facturatie/<plaatsing>/<week>) laat hier netjes "Week
@@ -122,6 +127,7 @@ const HUB_LIST: NavHub[] = [
     label: "Gegevens",
     href: "/klanten",
     icon: Building2,
+    illustration: "building",
     items: [
       { href: "/klanten", label: "Klanten", icon: Building2, section: "Klanten" },
       { href: "/plaatsingen", label: "Plaatsingen", icon: Briefcase, section: "Plaatsingen" },
@@ -135,6 +141,7 @@ const HUB_LIST: NavHub[] = [
     href: "/contracten",
     start: "/contracten/nieuw",
     icon: FileSignature,
+    illustration: "contract",
     items: [
       { href: "/contracten/nieuw", label: "Nieuw contract", icon: Plus },
       { href: "/contracten/blanco", label: "Blanco", icon: FileText },
@@ -145,6 +152,7 @@ const HUB_LIST: NavHub[] = [
     label: "Evaluaties",
     href: "/evaluaties",
     icon: ClipboardCheck,
+    illustration: "clipboard",
     items: [
       { href: "/evaluaties/vcu", label: "VG Evaluatie", icon: ClipboardCheck, section: "Formulieren" },
       { href: "/evaluaties/inlener", label: "Inlener Evaluatie", icon: ClipboardList, section: "Formulieren" },
@@ -154,6 +162,7 @@ const HUB_LIST: NavHub[] = [
     label: "Agenda",
     href: "/agenda",
     icon: CalendarDays,
+    illustration: "agenda",
     items: [
       { href: "/agenda", label: "Kalender", icon: CalendarDays, exact: true },
       { href: "/agenda/taken", label: "Takenlijst", icon: ListTodo },
@@ -164,6 +173,7 @@ const HUB_LIST: NavHub[] = [
     label: "Recruitment",
     href: "/recruitment",
     icon: Sparkles,
+    illustration: "team",
     items: [
       { href: "/recruitment", label: "Overzicht", icon: LayoutDashboard, exact: true },
       { href: "/kandidaten", label: "Binnen (24 uur)", icon: Inbox, section: "Projecten", exact: true, badge: "binnenProject" },
@@ -189,6 +199,7 @@ const HUB_LIST: NavHub[] = [
     label: "Socials",
     href: "/socials",
     icon: Megaphone,
+    illustration: "social",
     items: [
       { href: "/socials", label: "Overzicht", icon: LayoutDashboard, exact: true },
       { href: "/website/linkedin", label: "LinkedIn-studio", icon: Sparkles, section: "Content" },
@@ -200,6 +211,7 @@ const HUB_LIST: NavHub[] = [
     label: "CV's",
     href: "/socials/cv-generator",
     icon: FileUser,
+    illustration: "cv",
     items: [
       { href: "/socials/cv-generator", label: "CV-generator", icon: FileUser },
       { href: "/website/cv-inbox", label: "Inkomende CV's", icon: Inbox, exact: true },
@@ -209,6 +221,7 @@ const HUB_LIST: NavHub[] = [
     label: "Data",
     href: "/data",
     icon: Database,
+    illustration: "database",
     items: [
       // Alleen Overzicht in het menu; de rest is een map ín het Overzicht
       // (hidden = hoort bij deze hub, maar staat niet in de zijbalk).
@@ -226,6 +239,7 @@ const HUB_LIST: NavHub[] = [
     label: "Audits",
     href: "/audits",
     icon: ShieldCheck,
+    illustration: "audit",
     items: [
       { href: "/audits/iso-9001", label: "ISO 9001", icon: Award },
       { href: "/audits/nen-4400", label: "NEN 4400-1", icon: ClipboardCheck },
@@ -237,6 +251,7 @@ const HUB_LIST: NavHub[] = [
     label: "Instellingen",
     href: "/gebruikers",
     icon: Settings,
+    illustration: "gear",
     items: [
       { href: "/gebruikers", label: "Gebruikers", icon: UserCog, exact: true, section: "Toegang" },
       { href: "/gebruikers/wachtwoorden", label: "Wachtwoorden", icon: Lock, section: "Toegang" },

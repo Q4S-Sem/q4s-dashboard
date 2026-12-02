@@ -82,7 +82,7 @@ function rankOptions(items: Opt[], query: string): Opt[] {
 }
 
 const triggerBase =
-  "flex w-full items-center justify-between gap-2 rounded-md border border-ink-200 bg-white px-3 py-[7px] text-left text-[13px] text-ink-900 shadow-[0_1px_1px_rgb(0_0_0/0.03)] transition-colors focus:outline-none focus:ring-2 focus:ring-ink-900/10 focus:border-ink-900 disabled:cursor-not-allowed disabled:bg-ink-50";
+  "flex w-full items-center justify-between gap-2 rounded-md border border-ink-200 bg-white px-3 py-[7px] text-left text-[13px] text-ink-900 transition-colors focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-600 disabled:cursor-not-allowed disabled:bg-ink-50";
 
 /** Geschatte maximale hoogte van het open menu (zoekbalk + lijst). */
 const MENU_MAX_H = 300;
@@ -351,7 +351,7 @@ export function Select({
         aria-label={rest["aria-label"]}
         onClick={() => !disabled && (open ? setOpen(false) : openMenu())}
         onKeyDown={onTriggerKeys}
-        className={cn(triggerBase, open && "border-brand-600 ring-2 ring-brand-500/25")}
+        className={cn(triggerBase, open && "border-brand-600 ring-2 ring-brand-200")}
       >
         <span className={cn("flex items-center gap-2 truncate", !current?.value && "text-ink-300")}>
           {current?.color && DOT_CLASS[current.color] && (

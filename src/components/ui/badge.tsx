@@ -25,9 +25,10 @@ export function Badge({
   return (
     <span
       className={cn(
-        // Blijft bewust rond: de pillen houden de strakke, hoekige lay-out
-        // vriendelijk en maken statussen in één oogopslag herkenbaar.
-        "inline-flex w-fit items-center whitespace-nowrap rounded-sm px-2.5 py-0.5 text-[11px] font-bold tracking-tight ring-1 ring-inset",
+        // Pil zoals in de mockup: 4px hoeken, halfvet, licht vlak met dunne
+        // ring. Statuskleuren blijven groen/amber/rood — nooit de merkkleur,
+        // anders lijkt een status op een actie.
+        "inline-flex w-fit items-center whitespace-nowrap rounded-sm px-2 py-0.5 text-[11.5px] font-semibold tracking-tight ring-1 ring-inset",
         colorMap[color],
         className,
       )}

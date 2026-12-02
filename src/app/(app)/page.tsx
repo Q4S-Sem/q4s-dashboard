@@ -1,61 +1,32 @@
-import Link from "next/link";
-import { ArrowUpRight, type LucideIcon } from "lucide-react";
 import { accessibleHubs } from "@/components/nav";
+import { PageHeader } from "@/components/ui/page-header";
 import { getNavBadges } from "@/lib/facturatie";
 import { getNotifications, hubActionCounts } from "@/lib/notifications";
 import { currentUser } from "@/lib/session";
+import { AppsRaster } from "./apps-raster";
 
 export const metadata = { title: "Start" };
 export const dynamic = "force-dynamic"; // live tellingen van openstaande acties
 
-function AppCard({
-  href,
-  label,
-  Icon,
-  count = 0,
-}: {
-  href: string;
-  label: string;
-  Icon: LucideIcon;
-  count?: number;
-}) {
-  return (
-    <Link
-      href={href}
-      className="group animate-card-in relative flex items-center gap-4 rounded-lg border border-ink-200 bg-white p-4 transition-colors duration-150 hover:border-ink-300 hover:bg-ink-50"
-    >
-      {/* Monochroom icoon in een grijs vlak — zoals de Facturatie-tegel. */}
-      <span className="relative flex h-11 w-11 shrink-0 items-center justify-center rounded-md border border-ink-200 bg-ink-50 transition-colors duration-150 group-hover:bg-white">
-        <Icon className="h-5 w-5 text-ink-800" />
-      </span>
-
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-semibold text-ink-900">
-          {label}
-        </span>
-        <span className="mt-0.5 block truncate text-[13px] text-ink-400">
-          {count > 0
-            ? `${count} ${count === 1 ? "actie open" : "acties open"}`
-            : "Bijgewerkt"}
-        </span>
-      </span>
-
-      {/* Teller rechtsboven (alleen als er wat openstaat). */}
-      {count > 0 && (
-        <span
-          className="inline-flex h-6 min-w-[1.5rem] items-center justify-center rounded-md bg-ink-900 px-1.5 text-xs font-semibold tabular-nums text-white"
-          title={`${count} openstaand${count === 1 ? "e melding" : "e meldingen"}`}
-          aria-label={`${count} openstaande meldingen`}
-        >
-          {count > 99 ? "99+" : count}
-        </span>
-      )}
-
-      {/* Pijl die bij hover naar buiten schuift. */}
-      <ArrowUpRight className="h-4 w-4 shrink-0 text-ink-300 transition-colors group-hover:text-ink-900" />
-    </Link>
-  );
-}
+/**
+ * Eén regel onder de naam van de werkplek, zodat je ook zonder voorkennis ziet
+ * wat er achter een tegel zit. Zodra er acties openstaan wijkt deze regel voor
+ * de teller. Staat hier en niet in `nav.ts`: het is schermtekst, geen navigatie.
+ */
+const SUBTITEL: Record<string, string> = {
+  "/klanten": "Klanten en medewerkers",
+  "/facturatie": "Uren, facturen, betalingen",
+  "/contracten": "Opstellen en ondertekenen",
+  "/recruitment": "Kandidaten en vacatures",
+  "/socials": "LinkedIn en campagnes",
+  "/socials/cv-generator": "Q4S-opmaak en inbox",
+  "/agenda": "Kalender, taken, verlof",
+  "/evaluaties": "VG en inlener",
+  "/dashboard": "Omzet, marges, pipeline",
+  "/data": "Documenten en analyses",
+  "/audits": "ISO, NEN, VCU",
+  "/gebruikers": "Gebruikers, e-mail, AI",
+};
 
 export default async function StartPage() {
   const [badges, notifications, user] = await Promise.all([getNavBadges(), getNotifications(), currentUser()]);
@@ -66,29 +37,26 @@ export default async function StartPage() {
   const hubs = accessibleHubs(user);
 
   return (
-    <div className="max-w-6xl">
-      <header className="mb-6">
-        <h1 className="q4s-display text-[22px]">
-          Waar wil je aan werken?
-        </h1>
-        <p className="mt-1 text-[13px] text-ink-500">
-          {open > 0
+    <div className="max-w-5xl">
+      <PageHeader
+        title="Alle apps"
+        description={
+          open > 0
             ? `${open} ${open === 1 ? "actie staat" : "acties staan"} open — de tellers wijzen de weg.`
-            : "Alles is bijgewerkt. Kies een werkplek om te beginnen."}
-        </p>
-      </header>
+            : "Alles is bijgewerkt. Kies een werkplek om te beginnen."
+        }
+      />
 
-      {/* Linksuitgelijnd kaartraster — vult de breedte, geen losse gecentreerde iconen. */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {hubs.map((h) => (
-          <AppCard
-            key={h.href}
-            href={h.start ?? h.href}
-            label={h.label}
-            Icon={h.icon}
-            count={counts[h.href] ?? 0}
-          />
-        ))}
+      <div className="mt-7">
+        <AppsRaster
+          apps={hubs.map((h) => ({
+            href: h.start ?? h.href,
+            label: h.label,
+            sub: SUBTITEL[h.href] ?? "",
+            illustration: h.illustration,
+            count: counts[h.href] ?? 0,
+          }))}
+        />
       </div>
     </div>
   );

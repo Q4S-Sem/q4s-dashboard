@@ -42,8 +42,10 @@ export function FilterTegels({ items, label }: { items: FilterTegel[]; label: st
           scroll={false}
           aria-current={t.actief ? "page" : undefined}
           className={cn(
-            "flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2 transition-colors hover:border-ink-300",
-            t.actief ? "border-ink-900 ring-1 ring-ink-900" : "border-ink-200",
+            // Actief = merkkleur-rand met ring (zoals de actieve tab); hover
+            // krijgt de lichte merktint, net als de chips in de mockup.
+            "flex items-center gap-2.5 rounded-lg border bg-white px-3 py-2 transition-colors hover:border-brand-200 hover:bg-brand-50",
+            t.actief ? "border-brand-600 ring-1 ring-brand-600" : "border-ink-200",
           )}
         >
           <span className={cn("flex h-7 w-7 shrink-0 items-center justify-center rounded-full", TOON[t.rood ? "red" : t.toon])}>

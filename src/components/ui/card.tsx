@@ -8,8 +8,8 @@ export function Card({
   return (
     <div
       className={cn(
-        // Vlakke witte kaart met een dunne grijze rand (geen schaduw): rustig en
-        // overzichtelijk op de witte werkruimte. Komt subtiel op bij het laden.
+        // Vlakke witte kaart, 8px hoeken en een dunne grijze rand (geen
+        // schaduw): rustig op het witte paneel. Komt subtiel op bij het laden.
         "animate-card-in rounded-lg border border-ink-200 bg-white",
         className,
       )}
@@ -25,7 +25,8 @@ export function CardHeader({
   return (
     <div
       className={cn(
-        "flex items-center justify-between gap-4 border-b border-ink-200 px-5 py-3.5",
+        // Lichtere scheidingslijn binnen de kaart dan de kaartrand zelf.
+        "flex items-center justify-between gap-4 border-b border-ink-100 px-5 py-3.5",
         className,
       )}
       {...props}
@@ -61,7 +62,7 @@ export function CardFooter({
 }: React.HTMLAttributes<HTMLDivElement>) {
   return (
     <div
-      className={cn("border-t border-ink-200 px-5 py-3.5", className)}
+      className={cn("border-t border-ink-100 px-5 py-3.5", className)}
       {...props}
     />
   );

@@ -7,11 +7,11 @@ import { NumberInput } from "./number-input";
 // be styled). Same import path + API, so every form keeps working.
 export { Select } from "./select";
 
-// Strak invoerveld: rechte hoeken, dunne rand, antraciete focus — zoals de
-// formulieren op q4s.nl.
+// Invoerveld v2: 6px hoeken, dunne rand, vlak (geen schaduw) en bij focus een
+// merkkleur-rand met een lichte ring eromheen — zoals in de mockup.
 /** Basisstijl van elk invoerveld (ook voor een los native veld). */
 export const fieldBase =
-  "block w-full rounded-md border border-ink-200 bg-white px-3 py-[7px] text-[13px] text-ink-900 shadow-[0_1px_1px_rgb(0_0_0/0.03)] placeholder:text-ink-400 focus:border-ink-900 focus:outline-none focus:ring-2 focus:ring-ink-900/10 disabled:cursor-not-allowed disabled:bg-ink-50";
+  "block w-full rounded-md border border-ink-200 bg-white px-3 py-[7px] text-[13px] text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:cursor-not-allowed disabled:bg-ink-50";
 
 export const Input = React.forwardRef<
   HTMLInputElement,
