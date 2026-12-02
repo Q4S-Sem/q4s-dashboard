@@ -3,315 +3,393 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Q4S v2 — structuur (mockup)</title>
-<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&display=swap" rel="stylesheet">
+<title>Q4S v2 - structuur (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
 <style>
-:root{--i50:#f7f7f8;--i100:#efeff1;--i200:#e3e3e6;--i300:#c9c9ce;--i400:#71717a;--i500:#52525b;--i600:#3f3f46;--i700:#27272a;--i900:#09090b;
---green:#059669;--greenbg:#ecfdf5;--amber:#d97706;--amberbg:#fffbeb;--red:#dc2626;--redbg:#fef2f2;--blue:#2563eb;--bluebg:#eff6ff;--violet:#7c3aed;--violetbg:#f5f3ff}
-*{box-sizing:border-box;margin:0;padding:0}
-body{font-family:Geist,system-ui,sans-serif;font-size:13px;color:var(--i900);background:#fff;overflow-x:hidden}
-button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
-svg{width:16px;height:16px;flex-shrink:0;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-/* shell */
-.side{position:fixed;inset:0 auto 0 0;width:232px;background:var(--i50);border-right:1px solid rgba(201,201,206,.6);display:flex;flex-direction:column;z-index:30;transition:transform .2s}
-.brand{height:48px;display:flex;align-items:center;gap:10px;padding:0 14px;border-bottom:1px solid rgba(201,201,206,.6);font-weight:600}
-.logo{width:26px;height:26px;border-radius:6px;background:var(--i900);color:#fff;display:grid;place-items:center;font-size:11px;font-weight:700}
-.new{margin:12px 12px 6px;height:34px;border-radius:6px;background:var(--i900);color:#fff;display:flex;align-items:center;justify-content:center;gap:6px;font-weight:500;position:relative}
-.newmenu{display:none;position:absolute;top:38px;left:0;right:0;background:#fff;color:var(--i900);border:1px solid var(--i200);border-radius:8px;padding:4px;box-shadow:0 8px 24px rgba(0,0,0,.08);text-align:left;z-index:5}
-.newmenu.open{display:block}
-.newmenu div{display:flex;align-items:center;gap:8px;padding:7px 8px;border-radius:5px}
-.newmenu div:hover{background:var(--i100)}
-.nav{padding:6px 8px;display:flex;flex-direction:column;gap:2px;flex:1}
-.nav button{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:6px;color:var(--i600);text-align:left;width:100%}
-.nav button:hover{background:var(--i100)}
-.nav button.on{background:rgba(227,227,230,.7);color:var(--i900);font-weight:500}
-.nav .cnt{margin-left:auto;font-size:11px;background:var(--i200);border-radius:4px;padding:1px 6px;color:var(--i600)}
-.nav .cnt.a{background:var(--amberbg);color:var(--amber)}
-.sub{display:none;flex-direction:column;gap:1px;margin:2px 0 6px 26px;border-left:1px solid var(--i200);padding-left:8px}
-.sub.open{display:flex}
-.sub button{height:28px;font-size:12.5px;color:var(--i500)}
-.sub button.on{color:var(--i900);background:none;font-weight:500}
-.user{border-top:1px solid rgba(201,201,206,.6);padding:10px 14px;display:flex;align-items:center;gap:10px}
-.av{width:28px;height:28px;border-radius:6px;background:var(--i200);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--i600)}
-.main{margin-left:232px;min-height:100vh}
-.top{height:48px;border-bottom:1px solid var(--i200);display:flex;align-items:center;gap:12px;padding:0 20px;position:sticky;top:0;background:rgba(255,255,255,.95);backdrop-filter:blur(6px);z-index:20}
-.crumb{color:var(--i400);flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.crumb b{color:var(--i900);font-weight:500}
-.search{display:flex;align-items:center;gap:8px;height:32px;width:300px;border:1px solid var(--i200);border-radius:6px;padding:0 10px;color:var(--i400)}
-.kbd{margin-left:auto;font-size:11px;border:1px solid var(--i200);border-radius:4px;padding:0 5px}
-.top .burger{display:none}
-.page{padding:24px 28px 48px;max-width:1400px}
-h1{font-size:22px;font-weight:600;letter-spacing:-.01em}
-.lead{color:var(--i500);margin-top:4px}
-.view{display:none}.view.on{display:block;animation:rise .35s ease backwards}
-@media (prefers-reduced-motion:reduce){.view.on{animation:none}}
-@keyframes rise{from{opacity:0;transform:translateY(8px)}}
-/* parts */
-.card{border:1px solid var(--i200);border-radius:8px;background:#fff}
-.ch{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--i200);font-weight:600}
-.ch .r{margin-left:auto;font-weight:400;color:var(--i400);font-size:12px}
-.sq{width:8px;height:8px;border-radius:2px}
-.grid{display:grid;gap:12px}
-.kpis{grid-template-columns:repeat(4,1fr);margin-top:20px}
-.kpi{padding:14px 16px;border-top:2px solid var(--i200)}
-.kpi .l{color:var(--i500);font-size:12px}.kpi .v{font-size:22px;font-weight:600;margin-top:4px;font-variant-numeric:tabular-nums}.kpi .s{color:var(--i400);font-size:12px;margin-top:2px}
-.ask{margin-top:20px;display:flex;align-items:center;gap:10px;height:48px;border:1px solid var(--i300);border-radius:10px;padding:0 16px;font-size:14px;color:var(--i400);background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.03)}
-.chips{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
-.chip{font-size:12px;border:1px solid var(--i200);border-radius:999px;padding:4px 10px;color:var(--i600);background:#fff}
-.chip:hover{background:var(--i50)}
-.two{grid-template-columns:1.55fr 1fr;margin-top:16px;align-items:start}
-.todo{display:flex;align-items:center;gap:12px;padding:11px 16px;border-bottom:1px solid var(--i100)}
-.todo:last-child{border:0}
-.ti{width:30px;height:30px;border-radius:6px;display:grid;place-items:center;flex-shrink:0}
-.todo .t{flex:1;min-width:0}.todo .t b{font-weight:500;display:block}.todo .t span{color:var(--i500);font-size:12px}
-.btn{height:30px;padding:0 12px;border-radius:6px;border:1px solid var(--i200);background:#fff;font-weight:500;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
-.btn:hover{background:var(--i50)}
-.btn.p{background:var(--i900);color:#fff;border-color:var(--i900)}
-.btn.g{background:var(--green);color:#fff;border-color:var(--green)}
-.seg{display:inline-flex;background:var(--i100);border-radius:7px;padding:3px;gap:2px}
-.seg button{height:26px;padding:0 10px;border-radius:5px;color:var(--i500)}
-.seg button.on{background:#fff;color:var(--i900);box-shadow:0 0 0 1px var(--i200)}
-.row{display:flex;align-items:center;gap:10px;padding:9px 16px;border-bottom:1px solid var(--i100)}
-.row:last-child{border:0}
-.muted{color:var(--i500)}.small{font-size:12px}
-.pill{font-size:11.5px;border-radius:4px;padding:2px 7px;font-weight:500;white-space:nowrap}
-.pg{background:var(--greenbg);color:var(--green)}.pa{background:var(--amberbg);color:var(--amber)}.pr{background:var(--redbg);color:var(--red)}.pn{background:var(--i100);color:var(--i600)}
-.hdr{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}
-.hdr .sp{flex:1}
-/* tiles (Discover) */
-.tiles{grid-template-columns:repeat(auto-fill,minmax(230px,1fr));margin-top:20px}
-.tile{padding:16px;display:flex;gap:12px;align-items:flex-start;cursor:pointer}
-.tile:hover{background:var(--i50)}
-.tile b{font-weight:500;display:block}.tile span{color:var(--i500);font-size:12px}
-.tile .n{margin-left:auto;font-size:12px;color:var(--i400);font-variant-numeric:tabular-nums}
-/* flow */
-.flow{grid-template-columns:repeat(4,1fr);margin-top:16px;align-items:start}
-.step{display:flex;align-items:center;gap:8px}
-.num{width:20px;height:20px;border-radius:5px;background:var(--i900);color:#fff;font-size:11px;display:grid;place-items:center}
-.lane .row{padding:9px 14px}
-/* filter list */
-.flt{display:grid;grid-template-columns:1fr 170px 170px 170px;gap:10px;padding:14px 16px}
-.in{height:34px;border:1px solid var(--i200);border-radius:6px;padding:0 10px;display:flex;align-items:center;gap:8px;color:var(--i400)}
-.cand{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr) 120px 92px 150px;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid var(--i100)}
-.cand.h{font-size:11px;text-transform:uppercase;color:var(--i400);letter-spacing:.03em;padding:8px 16px;background:var(--i50)}
-.bar{height:6px;background:var(--i100);border-radius:3px;overflow:hidden}.bar i{display:block;height:100%;background:var(--i900);border-radius:3px}
-.acts{display:flex;gap:6px;justify-content:flex-end}
-.ib{width:30px;height:30px;border:1px solid var(--i200);border-radius:6px;display:grid;place-items:center;background:#fff}
-.ib.ok{color:var(--green)}.ib.no{color:var(--i400)}
-.foot{margin-top:28px;color:var(--i400);font-size:12px}
-.mark{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.04em;background:var(--i900);color:#fff;border-radius:4px;padding:2px 6px;margin-left:6px;vertical-align:2px}
-/* responsive */
-@media (max-width:1100px){.kpis,.flow{grid-template-columns:repeat(2,1fr)}.two{grid-template-columns:1fr}}
-@media (max-width:899px){
- .side{transform:translateX(-100%);box-shadow:0 0 40px rgba(0,0,0,.15)}.side.open{transform:none}
- .main{margin-left:0}.top .burger{display:grid}.search{width:auto;flex:0 0 auto}.search .lbl,.search .kbd{display:none}
- .page{padding:18px 16px 40px}
- .flt{grid-template-columns:1fr 1fr}.flt .in:first-child{grid-column:1/-1}
- .cand{grid-template-columns:1fr auto}.hide{display:none!important}.cand.h{display:none}
+:root{
+ --canvas:#f2f4f7;--panel:#fff;--line:#e4e7ec;--line2:#eef0f3;
+ --ink:#0f1728;--ink2:#344054;--ink3:#667085;--ink4:#98a2b3;
+ --acc:#2c5bdb;--acc2:#1f46b8;--accbg:#edf2ff;--acctint:#c9d6fb;
+ --ok:#12976a;--okbg:#e8f7f0;--warn:#c27803;--warnbg:#fff6e5;--bad:#d1453b;--badbg:#fdeceb;
+ --r:14px;--shadow:0 1px 2px rgba(16,24,40,.04),0 8px 28px rgba(16,24,40,.06);
 }
-@media (max-width:640px){.kpis,.flow{grid-template-columns:1fr}.todo .btn .lbl{display:none}.hdr{align-items:flex-start}}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,system-ui,sans-serif;font-size:13.5px;color:var(--ink);background:var(--canvas);-webkit-font-smoothing:antialiased}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.num{font-family:"Geist Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.shell{display:grid;grid-template-columns:248px 1fr;min-height:100dvh}
+.side{padding:14px 12px;display:flex;flex-direction:column;gap:4px;position:sticky;top:0;height:100dvh;overflow:auto}
+.brand{display:flex;align-items:center;gap:10px;padding:4px 8px 14px}
+.logo{width:30px;height:30px;border-radius:9px;background:linear-gradient(145deg,#2c5bdb,#173a9c);color:#fff;display:grid;place-items:center;font-weight:700;font-size:11.5px;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+.brand b{font-weight:600;font-size:15px}
+.sec{font-size:11px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;color:var(--ink4);padding:14px 10px 6px}
+.switch{display:flex;align-items:center;gap:10px;margin:0 2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel);width:calc(100% - 4px);text-align:left}
+.switch .ti{width:26px;height:26px;font-size:16px}
+.switch small{display:block;color:var(--ink3);font-size:11.5px}
+.switch .ph-caret-up-down{margin-left:auto;color:var(--ink4)}
+.rolemenu{display:none;margin:4px 2px 0;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:4px;box-shadow:var(--shadow)}
+.rolemenu.open{display:block}
+.rolemenu button{display:flex;gap:8px;align-items:center;width:100%;padding:7px 8px;border-radius:7px;text-align:left}
+.rolemenu button:hover{background:var(--canvas)}
+.nav a{display:flex;align-items:center;gap:11px;height:36px;padding:0 10px;border-radius:9px;color:var(--ink2);text-decoration:none;cursor:pointer}
+.nav a i{font-size:19px;color:var(--ink3)}
+.nav a:hover{background:rgba(16,24,40,.04)}
+.nav a.on{background:var(--accbg);color:var(--acc2);font-weight:550}
+.nav a.on i{color:var(--acc)}
+.nav .cnt{margin-left:auto;font-size:11px;font-weight:600;border-radius:6px;padding:1px 7px;background:#e8ebf0;color:var(--ink2)}
+.nav .cnt.w{background:var(--warnbg);color:var(--warn)}
+.newbtn{margin:2px 2px 4px;height:38px;border-radius:10px;background:var(--acc);color:#fff;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:550;box-shadow:0 1px 2px rgba(44,91,219,.3),inset 0 1px 0 rgba(255,255,255,.18);position:relative;transition:transform .12s,background .12s}
+.newbtn:hover{background:var(--acc2)}.newbtn:active{transform:translateY(1px)}
+.newmenu{display:none;position:absolute;top:44px;left:0;right:0;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 12px 32px rgba(16,24,40,.14);z-index:5;text-align:left;font-weight:450}
+.newmenu.open{display:block}
+.newmenu div{display:flex;align-items:center;gap:10px;padding:8px;border-radius:8px}
+.newmenu div:hover{background:var(--canvas)}
+.newmenu .ti{width:28px;height:28px;font-size:16px}
+.me{margin-top:auto;display:flex;align-items:center;gap:10px;padding:10px 8px;border-top:1px solid var(--line)}
+.av{width:30px;height:30px;border-radius:50%;background:#dfe5f3;color:var(--acc2);display:grid;place-items:center;font-size:11.5px;font-weight:600;flex-shrink:0}
+.mainwrap{padding:10px 10px 10px 0;min-width:0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:18px;box-shadow:var(--shadow);min-height:calc(100dvh - 20px);overflow:hidden}
+.top{height:56px;display:flex;align-items:center;gap:12px;padding:0 22px;border-bottom:1px solid var(--line2)}
+.crumb{display:flex;align-items:center;gap:8px;color:var(--ink3);min-width:0;flex:1;white-space:nowrap}
+.crumb b{color:var(--ink);font-weight:550}
+.crumb i{font-size:12px;color:var(--ink4)}
+.search{display:flex;align-items:center;gap:8px;height:36px;width:340px;border:1px solid var(--line);border-radius:10px;padding:0 12px;color:var(--ink4);background:#fbfcfd}
+.search i{font-size:16px}
+.kbd{margin-left:auto;font-size:11px;border:1px solid var(--line);border-radius:5px;padding:1px 6px;color:var(--ink3);background:#fff}
+.iconbtn{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;color:var(--ink3);border:1px solid var(--line);position:relative;background:#fff;flex-shrink:0}
+.iconbtn i{font-size:18px}
+.dot{position:absolute;top:7px;right:8px;width:7px;height:7px;border-radius:50%;background:var(--bad);box-shadow:0 0 0 2px #fff}
+.top .burger{display:none}
+.page{padding:26px 28px 44px}
+.view{display:none}.view.on{display:block}
+@media (prefers-reduced-motion:no-preference){.view.on>*{animation:rise .45s cubic-bezier(.16,1,.3,1) backwards}.view.on>*:nth-child(2){animation-delay:.04s}.view.on>*:nth-child(3){animation-delay:.08s}.view.on>*:nth-child(4){animation-delay:.12s}.view.on>*:nth-child(5){animation-delay:.16s}}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}}
+h1{font-size:26px;font-weight:600;letter-spacing:-.02em}
+.lead{color:var(--ink3);margin-top:5px;max-width:62ch}
+.head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap}
+.head .sp{flex:1}
+.ti{border-radius:9px;display:grid;place-items:center;background:var(--accbg);color:var(--acc);flex-shrink:0}
+.ti.ok{background:var(--okbg);color:var(--ok)}.ti.warn{background:var(--warnbg);color:var(--warn)}.ti.bad{background:var(--badbg);color:var(--bad)}.ti.n{background:#eef0f4;color:var(--ink2)}
+.btn{height:34px;padding:0 13px;border-radius:9px;border:1px solid var(--line);background:#fff;font-weight:550;display:inline-flex;align-items:center;gap:7px;white-space:nowrap;transition:background .12s,transform .12s}
+.btn i{font-size:16px}
+.btn:hover{background:#f7f8fa}.btn:active{transform:translateY(1px)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.p:hover{background:var(--acc2)}
+.btn.ok{background:var(--ok);border-color:var(--ok);color:#fff}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:550;border-radius:7px;padding:3px 8px;white-space:nowrap}
+.pill i{font-size:13px}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.n{background:#eef0f4;color:var(--ink2)}.pill.acc{background:var(--accbg);color:var(--acc2)}
+.box{border:1px solid var(--line);border-radius:var(--r);background:#fff;overflow:hidden}
+.boxh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line2);font-weight:600}
+.boxh .r{margin-left:auto;font-weight:500;color:var(--ink3);font-size:12.5px;display:flex;align-items:center;gap:4px}
+.boxh a.r{color:var(--acc);cursor:pointer}
+.ask{margin-top:22px;display:flex;align-items:center;gap:12px;height:56px;border-radius:14px;padding:0 8px 0 18px;font-size:15px;color:var(--ink3);background:linear-gradient(#fff,#fff) padding-box,linear-gradient(120deg,#9db4f5,#e4e7ec 45%,#e4e7ec) border-box;border:1.5px solid transparent;box-shadow:0 6px 24px rgba(44,91,219,.08)}
+.ask .ph-sparkle{font-size:21px;color:var(--acc)}
+.ask .seg{margin-left:auto}
+.chips{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;border:1px solid var(--line);border-radius:999px;padding:5px 11px;color:var(--ink2);background:#fff;cursor:pointer}
+.chip i{color:var(--ink3);font-size:14px}.chip:hover{border-color:var(--acctint);background:var(--accbg)}
+.seg{display:inline-flex;background:#f0f2f5;border-radius:10px;padding:3px;gap:2px}
+.seg button{height:30px;padding:0 12px;border-radius:8px;color:var(--ink3);font-weight:500;display:inline-flex;align-items:center;gap:6px}
+.seg button i{font-size:15px}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(16,24,40,.08),0 0 0 1px var(--line)}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);margin-top:22px;border:1px solid var(--line);border-radius:var(--r);overflow:hidden}
+.m{padding:16px 18px;border-right:1px solid var(--line2)}
+.m:last-child{border-right:0}
+.m .l{display:flex;align-items:center;gap:7px;font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3)}
+.m .l i{font-size:15px;color:var(--acc)}
+.m .v{font-size:26px;font-weight:600;letter-spacing:-.02em;margin-top:8px;display:flex;align-items:baseline;gap:8px}
+.delta{font-size:12px;font-weight:600;border-radius:5px;padding:1px 5px;font-family:Geist,sans-serif}
+.delta.up{background:var(--okbg);color:var(--ok)}
+.mbar{display:flex;align-items:center;gap:8px;margin-top:10px;font-size:11.5px;color:var(--ink3)}
+.mbar .b{height:6px;border-radius:3px;background:var(--ok);flex-shrink:0;max-width:40%}
+.mbar .b.w{background:var(--warn)}.mbar .b.a{background:var(--acc)}
+.homegrid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:16px;margin-top:16px;align-items:start}
+.task{display:flex;align-items:center;gap:14px;padding:13px 18px;border-bottom:1px solid var(--line2);transition:background .12s}
+.task:hover{background:#fafbfc}
+.task:last-child{border-bottom:0}
+.task .ti{width:38px;height:38px;font-size:21px;border-radius:11px}
+.task .t{flex:1;min-width:0}.task .t b{font-weight:550;display:block}.task .t span{color:var(--ink3);font-size:12.5px}
+.flowmini{padding:6px 10px 12px}
+.fm{display:flex;align-items:center;gap:12px;padding:9px 8px;border-radius:9px}
+.fm:hover{background:#fafbfc}
+.fm .ti{width:30px;height:30px;font-size:17px}
+.fm .grow{flex:1;min-width:0}
+.track{height:6px;border-radius:3px;background:#eef0f4;margin-top:5px;overflow:hidden}.track i{display:block;height:100%;border-radius:3px;background:var(--ok)}
+.apps{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-top:20px}
+.app{display:flex;flex-direction:column;align-items:center;gap:10px;padding:20px 12px 16px;border-radius:var(--r);border:1px solid var(--line);background:#fff;cursor:pointer;transition:transform .18s cubic-bezier(.16,1,.3,1),box-shadow .18s,border-color .18s;text-align:center}
+.app:hover{transform:translateY(-2px);box-shadow:0 10px 24px rgba(16,24,40,.08);border-color:var(--acctint)}
+.app .big{width:64px;height:64px;border-radius:18px;background:linear-gradient(160deg,#fff,#f3f6fe);border:1px solid #e3e9fb;display:grid;place-items:center;font-size:36px;color:var(--acc);box-shadow:0 4px 12px rgba(44,91,219,.08)}
+.app b{font-weight:550}.app span{font-size:12px;color:var(--ink3);margin-top:-6px}
+.app span.c{font-weight:600;color:var(--acc2);background:var(--accbg);border-radius:6px;padding:1px 7px}
+.tabs{display:flex;gap:4px;margin-top:20px;border:1px solid var(--line);border-radius:12px;padding:4px;width:max-content;max-width:100%;overflow:auto;background:#fafbfc}
+.tabs button{height:38px;padding:0 14px;border-radius:9px;display:flex;align-items:center;gap:8px;color:var(--ink3);font-weight:550;white-space:nowrap}
+.tabs button i{font-size:18px}
+.tabs button .c{font-size:11.5px;border-radius:6px;padding:1px 7px;background:#eef0f4;color:var(--ink2)}
+.tabs button.on{background:#fff;color:var(--acc2);box-shadow:0 1px 2px rgba(16,24,40,.06),0 0 0 1.5px var(--acc)}
+.tabs button.on i{color:var(--acc)}
+.tabs button .c.w{background:var(--warnbg);color:var(--warn)}
+.tbar{display:flex;gap:8px;align-items:center;padding:12px 16px;border-bottom:1px solid var(--line2);flex-wrap:wrap}
+.tbar .in{height:34px;border:1px solid var(--line);border-radius:9px;padding:0 11px;display:flex;align-items:center;gap:8px;color:var(--ink4);min-width:200px}
+.tbar .sp{flex:1}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:10px 16px;border-bottom:1px solid var(--line2);white-space:nowrap;background:#fafbfc}
+td{padding:12px 16px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr{transition:background .12s}tbody tr:hover{background:#fafbfc}
+.who{display:flex;align-items:center;gap:10px}
+.who small{display:block;color:var(--ink3);font-size:12px}
+.chk{display:inline-flex;align-items:center;gap:5px;font-size:12.5px;font-weight:500;white-space:nowrap}
+.chk i{font-size:15px}
+.chk.ok{color:var(--ok)}.chk.bad{color:var(--bad)}.chk.warn{color:var(--warn)}
+.right{text-align:right;white-space:nowrap}
+.cands{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:18px}
+.cand{border:1px solid var(--line);border-radius:var(--r);padding:16px;display:flex;flex-direction:column;gap:12px;background:#fff;transition:box-shadow .18s,border-color .18s}
+.cand:hover{box-shadow:0 10px 24px rgba(16,24,40,.07);border-color:var(--acctint)}
+.cand .top2{display:flex;gap:12px;align-items:center}
+.cand .av{width:40px;height:40px;font-size:13px}
+.ring{margin-left:auto;width:46px;height:46px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:600;background:conic-gradient(var(--acc) calc(var(--p)*1%),#eef0f4 0);flex-shrink:0}
+.ring span{width:36px;height:36px;border-radius:50%;background:#fff;display:grid;place-items:center}
+.tags{display:flex;gap:6px;flex-wrap:wrap}
+.dec{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:auto}
+.dec button{height:36px;border-radius:9px;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;gap:6px;font-weight:550;color:var(--ink2)}
+.dec button i{font-size:17px}
+.dec button:hover{background:#f6f7f9}
+.dec .y{background:var(--okbg);border-color:#bfe8d6;color:var(--ok)}
+.dec .y:hover{background:var(--ok);color:#fff}
+.foot{margin-top:28px;color:var(--ink4);font-size:12px}
+@media (max-width:1180px){.metrics{grid-template-columns:repeat(2,1fr)}.m:nth-child(2){border-right:0}.m:nth-child(-n+2){border-bottom:1px solid var(--line2)}.homegrid{grid-template-columns:1fr}}
+@media (max-width:900px){
+ .shell{grid-template-columns:1fr}
+ .side{position:fixed;inset:0 auto 0 0;width:272px;background:var(--canvas);z-index:40;transform:translateX(-102%);transition:transform .22s cubic-bezier(.16,1,.3,1);box-shadow:0 0 50px rgba(16,24,40,.18)}
+ .side.open{transform:none}
+ .mainwrap{padding:0}.panel{border-radius:0;border:0;min-height:100dvh;overflow:visible}
+ .top .burger{display:grid}.search{width:36px;padding:0;justify-content:center;flex-shrink:0}.search .lbl,.search .kbd{display:none}
+ .top{padding:0 14px;position:sticky;top:0;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);z-index:20}
+ .page{padding:20px 16px 40px}
+ .ask{height:auto;min-height:52px;padding:12px 14px;font-size:14px}.ask .seg{display:none}
+ .hidem{display:none}
+ .box{overflow-x:auto}
+}
+@media (max-width:560px){.metrics{grid-template-columns:1fr}.m{border-right:0!important;border-bottom:1px solid var(--line2)}.m:last-child{border-bottom:0}.task .btn span{display:none}.task .btn{padding:0 10px}h1{font-size:22px}.tbar .in{min-width:0;flex:1}}
 </style>
 </head>
 <body>
-<svg style="display:none"><defs>
-<symbol id="home" viewBox="0 0 24 24"><path d="M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></symbol>
-<symbol id="users" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.8.7 3 2.4 3.5 5.2"/></symbol>
-<symbol id="brief" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></symbol>
-<symbol id="receipt" viewBox="0 0 24 24"><path d="M5 3h14v18l-3-2-2 2-2-2-2 2-2-2-3 2z"/><path d="M9 8h6M9 12h6M9 16h3"/></symbol>
-<symbol id="cog" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M2 12h3M19 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/></symbol>
-<symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
-<symbol id="search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
-<symbol id="upload" viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></symbol>
-<symbol id="alert" viewBox="0 0 24 24"><path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17.5v.01"/></symbol>
-<symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></symbol>
-<symbol id="send" viewBox="0 0 24 24"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></symbol>
-<symbol id="euro" viewBox="0 0 24 24"><path d="M18 6.5A7 7 0 1 0 18 17.5M4 10h10M4 14h10"/></symbol>
-<symbol id="badge" viewBox="0 0 24 24"><circle cx="12" cy="9" r="6"/><path d="m8.5 14-1.5 8 5-3 5 3-1.5-8"/></symbol>
-<symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
-<symbol id="menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
-<symbol id="x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
-<symbol id="phone" viewBox="0 0 24 24"><path d="M5 3h4l2 5-2.5 1.5a11 11 0 0 0 6 6L16 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 5a2 2 0 0 1 2-2"/></symbol>
-<symbol id="later" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5h4"/></symbol>
-<symbol id="file" viewBox="0 0 24 24"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></symbol>
-<symbol id="chart" viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></symbol>
-<symbol id="cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></symbol>
-<symbol id="archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9M10 13h4"/></symbol>
-<symbol id="share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></symbol>
-<symbol id="shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
-<symbol id="db" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="8" ry="3"/><path d="M4 5v14c0 1.7 3.6 3 8 3s8-1.3 8-3V5M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/></symbol>
-</defs></svg>
-
+<div class="shell">
 <aside class="side" id="side">
-  <div class="brand"><div class="logo">Q4S</div>Q4S Dashboard <span class="mark">V2</span></div>
-  <button class="new" id="newbtn" onclick="toggleNew(event)"><svg><use href="#plus"/></svg>Nieuw
+  <div class="brand"><div class="logo">Q4S</div><b>Q4S</b><span class="pill acc" style="margin-left:auto">v2</span></div>
+  <div class="sec" style="padding-top:2px">Werkplek</div>
+  <button class="switch" id="switch">
+    <span class="ti"><i class="ph-duotone ph-identification-badge"></i></span>
+    <span><b id="rolename" style="font-weight:550">Eigenaar</b><small>alles zichtbaar</small></span>
+    <i class="ph ph-caret-up-down"></i>
+  </button>
+  <div class="rolemenu" id="rolemenu">
+    <button data-r="all"><i class="ph-duotone ph-crown"></i>Eigenaar</button>
+    <button data-r="hr"><i class="ph-duotone ph-receipt"></i>HR en facturatie</button>
+    <button data-r="rec"><i class="ph-duotone ph-user-focus"></i>Recruiter</button>
+  </div>
+  <button class="newbtn" id="newbtn"><i class="ph-bold ph-plus"></i>Nieuw
     <div class="newmenu" id="newmenu">
-      <div><svg><use href="#users"/></svg>Kandidaat</div>
-      <div><svg><use href="#brief"/></svg>Plaatsing</div>
-      <div><svg><use href="#upload"/></svg>Timesheet / factuur uploaden</div>
-      <div><svg><use href="#file"/></svg>CV inlezen</div>
-      <div><svg><use href="#home"/></svg>Klant</div>
+      <div><span class="ti"><i class="ph-duotone ph-user-plus"></i></span>Kandidaat</div>
+      <div><span class="ti"><i class="ph-duotone ph-handshake"></i></span>Plaatsing</div>
+      <div><span class="ti"><i class="ph-duotone ph-upload-simple"></i></span>Timesheet of factuur</div>
+      <div><span class="ti"><i class="ph-duotone ph-scan"></i></span>CV inlezen</div>
+      <div><span class="ti"><i class="ph-duotone ph-buildings"></i></span>Klant</div>
     </div>
   </button>
   <nav class="nav" id="nav">
-    <button data-v="home" class="on"><svg><use href="#home"/></svg>Home</button>
-    <button data-v="kand"><svg><use href="#users"/></svg>Kandidaten<span class="cnt a">12</span></button>
-    <div class="sub" data-p="kand"><button class="on">Beoordelen</button><button>Talentpool</button><button>Pipeline</button><button>Vacatures</button><button>Sollicitaties</button></div>
-    <button data-v="plaats"><svg><use href="#brief"/></svg>Plaatsingen<span class="cnt">14</span></button>
-    <div class="sub" data-p="plaats"><button class="on">Overzicht</button><button>Klanten</button><button>Contracten</button><button>Certificaten</button><button>Evaluaties</button></div>
-    <button data-v="fact"><svg><use href="#receipt"/></svg>Facturatie<span class="cnt a">2</span></button>
-    <div class="sub" data-p="fact"><button class="on">Deze week</button><button>Openstaand</button><button>Verkoopfacturen</button><button>Inkoopfacturen</button><button>Rapportage</button></div>
-    <button data-v="beheer"><svg><use href="#cog"/></svg>Beheer</button>
+    <a data-v="home" class="on"><i class="ph-duotone ph-house-simple"></i>Home</a>
+    <div class="sec">Dagelijks werk</div>
+    <a data-v="kand"><i class="ph-duotone ph-users-three"></i>Kandidaten<span class="cnt w">12</span></a>
+    <a data-v="plaats"><i class="ph-duotone ph-handshake"></i>Plaatsingen<span class="cnt">14</span></a>
+    <a data-v="fact"><i class="ph-duotone ph-receipt"></i>Facturatie<span class="cnt w">2</span></a>
+    <div class="sec">Overzicht</div>
+    <a data-v="beheer"><i class="ph-duotone ph-squares-four"></i>Alle apps</a>
+    <a data-v="beheer"><i class="ph-duotone ph-chart-line-up"></i>Rapportage</a>
+    <a data-v="beheer"><i class="ph-duotone ph-gear-six"></i>Instellingen</a>
   </nav>
-  <div class="user"><div class="av">SS</div><div><div style="font-weight:500">Sem de Snoo</div><div class="small muted">Eigenaar</div></div></div>
+  <div class="me"><div class="av">SS</div><div><div style="font-weight:550">Sem de Snoo</div><div style="font-size:12px;color:var(--ink3)">Q4S Project Partners</div></div></div>
 </aside>
 
-<div class="main">
+<div class="mainwrap"><div class="panel">
   <header class="top">
-    <button class="burger ib" onclick="side.classList.toggle('open')" aria-label="Menu"><svg><use href="#menu"/></svg></button>
+    <button class="iconbtn burger" id="burger" aria-label="Menu"><i class="ph ph-list"></i></button>
     <div class="crumb" id="crumb"><b>Home</b></div>
-    <div class="search"><svg><use href="#search"/></svg><span class="lbl">Zoek kandidaat, klant, factuur…</span><span class="kbd">Ctrl K</span></div>
+    <div class="search"><i class="ph ph-magnifying-glass"></i><span class="lbl">Zoek kandidaat, klant, factuur</span><span class="kbd">Ctrl K</span></div>
+    <button class="iconbtn hidem" aria-label="Meldingen"><i class="ph-duotone ph-bell"></i><span class="dot"></span></button>
   </header>
 
   <main class="page">
-    <!-- HOME -->
-    <section class="view on" id="v-home">
-      <div class="hdr"><div><h1>Goedemiddag, Sem</h1><p class="lead">Dinsdag 1 december · week 49</p></div><div class="sp"></div>
-        <div class="seg" id="role"><button class="on" data-r="all">Alles</button><button data-r="hr">HR</button><button data-r="rec">Recruiter</button></div></div>
-      <div class="ask"><svg style="width:18px;height:18px"><use href="#search"/></svg>Zoek of vraag: "lassers met VCA in Rotterdam" · "wie moet ik nog betalen?"</div>
-      <div class="chips"><span class="chip">Open facturen</span><span class="chip">Beschikbaar deze week</span><span class="chip">Certificaten die verlopen</span><span class="chip">Marge per klant</span></div>
-      <div class="grid kpis">
-        <div class="card kpi" style="border-top-color:var(--amber)"><div class="l">Te beoordelen</div><div class="v">12</div><div class="s">nieuwe kandidaten · 24 uur</div></div>
-        <div class="card kpi" style="border-top-color:var(--violet)"><div class="l">Actieve plaatsingen</div><div class="v">14</div><div class="s">gem. marge € 15,96/u</div></div>
-        <div class="card kpi" style="border-top-color:var(--green)"><div class="l">Te ontvangen</div><div class="v">€ 48.200</div><div class="s">3 facturen te laat</div></div>
-        <div class="card kpi" style="border-top-color:var(--blue)"><div class="l">Te betalen</div><div class="v">€ 39.100</div><div class="s">2 binnen 2 dagen</div></div>
-      </div>
-      <div class="grid two">
-        <div class="card">
-          <div class="ch">Vandaag te doen<span class="r">6 taken</span></div>
-          <div id="todos">
-          <div class="todo" data-r="hr"><div class="ti" style="background:var(--amberbg);color:var(--amber)"><svg><use href="#alert"/></svg></div><div class="t"><b>2 timesheets controleren</b><span>Handtekening ontbreekt · uren wijken af</span></div><button class="btn p" onclick="go('fact')"><span class="lbl">Controleren</span><svg><use href="#check"/></svg></button></div>
-          <div class="todo" data-r="hr"><div class="ti" style="background:var(--greenbg);color:var(--green)"><svg><use href="#send"/></svg></div><div class="t"><b>4 verkoopfacturen klaar om te versturen</b><span>HSM Smulders · IMG Tec · Chane Terminal · Oceanco</span></div><button class="btn" onclick="go('fact')"><span class="lbl">Bekijken</span><svg><use href="#send"/></svg></button></div>
-          <div class="todo" data-r="hr"><div class="ti" style="background:var(--bluebg);color:var(--blue)"><svg><use href="#euro"/></svg></div><div class="t"><b>2 ZZP'ers binnen 2 dagen betalen</b><span>Totaal € 6.480 · SEPA-batch klaarzetten</span></div><button class="btn" onclick="go('fact')"><span class="lbl">Betalen</span><svg><use href="#euro"/></svg></button></div>
-          <div class="todo" data-r="rec"><div class="ti" style="background:var(--violetbg);color:var(--violet)"><svg><use href="#users"/></svg></div><div class="t"><b>12 nieuwe kandidaten beoordelen</b><span>5 sterke match met open vacatures</span></div><button class="btn" onclick="go('kand')"><span class="lbl">Beoordelen</span><svg><use href="#users"/></svg></button></div>
-          <div class="todo" data-r="rec"><div class="ti" style="background:var(--i100);color:var(--i600)"><svg><use href="#phone"/></svg></div><div class="t"><b>3 kandidaten terugbellen</b><span>Uit de pipeline · opvolging vandaag</span></div><button class="btn"><span class="lbl">Bellen</span><svg><use href="#phone"/></svg></button></div>
-          <div class="todo" data-r="hr"><div class="ti" style="background:var(--amberbg);color:var(--amber)"><svg><use href="#badge"/></svg></div><div class="t"><b>VCA van Jan Wink verloopt over 21 dagen</b><span>Nieuw certificaat opvragen</span></div><button class="btn" onclick="go('plaats')"><span class="lbl">Openen</span><svg><use href="#badge"/></svg></button></div>
-          </div>
-        </div>
-        <div class="grid" style="gap:16px">
-          <div class="card"><div class="ch"><span class="sq" style="background:var(--green)"></span>Facturatie week 49<span class="r" style="cursor:pointer" onclick="go('fact')">Openen →</span></div>
-            <div class="row"><span class="num">1</span>Binnen<span class="sp" style="flex:1"></span><span class="pill pg">11 / 14</span></div>
-            <div class="row"><span class="num">2</span>Controleren<span style="flex:1"></span><span class="pill pa">2</span></div>
-            <div class="row"><span class="num">3</span>Versturen<span style="flex:1"></span><span class="pill pn">4 klanten</span></div>
-            <div class="row"><span class="num">4</span>Betalen<span style="flex:1"></span><span class="pill pn">9 open</span></div>
-          </div>
-          <div class="card"><div class="ch">Recent</div>
-            <div class="row"><svg class="muted"><use href="#brief"/></svg>Peter Rosenberg · IMG Tec<span style="flex:1"></span><span class="small muted">10:42</span></div>
-            <div class="row"><svg class="muted"><use href="#receipt"/></svg>Factuur 2026-0412<span style="flex:1"></span><span class="small muted">gisteren</span></div>
-            <div class="row"><svg class="muted"><use href="#users"/></svg>Kandidaat: M. Visser (lasser)<span style="flex:1"></span><span class="small muted">gisteren</span></div>
-          </div>
+  <section class="view on" id="v-home">
+    <div><h1>Goedemiddag, Sem</h1><p class="lead">Dinsdag 1 december, week 49. Er staan 6 dingen voor je klaar.</p></div>
+    <div class="ask"><i class="ph-duotone ph-sparkle"></i><span>Vraag of zoek: "lassers met VCA bij Rotterdam" of "wie moeten we nog betalen?"</span>
+      <div class="seg"><button class="on"><i class="ph ph-chat-circle-dots"></i>Vraag</button><button><i class="ph ph-magnifying-glass"></i>Zoek</button></div></div>
+    <div class="chips"><span class="chip"><i class="ph-duotone ph-currency-eur"></i>Open facturen</span><span class="chip"><i class="ph-duotone ph-calendar-check"></i>Beschikbaar deze week</span><span class="chip"><i class="ph-duotone ph-certificate"></i>Certificaten die verlopen</span><span class="chip"><i class="ph-duotone ph-chart-bar"></i>Marge per klant</span></div>
+    <div class="metrics">
+      <div class="m"><div class="l"><i class="ph-duotone ph-user-focus"></i>Te beoordelen</div><div class="v num">12<span class="delta up">+5</span></div><div class="mbar"><span class="b a" style="width:60px"></span>5 sterke match</div></div>
+      <div class="m"><div class="l"><i class="ph-duotone ph-handshake"></i>Actief geplaatst</div><div class="v num">14<span class="delta up">+2</span></div><div class="mbar"><span class="b" style="width:72px"></span>€ 15,96/u gem. marge</div></div>
+      <div class="m"><div class="l"><i class="ph-duotone ph-arrow-circle-down"></i>Te ontvangen</div><div class="v num">€ 48.200</div><div class="mbar"><span class="b w" style="width:22px"></span>3 facturen te laat</div></div>
+      <div class="m"><div class="l"><i class="ph-duotone ph-arrow-circle-up"></i>Te betalen</div><div class="v num">€ 39.100</div><div class="mbar"><span class="b w" style="width:14px"></span>2 binnen 2 dagen</div></div>
+    </div>
+    <div class="homegrid">
+      <div class="box">
+        <div class="boxh"><i class="ph-duotone ph-list-checks" style="font-size:19px;color:var(--acc)"></i>Vandaag te doen<span class="r" id="taskcount">6 taken</span></div>
+        <div id="tasks">
+          <div class="task" data-r="hr"><span class="ti warn"><i class="ph-duotone ph-seal-warning"></i></span><div class="t"><b>2 timesheets controleren</b><span>Handtekening ontbreekt, uren wijken af</span></div><button class="btn p" data-go="fact"><i class="ph ph-check-circle"></i><span>Controleren</span></button></div>
+          <div class="task" data-r="hr"><span class="ti"><i class="ph-duotone ph-paper-plane-tilt"></i></span><div class="t"><b>4 verkoopfacturen klaar</b><span>HSM Smulders, IMG Tec, Chane Terminal, Oceanco</span></div><button class="btn" data-go="fact"><i class="ph ph-eye"></i><span>Bekijken</span></button></div>
+          <div class="task" data-r="hr"><span class="ti ok"><i class="ph-duotone ph-bank"></i></span><div class="t"><b>2 ZZP'ers binnen 2 dagen betalen</b><span>Samen € 6.480, SEPA-batch klaarzetten</span></div><button class="btn" data-go="fact"><i class="ph ph-currency-eur"></i><span>Betalen</span></button></div>
+          <div class="task" data-r="rec"><span class="ti"><i class="ph-duotone ph-user-focus"></i></span><div class="t"><b>12 nieuwe kandidaten beoordelen</b><span>5 sterke match met open vacatures</span></div><button class="btn p" data-go="kand"><i class="ph ph-cards"></i><span>Beoordelen</span></button></div>
+          <div class="task" data-r="rec"><span class="ti n"><i class="ph-duotone ph-phone-call"></i></span><div class="t"><b>3 kandidaten terugbellen</b><span>Opvolging uit de pipeline</span></div><button class="btn"><i class="ph ph-phone"></i><span>Bellen</span></button></div>
+          <div class="task" data-r="hr"><span class="ti bad"><i class="ph-duotone ph-certificate"></i></span><div class="t"><b>VCA van Jan Wink verloopt over 21 dagen</b><span>Nieuw certificaat opvragen</span></div><button class="btn" data-go="plaats"><i class="ph ph-arrow-up-right"></i><span>Openen</span></button></div>
         </div>
       </div>
-    </section>
+      <div style="display:grid;gap:16px">
+        <div class="box">
+          <div class="boxh"><i class="ph-duotone ph-receipt" style="font-size:19px;color:var(--acc)"></i>Facturatie week 49<a class="r" data-go="fact">Openen <i class="ph ph-arrow-right"></i></a></div>
+          <div class="flowmini">
+            <div class="fm"><span class="ti ok"><i class="ph-duotone ph-tray-arrow-down"></i></span><div class="grow"><b style="font-weight:550">Binnen</b><div class="track"><i style="width:79%"></i></div></div><span class="num" style="color:var(--ink3)">11/14</span></div>
+            <div class="fm"><span class="ti warn"><i class="ph-duotone ph-magnifying-glass"></i></span><div class="grow"><b style="font-weight:550">Controleren</b></div><span class="pill warn">2 open</span></div>
+            <div class="fm"><span class="ti"><i class="ph-duotone ph-paper-plane-tilt"></i></span><div class="grow"><b style="font-weight:550">Versturen</b></div><span class="pill acc">4 klanten</span></div>
+            <div class="fm"><span class="ti n"><i class="ph-duotone ph-bank"></i></span><div class="grow"><b style="font-weight:550">Betalen</b></div><span class="pill n">9 open</span></div>
+          </div>
+        </div>
+        <div class="box">
+          <div class="boxh"><i class="ph-duotone ph-clock-counter-clockwise" style="font-size:19px;color:var(--acc)"></i>Recent</div>
+          <div class="flowmini">
+            <div class="fm"><span class="ti n"><i class="ph-duotone ph-handshake"></i></span><div class="grow">Peter Rosenberg<div style="font-size:12px;color:var(--ink3)">IMG Tec GmbH</div></div><span style="font-size:12px;color:var(--ink4)">10:42</span></div>
+            <div class="fm"><span class="ti n"><i class="ph-duotone ph-file-text"></i></span><div class="grow">Factuur 2026-0412<div style="font-size:12px;color:var(--ink3)">HSM Smulders</div></div><span style="font-size:12px;color:var(--ink4)">gisteren</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 
-    <!-- KANDIDATEN -->
-    <section class="view" id="v-kand">
-      <div class="hdr"><div><h1>Beoordelen</h1><p class="lead">Het systeem heeft voorgesorteerd op certificaten, discipline, beschikbaarheid en regio. Jij kiest alleen: ja, nee of later.</p></div></div>
-      <div class="card" style="margin-top:20px">
-        <div class="flt"><div class="in"><svg><use href="#search"/></svg>Zoek naam, functie, certificaat…</div><div class="in">Alle vacatures ▾</div><div class="in">Alle disciplines ▾</div><div class="in">Alle regio's ▾</div></div>
-      </div>
-      <div class="card" style="margin-top:12px">
-        <div class="cand h"><span>Kandidaat</span><span class="hide">Certificaten</span><span class="hide">Match</span><span class="hide">Beschikbaar</span><span style="text-align:right">Besluit</span></div>
-        <div class="cand"><div><b style="font-weight:500">M. Visser</b><div class="small muted">Lasser TIG/MIG · Rotterdam</div></div><div class="hide small">VCA · ISO 9606-1</div><div class="hide"><div class="bar"><i style="width:92%"></i></div><span class="small muted">92% · Lasser HSM</span></div><div class="hide"><span class="pill pg">Direct</span></div><div class="acts"><button class="ib ok" title="Ja"><svg><use href="#check"/></svg></button><button class="ib no" title="Later"><svg><use href="#later"/></svg></button><button class="ib no" title="Nee"><svg><use href="#x"/></svg></button></div></div>
-        <div class="cand"><div><b style="font-weight:500">K. de Boer</b><div class="small muted">QA/QC Inspector · Vlissingen</div></div><div class="hide small">VCA-VOL · NEN 3140</div><div class="hide"><div class="bar"><i style="width:84%"></i></div><span class="small muted">84% · QA/QC IMG Tec</span></div><div class="hide"><span class="pill pa">Over 2 wkn</span></div><div class="acts"><button class="ib ok"><svg><use href="#check"/></svg></button><button class="ib no"><svg><use href="#later"/></svg></button><button class="ib no"><svg><use href="#x"/></svg></button></div></div>
-        <div class="cand"><div><b style="font-weight:500">A. Nowak</b><div class="small muted">Pijpfitter · Polen (EU)</div></div><div class="hide small">VCA</div><div class="hide"><div class="bar"><i style="width:71%"></i></div><span class="small muted">71% · Fitter Chane</span></div><div class="hide"><span class="pill pg">Direct</span></div><div class="acts"><button class="ib ok"><svg><use href="#check"/></svg></button><button class="ib no"><svg><use href="#later"/></svg></button><button class="ib no"><svg><use href="#x"/></svg></button></div></div>
-        <div class="cand"><div><b style="font-weight:500">R. Jansen</b><div class="small muted">NDO Inspecteur · Breda</div></div><div class="hide small">— geen certificaat</div><div class="hide"><div class="bar"><i style="width:38%;background:var(--i300)"></i></div><span class="small muted">38% · mist VCA</span></div><div class="hide"><span class="pill pn">Onbekend</span></div><div class="acts"><button class="ib ok"><svg><use href="#check"/></svg></button><button class="ib no"><svg><use href="#later"/></svg></button><button class="ib no"><svg><use href="#x"/></svg></button></div></div>
-      </div>
-      <p class="foot">Deze werkplek is stap 3 van de vernieuwing (kandidaten filteren). Hier alleen als voorproef van de structuur.</p>
-    </section>
+  <section class="view" id="v-kand">
+    <div class="head"><div><h1>Beoordelen</h1><p class="lead">Voorgesorteerd op certificaten, discipline, beschikbaarheid en regio. Jij kiest alleen ja, later of nee.</p></div><div class="sp"></div>
+      <div class="seg"><button class="on"><i class="ph ph-cards"></i>Kaarten</button><button><i class="ph ph-rows"></i>Lijst</button></div></div>
+    <div class="chips" style="margin-top:16px"><span class="chip"><i class="ph-duotone ph-briefcase"></i>Alle vacatures</span><span class="chip"><i class="ph-duotone ph-wrench"></i>Lassen</span><span class="chip"><i class="ph-duotone ph-seal-check"></i>Met VCA</span><span class="chip"><i class="ph-duotone ph-map-pin"></i>Binnen 50 km</span></div>
+    <div class="cands">
+      <div class="cand"><div class="top2"><div class="av">MV</div><div><b style="font-weight:550">Mehmet Visser</b><div style="font-size:12.5px;color:var(--ink3)">Lasser TIG/MIG, Rotterdam</div></div><div class="ring" style="--p:92"><span class="num">92</span></div></div>
+        <div class="tags"><span class="pill ok"><i class="ph-fill ph-seal-check"></i>VCA</span><span class="pill ok"><i class="ph-fill ph-seal-check"></i>ISO 9606-1</span><span class="pill acc">Direct beschikbaar</span></div>
+        <div style="font-size:12.5px;color:var(--ink3)">Past bij: Lasser, HSM Smulders</div>
+        <div class="dec"><button class="y"><i class="ph-bold ph-check"></i>Ja</button><button><i class="ph ph-clock"></i>Later</button><button><i class="ph ph-x"></i>Nee</button></div></div>
+      <div class="cand"><div class="top2"><div class="av">KB</div><div><b style="font-weight:550">Kirsten de Boer</b><div style="font-size:12.5px;color:var(--ink3)">QA/QC Inspector, Vlissingen</div></div><div class="ring" style="--p:84"><span class="num">84</span></div></div>
+        <div class="tags"><span class="pill ok"><i class="ph-fill ph-seal-check"></i>VCA-VOL</span><span class="pill ok"><i class="ph-fill ph-seal-check"></i>NEN 3140</span><span class="pill warn">Over 2 weken</span></div>
+        <div style="font-size:12.5px;color:var(--ink3)">Past bij: QA/QC, IMG Tec GmbH</div>
+        <div class="dec"><button class="y"><i class="ph-bold ph-check"></i>Ja</button><button><i class="ph ph-clock"></i>Later</button><button><i class="ph ph-x"></i>Nee</button></div></div>
+      <div class="cand"><div class="top2"><div class="av">AN</div><div><b style="font-weight:550">Adam Nowak</b><div style="font-size:12.5px;color:var(--ink3)">Pijpfitter, Polen (EU)</div></div><div class="ring" style="--p:71"><span class="num">71</span></div></div>
+        <div class="tags"><span class="pill ok"><i class="ph-fill ph-seal-check"></i>VCA</span><span class="pill n">Geen ISO</span><span class="pill acc">Direct beschikbaar</span></div>
+        <div style="font-size:12.5px;color:var(--ink3)">Past bij: Fitter, Chane Terminal</div>
+        <div class="dec"><button class="y"><i class="ph-bold ph-check"></i>Ja</button><button><i class="ph ph-clock"></i>Later</button><button><i class="ph ph-x"></i>Nee</button></div></div>
+    </div>
+    <p class="foot">Voorproef van stap 3 van de vernieuwing (kandidaten filteren). Namen zijn fictief.</p>
+  </section>
 
-    <!-- PLAATSINGEN -->
-    <section class="view" id="v-plaats">
-      <div class="hdr"><div><h1>Plaatsingen</h1><p class="lead">Elke plaatsing is het complete dossier: kandidaat, klant, contract, certificaten, uren en facturen op één plek.</p></div></div>
-      <div class="grid tiles">
-        <div class="card tile"><div class="ti" style="background:var(--violetbg);color:var(--violet)"><svg><use href="#brief"/></svg></div><div><b>Overzicht</b><span>Actief, marges, status</span></div><span class="n">14</span></div>
-        <div class="card tile"><div class="ti" style="background:var(--bluebg);color:var(--blue)"><svg><use href="#home"/></svg></div><div><b>Klanten</b><span>Opdrachtgevers & contactpersonen</span></div><span class="n">9</span></div>
-        <div class="card tile"><div class="ti" style="background:var(--i100);color:var(--i600)"><svg><use href="#file"/></svg></div><div><b>Contracten</b><span>Contract · KvK · ID per persoon</span></div><span class="n">14</span></div>
-        <div class="card tile"><div class="ti" style="background:var(--amberbg);color:var(--amber)"><svg><use href="#badge"/></svg></div><div><b>Certificaten</b><span>1 verloopt binnen 30 dagen</span></div><span class="n">31</span></div>
-        <div class="card tile"><div class="ti" style="background:var(--greenbg);color:var(--green)"><svg><use href="#check"/></svg></div><div><b>Evaluaties</b><span>VG & inlener</span></div><span class="n">6</span></div>
-      </div>
-      <div class="card" style="margin-top:16px"><div class="ch">Actieve plaatsingen<span class="r">inkoop → verkoop · marge</span></div>
-        <div class="row"><div class="av">AJ</div><div style="flex:1"><b style="font-weight:500">Arend de Jong</b><div class="small muted">HSM Smulders · Inspecteur</div></div><span class="small muted hide">€ 83 → € 92,40</span><span class="pill pg">€ 9,40/u</span></div>
-        <div class="row"><div class="av">BL</div><div style="flex:1"><b style="font-weight:500">Ben Luijs</b><div class="small muted">Smart Asset Integrity · Welding & Inspectie</div></div><span class="small muted hide">€ 85 → € 100</span><span class="pill pg">€ 15,00/u</span></div>
-        <div class="row"><div class="av">DD</div><div style="flex:1"><b style="font-weight:500">Dominique Devilee</b><div class="small muted">IMG Tec GmbH · QA/QC-Welding</div></div><span class="small muted hide">€ 80 → € 95</span><span class="pill pg">€ 15,00/u</span></div>
-      </div>
-    </section>
+  <section class="view" id="v-plaats">
+    <div class="head"><div><h1>Plaatsingen</h1><p class="lead">Elke plaatsing is het complete dossier: kandidaat, klant, contract, certificaten, uren en facturen.</p></div><div class="sp"></div><button class="btn p"><i class="ph-bold ph-plus"></i>Plaatsing</button></div>
+    <div class="metrics" style="grid-template-columns:repeat(3,1fr)">
+      <div class="m"><div class="l"><i class="ph-duotone ph-handshake"></i>Actief</div><div class="v num">14</div><div class="mbar"><span class="b a" style="width:80px"></span>alles compleet</div></div>
+      <div class="m"><div class="l"><i class="ph-duotone ph-trend-up"></i>Gem. marge</div><div class="v num">€ 15,96</div><div class="mbar"><span class="b" style="width:64px"></span>laagste € 5,00/u</div></div>
+      <div class="m"><div class="l"><i class="ph-duotone ph-certificate"></i>Certificaten</div><div class="v num">31</div><div class="mbar"><span class="b w" style="width:8px"></span>1 verloopt binnen 30 dagen</div></div>
+    </div>
+    <div class="box" style="margin-top:16px">
+      <div class="tbar"><div class="in"><i class="ph ph-magnifying-glass"></i>Zoek naam of klant</div><button class="btn"><i class="ph ph-funnel-simple"></i>Filters</button><button class="btn hidem"><i class="ph ph-sort-ascending"></i>Sorteer</button><div class="sp"></div><span class="hidem" style="color:var(--ink3);font-size:12.5px">14 van 14</span></div>
+      <table><thead><tr><th>Werknemer</th><th class="hidem">Inkoop</th><th class="hidem">Verkoop</th><th>Marge</th><th class="hidem">Dossier</th></tr></thead><tbody>
+        <tr><td><div class="who"><div class="av">AJ</div><div>Arend de Jong<small>HSM Smulders, Inspecteur</small></div></div></td><td class="num hidem">€ 83,00</td><td class="num hidem">€ 92,40</td><td><span class="pill ok num">€ 9,40/u</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Compleet</span></td></tr>
+        <tr><td><div class="who"><div class="av">BL</div><div>Ben Luijs<small>Smart Asset Integrity</small></div></div></td><td class="num hidem">€ 85,00</td><td class="num hidem">€ 100,00</td><td><span class="pill ok num">€ 15,00/u</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Compleet</span></td></tr>
+        <tr><td><div class="who"><div class="av">JW</div><div>Jan Wink<small>Chane Terminal Botlek</small></div></div></td><td class="num hidem">€ 100,00</td><td class="num hidem">€ 115,00</td><td><span class="pill ok num">€ 15,00/u</span></td><td class="hidem"><span class="chk warn"><i class="ph-fill ph-warning-circle"></i>VCA verloopt</span></td></tr>
+      </tbody></table>
+    </div>
+  </section>
 
-    <!-- FACTURATIE -->
-    <section class="view" id="v-fact">
-      <div class="hdr"><div><h1>Deze week</h1><p class="lead">Wat klopt gaat vanzelf door. Jij kijkt alleen naar afwijkingen en klikt op versturen of betalen.</p></div><div class="sp"></div>
-        <div class="seg"><button>‹ wk 48</button><button class="on">Week 49</button><button>wk 50 ›</button></div></div>
-      <div class="grid kpis" style="grid-template-columns:repeat(3,1fr)">
-        <div class="card kpi" style="border-top-color:var(--green)"><div class="l">Te ontvangen</div><div class="v">€ 48.200</div><div class="s">van klanten</div></div>
-        <div class="card kpi" style="border-top-color:var(--blue)"><div class="l">Te betalen</div><div class="v">€ 39.100</div><div class="s">aan ZZP'ers</div></div>
-        <div class="card kpi" style="border-top-color:var(--violet)"><div class="l">Marge deze week</div><div class="v">€ 9.100</div><div class="s">netto</div></div>
+  <section class="view" id="v-fact">
+    <div class="head"><div><h1>Facturatie</h1><p class="lead">Wat klopt gaat vanzelf door. Jij kijkt alleen naar afwijkingen en klikt op versturen of betalen.</p></div><div class="sp"></div>
+      <div class="seg"><button aria-label="Vorige week"><i class="ph ph-caret-left"></i></button><button class="on">Week 49</button><button aria-label="Volgende week"><i class="ph ph-caret-right"></i></button></div></div>
+    <div class="tabs" id="ftabs">
+      <button data-t="binnen"><i class="ph-duotone ph-tray-arrow-down"></i>Binnen<span class="c">11/14</span></button>
+      <button data-t="contr" class="on"><i class="ph-duotone ph-magnifying-glass"></i>Controleren<span class="c w">2</span></button>
+      <button data-t="verst"><i class="ph-duotone ph-paper-plane-tilt"></i>Versturen<span class="c">4</span></button>
+      <button data-t="betal"><i class="ph-duotone ph-bank"></i>Betalen<span class="c">9</span></button>
+    </div>
+    <div class="box" style="margin-top:14px">
+      <div class="ftab" data-t="contr">
+        <div class="tbar"><span class="pill warn"><i class="ph-fill ph-warning"></i>2 weken wijken af</span><span style="color:var(--ink3);font-size:12.5px">9 weken klopten en zijn automatisch doorgezet</span></div>
+        <table><thead><tr><th>Persoon</th><th>Handtekening</th><th class="hidem">Uren</th><th class="hidem">Tarief</th><th class="hidem">Btw</th><th class="right">Actie</th></tr></thead><tbody>
+          <tr><td><div class="who"><div class="av">JW</div><div>Jan Wink<small>Chane Terminal, 40 u</small></div></div></td><td><span class="chk bad"><i class="ph-fill ph-x-circle"></i>Ontbreekt</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>40 = 40</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>€ 100</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>21%</span></td><td class="right"><button class="btn p"><i class="ph ph-file-magnifying-glass"></i>Open</button></td></tr>
+          <tr><td><div class="who"><div class="av">RH</div><div>Rene Hartman<small>HSM Smulders, 44 u</small></div></div></td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Getekend</span></td><td class="hidem"><span class="chk warn"><i class="ph-fill ph-warning-circle"></i>40 ≠ 44</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>€ 70</span></td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-check-circle"></i>21%</span></td><td class="right"><button class="btn p"><i class="ph ph-file-magnifying-glass"></i>Open</button></td></tr>
+        </tbody></table>
       </div>
-      <div class="grid flow">
-        <div class="card lane"><div class="ch step"><span class="num">1</span>Binnen<span class="r">automatisch</span></div>
-          <div class="row">Arend de Jong<span style="flex:1"></span><span class="pill pg">compleet</span></div>
-          <div class="row">Ben Luijs<span style="flex:1"></span><span class="pill pa">mist factuur</span></div>
-          <div class="row">Jordy Balder<span style="flex:1"></span><span class="pill pn">niets ontvangen</span></div>
-          <div class="row small muted">+ 8 compleet</div></div>
-        <div class="card lane"><div class="ch step"><span class="num">2</span>Controleren<span class="r">2</span></div>
-          <div class="row"><div style="flex:1"><b style="font-weight:500">Jan Wink</b><div class="small" style="color:var(--red)">Handtekening ontbreekt</div></div><button class="btn">Open</button></div>
-          <div class="row"><div style="flex:1"><b style="font-weight:500">Rene Hartman</b><div class="small" style="color:var(--amber)">Uren staat 40 ≠ factuur 44</div></div><button class="btn">Open</button></div></div>
-        <div class="card lane"><div class="ch step"><span class="num">3</span>Versturen<span class="r">4 klanten</span></div>
-          <div class="row"><div style="flex:1"><b style="font-weight:500">HSM Smulders</b><div class="small muted">3 personen · € 11.240</div></div><button class="btn p">Verstuur</button></div>
-          <div class="row"><div style="flex:1"><b style="font-weight:500">IMG Tec GmbH</b><div class="small muted">4 personen · € 16.900</div></div><button class="btn p">Verstuur</button></div>
-          <div class="row small muted">+ 2 klanten</div></div>
-        <div class="card lane"><div class="ch step"><span class="num">4</span>Betalen<span class="r">9 open</span></div>
-          <div class="row">Peter Rosenberg<span style="flex:1"></span><span class="pill pr">3 dgn te laat</span></div>
-          <div class="row">Mikhail Stasevich<span style="flex:1"></span><span class="pill pa">morgen</span></div>
-          <div class="row">Rob van Son<span style="flex:1"></span><span class="pill pn">over 9 dgn</span></div>
-          <div class="row"><button class="btn g" style="width:100%;justify-content:center">SEPA-batch maken</button></div></div>
+      <div class="ftab" data-t="verst" hidden>
+        <table><thead><tr><th>Klant</th><th class="hidem">Personen</th><th>Bedrag</th><th class="hidem">Bijlagen</th><th class="right">Actie</th></tr></thead><tbody>
+          <tr><td><div class="who"><span class="ti" style="width:32px;height:32px;font-size:18px"><i class="ph-duotone ph-buildings"></i></span><div>HSM Smulders<small>week 49</small></div></div></td><td class="hidem">3</td><td class="num">€ 11.240</td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-paperclip"></i>3 timesheets</span></td><td class="right"><button class="btn hidem">Bekijk</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Verstuur</button></td></tr>
+          <tr><td><div class="who"><span class="ti" style="width:32px;height:32px;font-size:18px"><i class="ph-duotone ph-buildings"></i></span><div>IMG Tec GmbH<small>btw verlegd</small></div></div></td><td class="hidem">4</td><td class="num">€ 16.900</td><td class="hidem"><span class="chk ok"><i class="ph-fill ph-paperclip"></i>4 timesheets</span></td><td class="right"><button class="btn hidem">Bekijk</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Verstuur</button></td></tr>
+        </tbody></table>
       </div>
-    </section>
+      <div class="ftab" data-t="betal" hidden>
+        <div class="tbar"><span style="color:var(--ink3);font-size:12.5px">Gesorteerd op vervaldatum</span><div class="sp"></div><button class="btn ok"><i class="ph ph-bank"></i>SEPA-batch maken</button></div>
+        <table><thead><tr><th>ZZP'er</th><th>Bedrag</th><th>Vervalt</th></tr></thead><tbody>
+          <tr><td><div class="who"><div class="av">PR</div>Peter Rosenberg</div></td><td class="num">€ 3.960</td><td><span class="pill bad"><i class="ph-fill ph-warning"></i>3 dagen te laat</span></td></tr>
+          <tr><td><div class="who"><div class="av">MS</div>Mikhail Stasevich</div></td><td class="num">€ 3.520</td><td><span class="pill warn">morgen</span></td></tr>
+          <tr><td><div class="who"><div class="av">RS</div>Rob van Son</div></td><td class="num">€ 4.180</td><td><span class="pill n">over 9 dagen</span></td></tr>
+        </tbody></table>
+      </div>
+      <div class="ftab" data-t="binnen" hidden>
+        <table><thead><tr><th>Persoon</th><th>Timesheet</th><th>Factuur</th></tr></thead><tbody>
+          <tr><td>Arend de Jong</td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Binnen</span></td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Binnen</span></td></tr>
+          <tr><td>Ben Luijs</td><td><span class="chk ok"><i class="ph-fill ph-check-circle"></i>Binnen</span></td><td><span class="chk warn"><i class="ph-fill ph-clock"></i>Ontbreekt</span></td></tr>
+          <tr><td>Jordy Balder</td><td><span class="chk warn"><i class="ph-fill ph-clock"></i>Ontbreekt</span></td><td><span class="chk warn"><i class="ph-fill ph-clock"></i>Ontbreekt</span></td></tr>
+        </tbody></table>
+      </div>
+    </div>
+  </section>
 
-    <!-- BEHEER -->
-    <section class="view" id="v-beheer">
-      <div class="hdr"><div><h1>Beheer</h1><p class="lead">Alles wat je niet dagelijks nodig hebt. De bestaande pagina's blijven hier gewoon bereikbaar.</p></div></div>
-      <div class="grid tiles">
-        <div class="card tile"><div class="ti" style="background:var(--bluebg);color:var(--blue)"><svg><use href="#chart"/></svg></div><div><b>Analytics</b><span>Omzet, marges, recruitment</span></div></div>
-        <div class="card tile"><div class="ti" style="background:var(--i100);color:var(--i600)"><svg><use href="#cal"/></svg></div><div><b>Agenda</b><span>Kalender, taken, afwezigheid</span></div></div>
-        <div class="card tile"><div class="ti" style="background:var(--violetbg);color:var(--violet)"><svg><use href="#share"/></svg></div><div><b>Socials & CV's</b><span>LinkedIn-studio, CV-generator</span></div></div>
-        <div class="card tile"><div class="ti" style="background:var(--i100);color:var(--i600)"><svg><use href="#db"/></svg></div><div><b>Data</b><span>OneDrive, documenten, werknemers</span></div></div>
-        <div class="card tile"><div class="ti" style="background:var(--greenbg);color:var(--green)"><svg><use href="#shield"/></svg></div><div><b>Audits</b><span>ISO 9001 · NEN 4400-1 · VCU</span></div></div>
-        <div class="card tile"><div class="ti" style="background:var(--i100);color:var(--i600)"><svg><use href="#users"/></svg></div><div><b>Medewerkers</b><span>Q4S-team, contracten, verlof</span></div></div>
-        <div class="card tile"><div class="ti" style="background:var(--i100);color:var(--i600)"><svg><use href="#archive"/></svg></div><div><b>Archief</b><span>Uit dienst, oude deals</span></div></div>
-        <div class="card tile"><div class="ti" style="background:var(--i100);color:var(--i600)"><svg><use href="#cog"/></svg></div><div><b>Instellingen</b><span>Gebruikers, handtekening, API</span></div></div>
-      </div>
-    </section>
-
-    <p class="foot">Mockup — alle getallen en kandidaatnamen zijn fictief. Klik op de menu-items, "+ Nieuw" en de knoppen op Home. Rolwissel HR/Recruiter filtert "Vandaag te doen".</p>
+  <section class="view" id="v-beheer">
+    <div class="head"><div><h1>Alle apps</h1><p class="lead">Alles wat je niet dagelijks nodig hebt. De bestaande pagina's blijven hier gewoon bereikbaar.</p></div></div>
+    <div class="apps">
+      <div class="app"><div class="big"><i class="ph-duotone ph-chart-line-up"></i></div><b>Rapportage</b><span>Omzet en marges</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-calendar-dots"></i></div><b>Agenda</b><span>Taken en verlof</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-briefcase"></i></div><b>Vacatures</b><span class="c">8 open</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-share-network"></i></div><b>Socials</b><span>LinkedIn-studio</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-file-doc"></i></div><b>CV-generator</b><span>Q4S-opmaak</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-shield-check"></i></div><b>Audits</b><span>ISO, NEN, VCU</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-cloud-arrow-up"></i></div><b>Documenten</b><span>OneDrive</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-identification-card"></i></div><b>Medewerkers</b><span>Q4S-team</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-archive"></i></div><b>Archief</b><span>Oud en uit dienst</span></div>
+      <div class="app"><div class="big"><i class="ph-duotone ph-gear-six"></i></div><b>Instellingen</b><span>Gebruikers, API</span></div>
+    </div>
+  </section>
+  <p class="foot">Mockup. Alle getallen en kandidaatnamen zijn voorbeelden.</p>
   </main>
+</div></div>
 </div>
 
 <script>
-const T={home:'Home',kand:'Kandidaten › <b>Beoordelen</b>',plaats:'Plaatsingen › <b>Overzicht</b>',fact:'Facturatie › <b>Deze week</b>',beheer:'<b>Beheer</b>'};
-const side=document.getElementById('side');
+const side=document.getElementById('side'),rolemenu=document.getElementById('rolemenu');
+const C={home:'<b>Home</b>',kand:'Kandidaten <i class="ph ph-caret-right"></i> <b>Beoordelen</b>',plaats:'<b>Plaatsingen</b>',fact:'Facturatie <i class="ph ph-caret-right"></i> <b>Week 49</b>',beheer:'<b>Alle apps</b>'};
 function go(v){
   document.querySelectorAll('.view').forEach(s=>s.classList.toggle('on',s.id==='v-'+v));
-  document.querySelectorAll('#nav > button').forEach(b=>b.classList.toggle('on',b.dataset.v===v));
-  document.querySelectorAll('.sub').forEach(s=>s.classList.toggle('open',s.dataset.p===v));
-  document.getElementById('crumb').innerHTML=v==='home'?'<b>Home</b>':T[v];
-  side.classList.remove('open');window.scrollTo(0,0);
+  let first=true;document.querySelectorAll('#nav a').forEach(a=>{const on=a.dataset.v===v&&first;a.classList.toggle('on',on);if(on)first=false});
+  document.getElementById('crumb').innerHTML=C[v];side.classList.remove('open');scrollTo(0,0);
 }
-document.querySelectorAll('#nav > button').forEach(b=>b.onclick=()=>go(b.dataset.v));
-function toggleNew(e){if(e.target.closest('.newmenu'))return;document.getElementById('newmenu').classList.toggle('open')}
-document.addEventListener('click',e=>{if(!e.target.closest('#newbtn'))document.getElementById('newmenu').classList.remove('open')});
-document.querySelectorAll('#role button').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('#role button').forEach(x=>x.classList.toggle('on',x===b));
-  document.querySelectorAll('#todos .todo').forEach(t=>t.style.display=(b.dataset.r==='all'||t.dataset.r===b.dataset.r)?'':'none');
+document.querySelectorAll('#nav a').forEach(a=>a.onclick=()=>go(a.dataset.v));
+document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
+document.getElementById('burger').onclick=()=>side.classList.toggle('open');
+document.getElementById('switch').onclick=()=>rolemenu.classList.toggle('open');
+const nb=document.getElementById('newbtn'),nm=document.getElementById('newmenu');
+nb.onclick=e=>{if(!e.target.closest('.newmenu'))nm.classList.toggle('open')};
+document.addEventListener('click',e=>{if(!e.target.closest('#newbtn'))nm.classList.remove('open')});
+const RN={all:'Eigenaar',hr:'HR en facturatie',rec:'Recruiter'};
+rolemenu.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+  const r=b.dataset.r;document.getElementById('rolename').textContent=RN[r];rolemenu.classList.remove('open');
+  let n=0;document.querySelectorAll('#tasks .task').forEach(t=>{const s=r==='all'||t.dataset.r===r;t.style.display=s?'':'none';n+=s});
+  document.getElementById('taskcount').textContent=n+' taken';go('home');
 });
-const q=new URLSearchParams(location.search).get('v');if(q&&T[q])go(q);
+document.querySelectorAll('#ftabs button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('#ftabs button').forEach(x=>x.classList.toggle('on',x===b));
+  document.querySelectorAll('.ftab').forEach(t=>t.hidden=t.dataset.t!==b.dataset.t);
+});
+const q=new URLSearchParams(location.search).get('v');if(q&&C[q])go(q);
 </script>
 </body>
 </html>
