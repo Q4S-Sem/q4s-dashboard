@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q4S v2 · Verkoopfacturen met verzendcontrole (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+:root{--canvas:#f5f5f6;--line:#e4e7ec;--line2:#eef0f3;--ink:#0f1728;--ink2:#344054;--ink3:#667085;--ink4:#98a2b3;
+--acc:#ff5f46;--acc2:#e2412a;--accbg:#fff1ee;--acctint:#ffc9be;--ok:#12976a;--okbg:#e8f7f0;--warn:#a16207;--warnbg:#fef7e0;--bad:#c0262d;--badbg:#fdecec}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,system-ui,sans-serif;font-size:13.5px;color:var(--ink);background:var(--canvas)}
+button,textarea{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+.num{font-family:"Geist Mono",monospace;font-variant-numeric:tabular-nums}
+.wrap{margin:10px;background:#fff;border:1px solid var(--line);border-radius:10px;min-height:calc(100vh - 20px)}
+.bar{height:48px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line2)}
+.page{padding:24px 28px 48px;max-width:1240px}
+h1{font-size:24px;font-weight:600;letter-spacing:-.02em}.lead{color:var(--ink3);margin-top:4px;max-width:70ch}
+.head{display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap}.head .sp{flex:1}
+.btn{height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:#fff;font-weight:550;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#f7f8fa}.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.p:hover{background:var(--acc2)}.btn i{font-size:15px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:550;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.n{background:#eef0f4;color:var(--ink2)}
+.box{border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;margin-top:18px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:9px 14px;border-bottom:1px solid var(--line2);background:#fafbfc;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer}tbody tr:hover{background:#fafbfc}tbody tr.sel{background:var(--accbg)}
+.who small{display:block;color:var(--ink3);font-size:12px}
+.split{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:16px;align-items:start}
+.chk{display:flex;align-items:flex-start;gap:10px;padding:10px 16px;border-bottom:1px solid var(--line2)}
+.chk:last-child{border:0}.chk i{font-size:18px;margin-top:1px}.chk .t{flex:1}
+.chk.ok i{color:var(--ok)}.chk.warn i{color:var(--warn)}.chk.bad i{color:var(--bad)}.chk.bad{background:#fffafa}
+.chk .fix{font-size:12.5px;font-weight:600;color:var(--acc2)}
+.boxh{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line2);font-weight:600}
+.boxh .r{margin-left:auto}
+.over{padding:12px 16px;border-top:1px solid var(--line2);background:#fafbfc;display:none}
+.over textarea{width:100%;height:60px;border:1px solid var(--line);border-radius:6px;padding:8px;margin:6px 0}
+.foot{margin-top:24px;color:var(--ink4);font-size:12px}
+@media (max-width:900px){.split{grid-template-columns:1fr}.page{padding:18px 14px}.hm{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><i class="ph-duotone ph-receipt" style="font-size:20px;color:var(--acc)"></i><b>Facturatie</b> <span style="color:var(--ink4)">›</span> Verkoopfacturen</div>
+  <main class="page">
+    <div class="head"><div><h1>Klaar om te versturen</h1><p class="lead">Elke factuur is gecontroleerd op wat klanten laat terugsturen: PO-nummer, t.a.v., uren, timesheets, btw, dubbel. Groen gaat in één klik de deur uit.</p></div><div class="sp"></div>
+      <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Verstuur 5 goedgekeurde facturen</button></div>
+    <div class="split">
+      <div class="box">
+        <table><thead><tr><th>Persoon · klant</th><th class="hm">Periode</th><th>Bedrag</th><th>Controle</th></tr></thead><tbody id="rows">
+          <tr data-i="0" class="sel"><td class="who">Jordy Balder<small>HSM Smulders</small></td><td class="hm num">wk 48</td><td class="num">€ 3.910</td><td><span class="pill bad"><i class="ph-fill ph-x-circle"></i>2 fouten</span></td></tr>
+          <tr data-i="1"><td class="who">Peter Rosenberg<small>IMG Tec GmbH</small></td><td class="hm num">november</td><td class="num">€ 15.840</td><td><span class="pill warn"><i class="ph-fill ph-warning-circle"></i>let op</span></td></tr>
+          <tr data-i="2"><td class="who">Arend de Jong<small>HSM Smulders</small></td><td class="hm num">wk 48</td><td class="num">€ 3.696</td><td><span class="pill ok"><i class="ph-fill ph-check-circle"></i>klaar</span></td></tr>
+          <tr data-i="2"><td class="who">Jan Wink<small>Chane Terminal Botlek</small></td><td class="hm num">wk 48</td><td class="num">€ 4.600</td><td><span class="pill ok"><i class="ph-fill ph-check-circle"></i>klaar</span></td></tr>
+        </tbody></table>
+      </div>
+      <div class="box" style="margin-top:18px" id="panel"></div>
+    </div>
+    <p class="foot">Mockup. Namen en bedragen zijn voorbeelden.</p>
+  </main>
+</div>
+<script>
+const D=[
+ {n:"Jordy Balder · HSM Smulders · wk 48",c:[["bad","PO-nummer ontbreekt (verwacht PO-4471)","PO invullen"],["bad","Factuur 44 uur, goedgekeurd 40 uur","Uren gelijkzetten"],["ok","Naar facturen@hsm-smulders.nl"],["ok","T.a.v. Crediteurenadministratie"],["ok","Getekende timesheet zit erbij"],["ok","21% btw"],["ok","Niet eerder gefactureerd"]]},
+ {n:"Peter Rosenberg · IMG Tec GmbH · november",c:[["warn","Bedrag wijkt 38% af van eerdere facturen","Bekijken"],["ok","Btw verlegd · btw-nr DE298765431"],["ok","PO IMG-2026-118"],["ok","4 getekende timesheets zitten erbij"],["ok","168 uur = goedgekeurde timesheets"],["ok","Naar ap@img-tec.de"]]},
+ {n:"Klaar om te versturen",c:[["ok","Niet eerder gefactureerd"],["ok","Factuuradres klopt"],["ok","PO-nummer klopt"],["ok","Uren = goedgekeurde timesheets"],["ok","Timesheets zitten erbij"],["ok","Btw klopt"]]}];
+const IC={ok:"ph-check-circle",warn:"ph-warning-circle",bad:"ph-x-circle"};
+function show(i){const d=D[i],fout=d.c.some(c=>c[0]==="bad");
+ panel.innerHTML=`<div class="boxh"><i class="ph-duotone ph-shield-check" style="color:var(--acc);font-size:18px"></i>Verzendcontrole<span class="r pill ${fout?'bad':d.c.some(c=>c[0]==='warn')?'warn':'ok'}">${fout?'geblokkeerd':'mag versturen'}</span></div>
+ <div style="padding:10px 16px;color:var(--ink3);font-size:12.5px;border-bottom:1px solid var(--line2)">${d.n}</div>
+ ${d.c.map(c=>`<div class="chk ${c[0]}"><i class="ph-fill ${IC[c[0]]}"></i><div class="t">${c[1]}</div>${c[2]?`<button class="fix">${c[2]} →</button>`:''}</div>`).join('')}
+ <div style="display:flex;gap:8px;justify-content:flex-end;padding:12px 16px;border-top:1px solid var(--line2)">
+  <button class="btn"><i class="ph ph-file-pdf"></i>Bekijk PDF</button>
+  ${fout?'<button class="btn" onclick="ov.style.display=\'block\'">Toch versturen…</button>':''}
+  <button class="btn p" ${fout?'disabled':''}><i class="ph ph-paper-plane-tilt"></i>Versturen</button></div>
+ <div class="over" id="ov"><b>Toch versturen</b> <span style="color:var(--ink3)">· notitie verplicht, wordt gelogd</span><textarea placeholder="Bijv. klant bevestigde per mail dat PO later volgt"></textarea><button class="btn p">Versturen met notitie</button></div>`}
+document.querySelectorAll('#rows tr').forEach(r=>r.onclick=()=>{document.querySelectorAll('#rows tr').forEach(x=>x.classList.toggle('sel',x===r));show(+r.dataset.i)});
+show(0);
+</script>
+</body>
+</html>
