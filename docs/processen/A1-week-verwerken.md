@@ -60,3 +60,21 @@ alleen de uitzonderingen af, met één klik per uitzondering.**
   mailbox in de instellingen; niet zelf wijzigen zonder akkoord).
 - "Oppakken" vraagt één klein veld in de database (wie/wanneer). In v2 alleen tonen, pas
   opslaan bij livegang.
+
+## Aanvulling eigenaar (2 dec 2026)
+- **Herinnering:** woensdag 08:00 na de eerste maandag na de periode. Keuze per bedrijf:
+  concept klaarzetten (jij klikt Versturen) óf automatisch versturen.
+- **Ritme per persoon:** elke week · elke maand · elke N weken (vanaf startweek) · half jaar.
+  Rekenregel gebouwd + getest: `src/lib/inleverritme.ts` (`tests/inleverritme.test.ts`).
+- **Uitzonderingen als vinkjes per persoon:** herinnering aan/uit · uren via klantportal (geen
+  handtekening nodig) · loon i.p.v. factuur · btw verlegd · altijd zelf controleren.
+- **Afsprakenkaart per persoon:** tarief, overuren-trappen (bv. 9e–10e uur 125%, 11e+ 150%),
+  max. uren/dag, toeslagen (za/zo/ploeg/offshore/buitenland/km) in gewone taal, met bron-artikel
+  uit het contract en een rekenvoorbeeld van de week. Bestaande motor: `src/lib/toeslag.ts`.
+  AI vult de kaart voor uit het contract (`contract-tarieven.ts`), mens bevestigt per regel.
+- **Leren:** elke handmatige correctie wordt al opgeslagen (`TimesheetCorrection`). Nieuw: patronen
+  (≥2× dezelfde correctie) worden een voorstel "Afspraak maken" dat de mens overneemt of negeert.
+- Mockup: `mockups/a1-afspraken.html`.
+- **Bij livegang nodig (database):** ritme + startweek + uitzonderings-vinkjes per plaatsing,
+  instelling "herinnering automatisch", "opgepakt door" per uitzondering, extra overuren-trappen
+  als 2 trappen niet genoeg blijken. v2 is alleen-lezen, dus dit gaat mee met de overstap.

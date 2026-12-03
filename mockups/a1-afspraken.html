@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q4S v2 · Afspraken per persoon (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+:root{--canvas:#f5f5f6;--line:#e4e7ec;--line2:#eef0f3;--ink:#0f1728;--ink2:#344054;--ink3:#667085;--ink4:#98a2b3;
+--acc:#ff5f46;--acc2:#e2412a;--accbg:#fff1ee;--acctint:#ffc9be;--ok:#12976a;--okbg:#e8f7f0;--warn:#a16207;--warnbg:#fef7e0;--bad:#c0262d;--badbg:#fdecec}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,system-ui,sans-serif;font-size:13.5px;color:var(--ink);background:var(--canvas)}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;cursor:pointer}
+.num{font-family:"Geist Mono",monospace;font-variant-numeric:tabular-nums}
+.wrap{margin:10px;background:#fff;border:1px solid var(--line);border-radius:10px;min-height:calc(100vh - 20px)}
+.bar{height:48px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line2)}
+.bar b{font-weight:600}
+.tabs{display:flex;gap:2px;padding:0 20px;border-bottom:1px solid var(--line2);overflow:auto}
+.tabs a{height:42px;display:flex;align-items:center;gap:7px;padding:0 10px;color:var(--ink3);font-weight:500;border-bottom:2px solid transparent;white-space:nowrap;cursor:pointer}
+.tabs a.on{color:var(--ink);border-color:var(--acc)}.tabs a i{font-size:16px}.tabs a.on i{color:var(--acc)}
+.page{padding:24px 28px 48px;max-width:1240px}
+h1{font-size:24px;font-weight:600;letter-spacing:-.02em}
+.lead{color:var(--ink3);margin-top:4px;max-width:70ch}
+.view{display:none}.view.on{display:block}
+.box{border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden}
+.boxh{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line2);font-weight:600}
+.boxh .r{margin-left:auto;font-weight:500;color:var(--ink3);font-size:12.5px}
+.btn{height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:#fff;font-weight:550;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#f7f8fa}.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.p:hover{background:var(--acc2)}
+.btn i{font-size:15px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:550;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.n{background:#eef0f4;color:var(--ink2)}.pill.acc{background:var(--accbg);color:var(--acc2)}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:9px 14px;border-bottom:1px solid var(--line2);background:#fafbfc;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}
+tr:last-child td{border-bottom:0}tbody tr:hover{background:#fafbfc}
+.av{width:30px;height:30px;border-radius:50%;background:#f0f1f3;color:var(--ink2);display:grid;place-items:center;font-size:11.5px;font-weight:600;flex-shrink:0}
+.who{display:flex;align-items:center;gap:10px}.who small{display:block;color:var(--ink3);font-size:12px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:16px;margin-top:18px;align-items:start}
+.sec{padding:14px 16px;border-bottom:1px solid var(--line2)}.sec:last-child{border-bottom:0}
+.sec h3{font-size:12px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3);margin-bottom:10px;display:flex;align-items:center;gap:6px}
+.rule{display:flex;align-items:center;gap:10px;padding:7px 0}
+.rule .t{flex:1}.rule .t small{display:block;color:var(--ink3);font-size:12px}
+.rule .v{font-weight:600}
+.src{font-size:11px;color:var(--ink4);display:inline-flex;align-items:center;gap:3px}
+.chk{display:flex;align-items:flex-start;gap:10px;padding:8px 0;cursor:pointer}
+.chk input{width:16px;height:16px;margin-top:1px;accent-color:var(--acc)}
+.chk small{display:block;color:var(--ink3);font-size:12px}
+.seg{display:inline-flex;background:#f0f1f3;border-radius:7px;padding:3px;gap:2px;flex-wrap:wrap}
+.seg button{height:28px;padding:0 11px;border-radius:5px;color:var(--ink3);font-weight:500}
+.seg button.on{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.calc td{padding:7px 14px}.calc .tot td{font-weight:600;background:#fafbfc}
+.tip{display:flex;gap:10px;padding:12px 14px;border-radius:8px;background:var(--accbg);border:1px solid var(--acctint);margin-top:12px}
+.tip i{color:var(--acc2);font-size:18px}
+.learn{display:flex;align-items:center;gap:12px;padding:12px 16px;border-bottom:1px solid var(--line2)}
+.learn:last-child{border:0}.learn .t{flex:1}.learn .t small{display:block;color:var(--ink3);font-size:12px}
+.kpis{display:grid;grid-template-columns:repeat(3,1fr);border:1px solid var(--line);border-radius:8px;margin-top:18px;overflow:hidden}
+.kpi{padding:14px 16px;border-right:1px solid var(--line2)}.kpi:last-child{border:0}
+.kpi .l{font-size:11.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:var(--ink3)}.kpi .v{font-size:24px;font-weight:600;margin-top:6px}
+.mail{border:1px solid var(--line);border-radius:8px;padding:16px;background:#fcfcfd;line-height:1.6;color:var(--ink2)}
+.foot{margin-top:24px;color:var(--ink4);font-size:12px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}.kpis{grid-template-columns:1fr}.kpi{border-right:0;border-bottom:1px solid var(--line2)}.page{padding:18px 14px 40px}.hm{display:none}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><i class="ph-duotone ph-receipt" style="font-size:20px;color:var(--acc)"></i><b>Facturatie</b><i class="ph ph-caret-down" style="color:var(--ink4)"></i></div>
+  <div class="tabs" id="tabs">
+    <a data-v="ritme" class="on"><i class="ph ph-calendar-check"></i>Inleveren &amp; herinneringen</a>
+    <a data-v="kaart"><i class="ph ph-handshake"></i>Afspraken per persoon</a>
+    <a data-v="leren"><i class="ph ph-graduation-cap"></i>Geleerd van correcties</a>
+  </div>
+
+  <main class="page">
+  <!-- 1. INLEVEREN & HERINNERINGEN -->
+  <section class="view on" id="v-ritme">
+    <h1>Inleveren &amp; herinneringen</h1>
+    <p class="lead">Iedereen heeft een eigen ritme. Het systeem weet per persoon wanneer er iets moet binnenkomen en zet op <b>woensdag 08:00</b> een herinnering klaar voor wie nog niets stuurde.</p>
+    <div class="kpis">
+      <div class="kpi"><div class="l">Verwacht deze periode</div><div class="v num">11</div></div>
+      <div class="kpi"><div class="l">Binnen</div><div class="v num" style="color:var(--ok)">8</div></div>
+      <div class="kpi"><div class="l">Herinnering klaar (wo 08:00)</div><div class="v num" style="color:var(--warn)">3</div></div>
+    </div>
+    <div class="box" style="margin-top:16px">
+      <div class="boxh"><i class="ph-duotone ph-envelope-simple" style="color:var(--acc);font-size:18px"></i>Herinneringen klaar voor woensdag 9 december
+        <span class="r"><span class="seg" id="mode"><button class="on">Ik klik zelf op versturen</button><button>Automatisch om 08:00</button></span></span></div>
+      <table><thead><tr><th>Persoon</th><th class="hm">Ritme</th><th>Mist</th><th class="hm">Periode</th><th style="text-align:right">Actie</th></tr></thead><tbody>
+        <tr><td><div class="who"><div class="av">JB</div><div>Jordy Balder<small>HSM Smulders</small></div></div></td><td class="hm">Elke week</td><td><span class="pill warn">timesheet + factuur</span></td><td class="hm num">wk 49</td><td style="text-align:right"><button class="btn" data-mail="Jordy|week 49 (30 nov – 6 dec)">Bekijk mail</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Versturen</button></td></tr>
+        <tr><td><div class="who"><div class="av">BL</div><div>Ben Luijs<small>Smart Asset Integrity</small></div></div></td><td class="hm">Elke week</td><td><span class="pill warn">factuur</span></td><td class="hm num">wk 49</td><td style="text-align:right"><button class="btn" data-mail="Ben|week 49 (30 nov – 6 dec)">Bekijk mail</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Versturen</button></td></tr>
+        <tr><td><div class="who"><div class="av">PR</div><div>Peter Rosenberg<small>IMG Tec GmbH</small></div></div></td><td class="hm">Elke maand</td><td><span class="pill warn">timesheet + factuur</span></td><td class="hm num">november</td><td style="text-align:right"><button class="btn" data-mail="Peter|november">Bekijk mail</button> <button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Versturen</button></td></tr>
+      </tbody></table>
+    </div>
+    <div class="box" style="margin-top:16px">
+      <div class="boxh"><i class="ph-duotone ph-calendar-dots" style="color:var(--acc);font-size:18px"></i>Wie levert wanneer<span class="r">ritme aanpassen per persoon</span></div>
+      <table><thead><tr><th>Persoon</th><th>Ritme</th><th class="hm">Volgende inlevering</th><th class="hm">Bijzonder</th></tr></thead><tbody>
+        <tr><td>Arend de Jong</td><td><span class="pill n">Elke week</span></td><td class="hm">ma 7 dec</td><td class="hm">—</td></tr>
+        <tr><td>Peter Rosenberg</td><td><span class="pill n">Elke maand</span></td><td class="hm">ma 4 jan</td><td class="hm"><span class="pill acc">uren via klantportal</span></td></tr>
+        <tr><td>Rob van Son</td><td><span class="pill n">Elke 7 weken</span></td><td class="hm">ma 22 feb</td><td class="hm"><span class="pill acc">offshore-rotatie</span></td></tr>
+        <tr><td>Palle Paré</td><td><span class="pill n">Elk half jaar</span></td><td class="hm">ma 4 jan</td><td class="hm"><span class="pill n">geen herinnering</span></td></tr>
+      </tbody></table>
+    </div>
+  </section>
+
+  <!-- 2. AFSPRAKEN PER PERSOON -->
+  <section class="view" id="v-kaart">
+    <div style="display:flex;align-items:flex-end;gap:12px;flex-wrap:wrap">
+      <div style="flex:1"><h1>Jordy Balder <span style="color:var(--ink3);font-weight:500">· HSM Smulders</span></h1>
+      <p class="lead">Alle afspraken uit het contract op één kaart, in gewone taal. Het systeem rekent hiermee elke urenstaat na. Elke regel is aan te passen.</p></div>
+      <button class="btn"><i class="ph ph-file-text"></i>Contract bekijken</button><button class="btn p"><i class="ph ph-sparkle"></i>Opnieuw uit contract lezen</button>
+    </div>
+    <div class="grid2">
+      <div class="box">
+        <div class="sec"><h3><i class="ph ph-currency-eur"></i>Tarief</h3>
+          <div class="rule"><div class="t">Uurtarief inkoop → verkoop</div><span class="v num">€ 77,00 → € 85,00</span></div>
+          <div class="rule"><div class="t">Marge per uur</div><span class="pill ok num">€ 8,00</span></div></div>
+        <div class="sec"><h3><i class="ph ph-clock"></i>Overuren</h3>
+          <div class="rule"><div class="t">Tot en met 9 uur per dag<small>normaal tarief</small></div><span class="v">100%</span></div>
+          <div class="rule"><div class="t">9e en 10e uur<small>trap 1</small></div><span class="v">125%</span><span class="src"><i class="ph ph-file-text"></i>art. 4.2</span></div>
+          <div class="rule"><div class="t">Vanaf het 11e uur<small>trap 2</small></div><span class="v">150%</span><span class="src"><i class="ph ph-file-text"></i>art. 4.2</span></div>
+          <div class="rule"><div class="t">Max. betaalde uren per dag</div><span class="v">12</span></div></div>
+        <div class="sec"><h3><i class="ph ph-moon-stars"></i>Toeslagen</h3>
+          <div class="rule"><div class="t">Zaterdag</div><span class="v">+ 25%</span></div>
+          <div class="rule"><div class="t">Zondag &amp; feestdagen</div><span class="v">+ 50%</span></div>
+          <div class="rule"><div class="t">Ploegendienst (avond/nacht)</div><span class="v">+ 15%</span></div>
+          <div class="rule"><div class="t">Kilometers</div><span class="v num">€ 0,23 / km</span></div>
+          <button class="btn" style="margin-top:8px"><i class="ph ph-plus"></i>Afspraak toevoegen</button></div>
+      </div>
+      <div style="display:grid;gap:16px">
+        <div class="box">
+          <div class="sec"><h3><i class="ph ph-calendar-check"></i>Inleveren</h3>
+            <div class="seg"><button class="on">Elke week</button><button>Elke maand</button><button>Elke … weken</button><button>Half jaar</button></div></div>
+          <div class="sec"><h3><i class="ph ph-check-square"></i>Uitzonderingen (aanvinken)</h3>
+            <label class="chk"><input type="checkbox" checked><span>Herinnering sturen op woensdag 08:00<small>Uitzetten als je deze persoon zelf belt</small></span></label>
+            <label class="chk"><input type="checkbox"><span>Uren komen via klantportal<small>Geen handtekening op de timesheet nodig; portal-export is het bewijs</small></span></label>
+            <label class="chk"><input type="checkbox"><span>Loon in plaats van factuur<small>Geen ZZP-factuur verwacht (detachering in loondienst)</small></span></label>
+            <label class="chk"><input type="checkbox"><span>Btw verlegd<small>Factuur van deze persoon is 0% btw</small></span></label>
+            <label class="chk"><input type="checkbox"><span>Altijd zelf controleren<small>Nooit automatisch doorzetten, ook niet als alles klopt</small></span></label></div>
+        </div>
+        <div class="box">
+          <div class="boxh"><i class="ph-duotone ph-calculator" style="color:var(--acc);font-size:18px"></i>Zo rekent het systeem week 48<span class="r">controle</span></div>
+          <table class="calc"><tbody>
+            <tr><td>36 u × € 85,00</td><td class="num" style="text-align:right">€ 3.060,00</td></tr>
+            <tr><td>4 u (9e–10e uur) × 125%</td><td class="num" style="text-align:right">€ 425,00</td></tr>
+            <tr><td>2 u (11e uur+) × 150%</td><td class="num" style="text-align:right">€ 255,00</td></tr>
+            <tr><td>8 u zaterdag +25%</td><td class="num" style="text-align:right">€ 170,00</td></tr>
+            <tr class="tot"><td>Verkoop week 48</td><td class="num" style="text-align:right">€ 3.910,00</td></tr>
+          </tbody></table>
+        </div>
+      </div>
+    </div>
+    <div class="tip"><i class="ph-fill ph-sparkle"></i><div><b>Uit contract lezen:</b> upload het contract en de AI vult deze kaart voor. Jij controleert regel voor regel en klikt <b>Opslaan</b>. Bij elke regel staat uit welk artikel hij komt.</div></div>
+  </section>
+
+  <!-- 3. GELEERD VAN CORRECTIES -->
+  <section class="view" id="v-leren">
+    <h1>Geleerd van correcties</h1>
+    <p class="lead">Elke keer dat iemand een uitgelezen waarde aanpast, onthoudt het systeem dat. Ziet het een patroon, dan stelt het een vaste afspraak voor. Jij kiest: <b>Overnemen</b> of <b>Negeren</b>.</p>
+    <div class="box" style="margin-top:18px">
+      <div class="boxh"><i class="ph-duotone ph-lightbulb" style="color:var(--acc);font-size:18px"></i>Voorstellen<span class="r">3 nieuw</span></div>
+      <div class="learn"><span class="pill acc">4× gecorrigeerd</span><div class="t"><b>Jordy Balder: pauze van 30 min wordt steeds afgetrokken</b><small>AI las 9 u per dag, HR maakte er 8,5 van (week 44–48)</small></div><button class="btn">Negeren</button><button class="btn p"><i class="ph ph-check"></i>Afspraak maken</button></div>
+      <div class="learn"><span class="pill acc">3× gecorrigeerd</span><div class="t"><b>IMG Tec: zaterdag telt als ploegendienst, niet als weekend</b><small>Toeslag handmatig van +25% naar +15% gezet</small></div><button class="btn">Negeren</button><button class="btn p"><i class="ph ph-check"></i>Afspraak maken</button></div>
+      <div class="learn"><span class="pill acc">2× gecorrigeerd</span><div class="t"><b>Rob van Son: reisdag telt 8 uur, ook als er minder staat</b><small>Offshore-rotatie, eerste en laatste dag</small></div><button class="btn">Negeren</button><button class="btn p"><i class="ph ph-check"></i>Afspraak maken</button></div>
+    </div>
+    <div class="box" style="margin-top:16px">
+      <div class="boxh"><i class="ph-duotone ph-clock-counter-clockwise" style="color:var(--acc);font-size:18px"></i>Laatste correcties<span class="r">wie · wat · oud → nieuw</span></div>
+      <table><thead><tr><th>Wanneer</th><th>Wie</th><th>Persoon</th><th>Wat</th><th>Oud → nieuw</th></tr></thead><tbody>
+        <tr><td>vandaag 10:42</td><td>Sem</td><td>Jordy Balder</td><td>Uren maandag</td><td class="num">9 → 8,5</td></tr>
+        <tr><td>gisteren</td><td>Lisa</td><td>Mikhail Stasevich</td><td>Handtekening</td><td>ontbreekt → akkoord per mail</td></tr>
+        <tr><td>ma 30 nov</td><td>Lisa</td><td>Jan Wink</td><td>Kilometers</td><td class="num">0 → 312</td></tr>
+      </tbody></table>
+    </div>
+  </section>
+  <p class="foot">Mockup. Namen en bedragen zijn voorbeelden.</p>
+  </main>
+</div>
+<div id="mailbox" style="display:none;position:fixed;inset:0;background:rgba(16,24,40,.35);z-index:9;place-items:center;padding:16px">
+  <div style="background:#fff;border-radius:10px;max-width:520px;width:100%;padding:20px">
+    <div style="display:flex;align-items:center;margin-bottom:12px"><b>Herinnering (concept)</b><button class="btn" style="margin-left:auto" onclick="mailbox.style.display='none'"><i class="ph ph-x"></i></button></div>
+    <div class="mail" id="mailtxt"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="btn"><i class="ph ph-pencil-simple"></i>Aanpassen</button><button class="btn p"><i class="ph ph-paper-plane-tilt"></i>Versturen</button></div>
+  </div>
+</div>
+<script>
+document.querySelectorAll('#tabs a').forEach(a=>a.onclick=()=>{document.querySelectorAll('#tabs a').forEach(x=>x.classList.toggle('on',x===a));document.querySelectorAll('.view').forEach(v=>v.classList.toggle('on',v.id==='v-'+a.dataset.v))});
+document.querySelectorAll('.seg').forEach(s=>s.querySelectorAll('button').forEach(b=>b.onclick=()=>s.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x===b))));
+document.querySelectorAll('[data-mail]').forEach(b=>b.onclick=()=>{const[n,p]=b.dataset.mail.split('|');mailtxt.innerHTML=`<b>Onderwerp:</b> Herinnering timesheet en factuur ${p}<br><br>Hoi ${n},<br><br>Kun je je timesheet en factuur van ${p} naar ons sturen? Dan kunnen wij alles verwerken en je factuur op tijd betalen.<br><br>Je kunt ze gewoon als antwoord op deze mail sturen, of naar admin@q4s.nl.<br><br>Groet,<br>Q4S Administratie`;mailbox.style.display='grid'});
+const q=new URLSearchParams(location.search).get('v');if(q)document.querySelector(`#tabs a[data-v="${q}"]`)?.click();
+</script>
+</body>
+</html>
