@@ -1,14 +1,23 @@
 import type { PayableRow } from "./betalingen";
+import type {
+  AfspraakPlaatsing,
+  ConceptFactuur,
+  InleverRij,
+  OpenRegel,
+} from "./facturatie-flow";
+import type { Cadans } from "./inleverritme";
 import type { WeekRow } from "./facturatie-week";
 
 // ---------------------------------------------------------------------------
-// VOORBEELDGEGEVENS voor "Deze week" in Testmodus (/facturatie/deze-week).
+// VOORBEELDGEGEVENS voor de facturatie-hub in Testmodus (/facturatie en de
+// vijf stappen eronder, plus "Deze week").
 //
 // Verzonnen mensen, verzonnen klanten, verzonnen bedragen — bewust met "Test"
 // in elke naam, zodat niemand dit ooit voor echte gegevens aanziet. Hiermee is
-// het scherm te bekijken (en te testen) zonder database: alle vijf situaties
+// elk scherm te bekijken (en te testen) zonder database: alle vijf situaties
 // van een week staan erin — niets ingeleverd, wacht op factuur, fout, klaar en
-// al gefactureerd.
+// al gefactureerd — en bij elke stap een geval dat klopt naast een geval dat
+// vastloopt.
 //
 // Alleen TYPE-imports: dit bestand raakt de database niet.
 // ---------------------------------------------------------------------------
@@ -191,3 +200,408 @@ export function testPayables(now: Date): PayableRow[] {
     betaling(4, "Test – Fitter F", 1452, 21),
   ];
 }
+
+// ===========================================================================
+// Openstaand (A4): wie moet ons nog betalen, wie moeten wij nog betalen
+// ===========================================================================
+
+/**
+ * De openstaande verkoopfacturen per klant — dezelfde drie bedragen die in
+ * `TEST_OPEN_VERKOOP` op "Te ontvangen" staan (één is gesplitst over twee
+ * facturen), zodat de tegel en de kolom nooit uiteenlopen. Relatief aan `now`:
+ * één factuur is te laat, de rest loopt nog.
+ */
+export function testTeOntvangen(now: Date): OpenRegel[] {
+  const over = (dagen: number) => new Date(now.getTime() + dagen * DAG);
+  return [
+    { groep: "Test Offshore GmbH", bedrag: 6050, vervalt: over(-13) },
+    { groep: "Test Offshore GmbH", bedrag: 3932.5, vervalt: over(25) },
+    { groep: "Test Staalbouw BV", bedrag: 4537.5, vervalt: over(15) },
+    { groep: "Test Staalbouw BV", bedrag: 4537.5, vervalt: over(21) },
+  ];
+}
+
+/** Wat wij de ZZP'ers nog moeten betalen — exact de rijen van `testPayables`. */
+export function testTeBetalen(now: Date): OpenRegel[] {
+  return testPayables(now).map((p) => ({
+    groep: p.consultantName,
+    bedrag: p.total,
+    vervalt: p.executionDate,
+  }));
+}
+
+// ===========================================================================
+// Inleveren (A1): wie levert in welk ritme in, en wat is er binnen
+// ===========================================================================
+
+const WEEK: Cadans = { soort: "week" };
+const MAAND: Cadans = { soort: "maand" };
+
+/**
+ * Vijf mensen met een eigen ritme: drie wekelijks (waarvan twee nog iets
+ * moeten sturen), één maandelijks die nog niets stuurde, en één in loondienst
+ * die alleen een urenstaat hoeft te sturen.
+ */
+export const TEST_INLEVER_ROWS: InleverRij[] = [
+  {
+    key: "test-plaatsing-1",
+    naam: "Test – Lasser A",
+    voornaam: "Lasser",
+    klantNaam: "Test Staalbouw BV",
+    cadans: WEEK,
+    periodeLabel: "week 48",
+    timesheetOntvangen: false,
+    factuurOntvangen: false,
+    factuurNvt: false,
+    isZZP: true,
+    href: null,
+  },
+  {
+    key: "test-plaatsing-2",
+    naam: "Test – Fitter B",
+    voornaam: "Fitter",
+    klantNaam: "Test Staalbouw BV",
+    cadans: WEEK,
+    periodeLabel: "week 48",
+    timesheetOntvangen: true,
+    factuurOntvangen: false,
+    factuurNvt: false,
+    isZZP: true,
+    href: null,
+  },
+  {
+    key: "test-plaatsing-3",
+    naam: "Test – NDO C",
+    voornaam: "NDO",
+    klantNaam: "Test Offshore GmbH",
+    cadans: MAAND,
+    periodeLabel: "november 2026",
+    timesheetOntvangen: false,
+    factuurOntvangen: false,
+    factuurNvt: false,
+    isZZP: true,
+    href: null,
+  },
+  {
+    key: "test-plaatsing-6",
+    naam: "Test – Fitter F",
+    voornaam: "Fitter",
+    klantNaam: "Test Staalbouw BV",
+    cadans: WEEK,
+    periodeLabel: "week 48",
+    timesheetOntvangen: true,
+    factuurOntvangen: true,
+    factuurNvt: false,
+    isZZP: true,
+    href: null,
+  },
+  {
+    key: "test-plaatsing-9",
+    naam: "Test – Inspecteur I",
+    voornaam: "Inspecteur",
+    klantNaam: "Test Chane Terminal",
+    cadans: WEEK,
+    periodeLabel: "week 48",
+    timesheetOntvangen: true,
+    factuurOntvangen: false,
+    factuurNvt: true,
+    isZZP: false,
+    href: null,
+  },
+];
+
+// ===========================================================================
+// Uitzonderingen (A1): wie is er al mee bezig
+// ===========================================================================
+
+/**
+ * "Opgepakt door" per week-regel. Dit veld bestaat nog niet in de database
+ * (zie "Bij livegang nodig" in docs/processen/A1-week-verwerken.md), dus in
+ * Testmodus staat er een naam en bij echte gegevens blijft het leeg.
+ */
+export const TEST_OPGEPAKT: Record<string, string> = {
+  "test-plaatsing-4": "Lisa",
+};
+
+// ===========================================================================
+// Versturen (A2): conceptfacturen met hun verzendcontrole
+// ===========================================================================
+
+/**
+ * Vier conceptfacturen, van hard geblokkeerd tot klaar om te gaan:
+ *   1. twee fouten (PO-nummer ontbreekt, uren ≠ goedgekeurde uren)
+ *   2. één opmerking (bedrag wijkt af van eerdere facturen)
+ *   3. en 4. alles groen.
+ * De controle zelf komt uit `verzendControle()` — hier staat alleen de invoer,
+ * zodat Testmodus exact dezelfde machine doorloopt als de echte facturen.
+ */
+export const TEST_CONCEPTEN: ConceptFactuur[] = [
+  {
+    id: "test-concept-1",
+    naam: "Test – Lasser D",
+    klantNaam: "Test Staalbouw BV",
+    periodeLabel: "week 48",
+    bedrag: 3910,
+    href: null,
+    nietTeBepalen: ["Bedrag vergeleken met eerdere facturen van deze persoon bij deze klant"],
+    invoer: {
+      factuur: {
+        emailTo: "facturen@test-staalbouw.nl",
+        purchaseOrder: null,
+        attention: "Crediteurenadministratie",
+        projectManager: "M. de Boer",
+        vatReverseCharge: false,
+        uren: 44,
+        total: 3910,
+        periode: "2026-W48",
+      },
+      klant: { land: "NL", btwNummer: "NL001234567B01" },
+      plaatsing: {
+        poNumber: "PO-4471",
+        invoiceAttention: "Crediteurenadministratie",
+        projectManager: "M. de Boer",
+        salesVatReverseCharge: false,
+      },
+      goedgekeurdeUren: 40,
+      wekenZonderTimesheet: [],
+      vorigeTotalen: [],
+      zelfdePeriodeAlGefactureerd: false,
+    },
+  },
+  {
+    id: "test-concept-2",
+    naam: "Test – NDO C",
+    klantNaam: "Test Offshore GmbH",
+    periodeLabel: "november 2026",
+    bedrag: 15840,
+    href: null,
+    nietTeBepalen: [],
+    invoer: {
+      factuur: {
+        emailTo: "ap@test-offshore.de",
+        purchaseOrder: "TOF-2026-118",
+        attention: "Accounts Payable",
+        projectManager: "H. Vogel",
+        vatReverseCharge: true,
+        uren: 168,
+        total: 15840,
+        periode: "2026-11",
+      },
+      klant: { land: "DE", btwNummer: "DE298765431" },
+      plaatsing: {
+        poNumber: "TOF-2026-118",
+        invoiceAttention: "Accounts Payable",
+        projectManager: "H. Vogel",
+        salesVatReverseCharge: true,
+      },
+      goedgekeurdeUren: 168,
+      wekenZonderTimesheet: [],
+      vorigeTotalen: [11200, 11600],
+      zelfdePeriodeAlGefactureerd: false,
+    },
+  },
+  {
+    id: "test-concept-3",
+    naam: "Test – Fitter F",
+    klantNaam: "Test Staalbouw BV",
+    periodeLabel: "week 48",
+    bedrag: 3696,
+    href: null,
+    nietTeBepalen: [],
+    invoer: {
+      factuur: {
+        emailTo: "facturen@test-staalbouw.nl",
+        purchaseOrder: "PO-4471",
+        attention: "Crediteurenadministratie",
+        projectManager: "M. de Boer",
+        vatReverseCharge: false,
+        uren: 40,
+        total: 3696,
+        periode: "2026-W48",
+      },
+      klant: { land: "NL", btwNummer: "NL001234567B01" },
+      plaatsing: {
+        poNumber: "PO-4471",
+        invoiceAttention: "Crediteurenadministratie",
+        projectManager: "M. de Boer",
+        salesVatReverseCharge: false,
+      },
+      goedgekeurdeUren: 40,
+      wekenZonderTimesheet: [],
+      vorigeTotalen: [3600, 3700],
+      zelfdePeriodeAlGefactureerd: false,
+    },
+  },
+  {
+    id: "test-concept-4",
+    naam: "Test – QC E",
+    klantNaam: "Test Offshore GmbH",
+    periodeLabel: "week 48",
+    bedrag: 2700,
+    href: null,
+    nietTeBepalen: ["Bedrag vergeleken met eerdere facturen van deze persoon bij deze klant"],
+    invoer: {
+      factuur: {
+        emailTo: "ap@test-offshore.de",
+        purchaseOrder: "TOF-2026-118",
+        attention: "Accounts Payable",
+        projectManager: "H. Vogel",
+        vatReverseCharge: true,
+        uren: 36,
+        total: 2700,
+        periode: "2026-W48",
+      },
+      klant: { land: "DE", btwNummer: "DE298765431" },
+      plaatsing: {
+        poNumber: "TOF-2026-118",
+        invoiceAttention: "Accounts Payable",
+        projectManager: "H. Vogel",
+        salesVatReverseCharge: true,
+      },
+      goedgekeurdeUren: 36,
+      wekenZonderTimesheet: [],
+      vorigeTotalen: [],
+      zelfdePeriodeAlGefactureerd: false,
+    },
+  },
+];
+
+// ===========================================================================
+// Afspraken per persoon (A1): de kaart uit mockups/a1-afspraken.html
+// ===========================================================================
+
+/** Eén urenstaat als rekenvoorbeeld; de bedragen komen uit `computeTimesheetMoney`. */
+export type TestUrenstaat = {
+  weekLabel: string;
+  entries: { date: Date; hours: number }[];
+  overtimeHours: number | null;
+  kilometers: number | null;
+};
+
+/** Eén voorbeeld-afsprakenkaart: de plaatsing plus wie het is. */
+export type TestAfspraak = {
+  placementId: string;
+  naam: string;
+  klantNaam: string;
+  functie: string;
+  isZZP: boolean;
+  cadans: Cadans;
+  plaatsing: AfspraakPlaatsing;
+  /** De laatste week met uren, of null als er nog niets is ingeleverd. */
+  laatsteWeek: TestUrenstaat | null;
+  href: string | null;
+};
+
+/** Maandag t/m zondag van voorbeeldweek 48 (23 – 29 november 2026). */
+const dag48 = (i: number, hours: number) => ({
+  date: new Date(2026, 10, 23 + i, 12, 0, 0),
+  hours,
+});
+
+/** De nulstand van de toeslagmotor — per kaart zetten we alleen aan wat geldt. */
+const GEEN_TOESLAGEN = {
+  rateUnit: "HOUR",
+  weekendSurchargeBuy: 0,
+  weekendSurchargeSell: 0,
+  overtimeSurchargeBuy: 0,
+  overtimeSurchargeSell: 0,
+  kmRateBuy: 0,
+  kmRateSell: 0,
+} as const;
+
+export const TEST_AFSPRAKEN: TestAfspraak[] = [
+  {
+    placementId: "test-plaatsing-4",
+    naam: "Test – Lasser D",
+    klantNaam: "Test Staalbouw BV",
+    functie: "Lasser TIG/MIG",
+    isZZP: true,
+    cadans: WEEK,
+    href: null,
+    plaatsing: {
+      ...GEEN_TOESLAGEN,
+      costRate: 77,
+      chargeRate: 85,
+      // Meeruren in twee trappen: vanaf het 9e uur +25%, vanaf het 11e +50%.
+      otFromHours: 8,
+      ot1Hours: 2,
+      weekdaySurchargeBuy: 15,
+      weekdaySurchargeSell: 25,
+      weekday2SurchargeBuy: 25,
+      weekday2SurchargeSell: 50,
+      saturdaySurchargeBuy: 15,
+      saturdaySurchargeSell: 25,
+      sundaySurchargeBuy: 40,
+      sundaySurchargeSell: 50,
+      shiftEnabled: true,
+      shiftSurchargeBuy: 10,
+      shiftSurchargeSell: 15,
+      kmRateBuy: 0.23,
+      kmRateSell: 0.23,
+      maxPaidHoursPerDay: 12,
+      poNumber: "PO-4471",
+      invoiceAttention: "Crediteurenadministratie",
+      projectManager: "M. de Boer",
+      salesVatReverseCharge: false,
+      vatReverseCharge: false,
+      isZZP: true,
+    },
+    laatsteWeek: {
+      weekLabel: "week 48",
+      entries: [dag48(0, 8), dag48(1, 10), dag48(2, 12), dag48(3, 8), dag48(4, 8), dag48(5, 8)],
+      overtimeHours: null,
+      kilometers: 312,
+    },
+  },
+  {
+    placementId: "test-plaatsing-3",
+    naam: "Test – NDO C",
+    klantNaam: "Test Offshore GmbH",
+    functie: "NDO-inspecteur niveau 2",
+    isZZP: true,
+    cadans: MAAND,
+    href: null,
+    plaatsing: {
+      ...GEEN_TOESLAGEN,
+      costRate: 95,
+      chargeRate: 118,
+      offshoreEnabled: true,
+      offshoreSurchargeBuy: 20,
+      offshoreSurchargeSell: 25,
+      overtimeSurchargeBuy: 10,
+      overtimeSurchargeSell: 15,
+      maxPaidHoursPerDay: null,
+      poNumber: "TOF-2026-118",
+      invoiceAttention: "Accounts Payable",
+      projectManager: "H. Vogel",
+      salesVatReverseCharge: true,
+      vatReverseCharge: true,
+      isZZP: true,
+    },
+    laatsteWeek: {
+      weekLabel: "week 48",
+      entries: [dag48(0, 12), dag48(1, 12), dag48(2, 12), dag48(3, 12)],
+      overtimeHours: 4,
+      kilometers: null,
+    },
+  },
+  {
+    placementId: "test-plaatsing-9",
+    naam: "Test – Inspecteur I",
+    klantNaam: "Test Chane Terminal",
+    functie: "QA/QC-inspecteur",
+    isZZP: false,
+    cadans: WEEK,
+    href: null,
+    plaatsing: {
+      ...GEEN_TOESLAGEN,
+      costRate: 420,
+      chargeRate: 520,
+      rateUnit: "DAY",
+      salesVatReverseCharge: false,
+      vatReverseCharge: false,
+      isZZP: false,
+    },
+    laatsteWeek: null,
+  },
+];

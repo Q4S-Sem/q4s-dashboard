@@ -1,12 +1,37 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { geldTegels, verdeelWeek } from "../src/lib/facturatie-flow";
 import {
+  afspraakRegels,
+  afspraakVinkjes,
+  cadansVanKlant,
+  eersteStap,
+  geldTegels,
+  groepeerOpenstaand,
+  inleverStand,
+  landCode,
+  openstaandTotaal,
+  stapStatus,
+  teBeslissen,
+  uitzonderingen,
+  verdeelWeek,
+  verzendStand,
+  type AfspraakPlaatsing,
+  type StapInvoer,
+} from "../src/lib/facturatie-flow";
+import {
+  TEST_AFSPRAKEN,
+  TEST_CONCEPTEN,
+  TEST_INLEVER_ROWS,
   TEST_MARGE_REGELS,
   TEST_OPEN_VERKOOP,
   TEST_WEEK_ROWS,
   testPayables,
+  testTeBetalen,
+  testTeOntvangen,
 } from "../src/lib/facturatie-testdata";
+import { cadansLabel } from "../src/lib/inleverritme";
+import { verzendControle } from "../src/lib/verzendcontrole";
+import { formatCurrency } from "../src/lib/utils";
 
 // ---------------------------------------------------------------------------
 // De pure kant van "Deze week": de kolomverdeling en de drie geldtegels. Geen
@@ -118,4 +143,334 @@ test("testPayables: één te late, één die bijna verloopt en twee later", () =
   // Oplopend op uitvoerdatum: te laat eerst.
   assert.deepEqual(rijen.map((p) => dagen(p.executionDate)), [-3, 1, 9, 21]);
   assert.ok(rijen.every((p) => p.status === "APPROVED" && p.hasIban));
+});
+
+// ===========================================================================
+// stapStatus — welke stap heeft werk ("Begin hier")
+// ===========================================================================
+
+const DRUKKE_WEEK: StapInvoer = {
+  inleveren: { verwacht: 14, binnen: 11 },
+  uitzonderingen: 2,
+  versturen: { klaar: 4, geblokkeerd: 1 },
+  betalen: { open: 9, teLaat: 1 },
+  openstaand: { bedrag: 19057.5, teLaat: 1 },
+};
+
+const LEGE_WEEK: StapInvoer = {
+  inleveren: { verwacht: 0, binnen: 0 },
+  uitzonderingen: 0,
+  versturen: { klaar: 0, geblokkeerd: 0 },
+  betalen: { open: 0, teLaat: 0 },
+  openstaand: { bedrag: 0, teLaat: 0 },
+};
+
+test("stapStatus: de vijf stappen staan altijd in werkvolgorde", () => {
+  assert.deepEqual(
+    stapStatus(DRUKKE_WEEK).map((s) => s.key),
+    ["inleveren", "uitzonderingen", "versturen", "betalen", "openstaand"],
+  );
+  assert.deepEqual(
+    stapStatus(LEGE_WEEK).map((s) => s.key),
+    ["inleveren", "uitzonderingen", "versturen", "betalen", "openstaand"],
+  );
+});
+
+test("stapStatus: in een drukke week ligt er bij elke stap werk", () => {
+  const stappen = stapStatus(DRUKKE_WEEK);
+  assert.deepEqual(stappen.map((s) => s.werk), [true, true, true, true, true]);
+  assert.deepEqual(stappen.map((s) => s.aantal), [3, 2, 5, 9, 1]);
+  assert.equal(eersteStap(stappen)?.key, "inleveren");
+});
+
+test("stapStatus: een lege week heeft nergens werk en dus geen 'begin hier'", () => {
+  const stappen = stapStatus(LEGE_WEEK);
+  assert.deepEqual(stappen.map((s) => s.werk), [false, false, false, false, false]);
+  assert.equal(eersteStap(stappen), null);
+  assert.deepEqual(stappen.map((s) => s.aantal), [0, 0, 0, 0, 0]);
+});
+
+test("stapStatus: alles ingeleverd en nagekeken → begin bij versturen", () => {
+  const stappen = stapStatus({
+    ...LEGE_WEEK,
+    inleveren: { verwacht: 8, binnen: 8 },
+    versturen: { klaar: 3, geblokkeerd: 0 },
+  });
+  assert.equal(eersteStap(stappen)?.key, "versturen");
+  assert.equal(stappen[0].regel, "Alles binnen — 8 van 8.");
+  assert.equal(stappen[1].regel, "Geen uitzonderingen. Alles wat binnenkwam klopte.");
+  assert.equal(stappen[2].regel, "3 facturen staan klaar om te versturen.");
+});
+
+test("stapStatus: openstaand vraagt alleen aandacht als er iets te laat is", () => {
+  const rustig = stapStatus({ ...LEGE_WEEK, openstaand: { bedrag: 12100, teLaat: 0 } });
+  assert.equal(rustig[4].werk, false);
+  assert.equal(rustig[4].regel, `${formatCurrency(12100)} openstaand, alles binnen de termijn.`);
+  const telaat = stapStatus({ ...LEGE_WEEK, openstaand: { bedrag: 12100, teLaat: 2 } });
+  assert.equal(telaat[4].werk, true);
+  // Het bedrag staat er altijd bij: dát is waar de kaart over gaat.
+  assert.equal(telaat[4].regel, `${formatCurrency(12100)} openstaand, waarvan 2 facturen te laat.`);
+});
+
+// ===========================================================================
+// afspraakRegels — de afsprakenkaart per persoon
+// ===========================================================================
+
+const KAAL: AfspraakPlaatsing = {
+  costRate: 50,
+  chargeRate: 60,
+  weekendSurchargeBuy: 0,
+  weekendSurchargeSell: 0,
+  overtimeSurchargeBuy: 0,
+  overtimeSurchargeSell: 0,
+  kmRateBuy: 0,
+  kmRateSell: 0,
+};
+
+test("afspraakRegels: tarief en marge per uur", () => {
+  const regels = afspraakRegels(KAAL).filter((r) => r.groep === "tarief");
+  assert.deepEqual(
+    regels.map((r) => [r.label, r.waarde]),
+    [
+      ["Tarief inkoop → verkoop", `${formatCurrency(50)}/u → ${formatCurrency(60)}/u`],
+      ["Marge", `${formatCurrency(10)}/u`],
+    ],
+  );
+});
+
+test("afspraakRegels: een dagtarief rekent per dag, niet per uur", () => {
+  const regels = afspraakRegels({ ...KAAL, rateUnit: "DAY", costRate: 400, chargeRate: 480 });
+  assert.equal(regels[0].waarde, `${formatCurrency(400)}/dag → ${formatCurrency(480)}/dag`);
+  assert.equal(regels[1].waarde, `${formatCurrency(80)}/dag`);
+});
+
+test("afspraakRegels: zonder toeslagen blijft het bij tarief, marge en de btw-afspraak", () => {
+  assert.deepEqual(
+    afspraakRegels(KAAL).map((r) => r.groep),
+    ["tarief", "tarief", "factuur", "factuur"],
+  );
+});
+
+test("afspraakRegels: de overuren-trappen uit het contract in gewone taal", () => {
+  const kaart = TEST_AFSPRAKEN[0];
+  const regels = afspraakRegels(kaart.plaatsing).filter((r) => r.groep === "overuren");
+  assert.deepEqual(
+    regels.map((r) => [r.label, r.waarde]),
+    [
+      ["Tot en met 8 uur per dag", "100%"],
+      ["Uur 9 t/m 10", "+25%"],
+      ["Vanaf uur 11", "+50%"],
+      ["Max. betaalde uren per dag", "12"],
+    ],
+  );
+});
+
+test("afspraakRegels: toeslagen en kilometers, alleen wat écht is afgesproken", () => {
+  const regels = afspraakRegels(TEST_AFSPRAKEN[0].plaatsing).filter((r) => r.groep === "toeslagen");
+  assert.deepEqual(
+    regels.map((r) => [r.label, r.waarde]),
+    [
+      ["Zaterdag", "+25%"],
+      ["Zondag & feestdagen", "+50%"],
+      ["Ploegendienst (avond/nacht)", "+15%"],
+      ["Kilometers", `${formatCurrency(0.23)} / km`],
+    ],
+  );
+  // Offshore en buitenland staan uit → geen regel, geen "0%".
+  assert.equal(regels.some((r) => /offshore|buitenland/i.test(r.label)), false);
+});
+
+test("afspraakRegels: een vast toeslagbedrag staat als €/u op de kaart", () => {
+  const regels = afspraakRegels({
+    ...KAAL,
+    saturdaySurchargeSell: 7.5,
+    saturdaySurchargeSellUnit: "FIXED",
+  }).filter((r) => r.groep === "toeslagen");
+  assert.deepEqual(regels.map((r) => r.waarde), [`+ ${formatCurrency(7.5)}/u`]);
+});
+
+test("afspraakRegels: de factuurafspraken van de plaatsing", () => {
+  const regels = afspraakRegels(TEST_AFSPRAKEN[0].plaatsing).filter((r) => r.groep === "factuur");
+  assert.deepEqual(
+    regels.map((r) => [r.label, r.waarde]),
+    [
+      ["PO-nummer", "PO-4471"],
+      ["T.a.v.", "Crediteurenadministratie"],
+      ["Projectleider", "M. de Boer"],
+      ["Btw naar de klant", "21% btw"],
+      ["Btw op zijn eigen factuur", "21% btw"],
+    ],
+  );
+});
+
+test("afspraakRegels: btw verlegd staat er als zodanig", () => {
+  const regels = afspraakRegels({
+    ...KAAL,
+    salesVatReverseCharge: true,
+    vatReverseCharge: true,
+  }).filter((r) => r.groep === "factuur");
+  assert.deepEqual(regels.map((r) => r.waarde), ["Btw verlegd", "Btw verlegd"]);
+});
+
+test("afspraakRegels: iemand in loondienst stuurt geen eigen factuur", () => {
+  const regels = afspraakRegels({ ...KAAL, isZZP: false }).filter((r) => r.groep === "factuur");
+  assert.deepEqual(regels.map((r) => r.label), ["Btw naar de klant"]);
+});
+
+test("afspraakVinkjes: alleen btw en loondienst liggen al in de database vast", () => {
+  const vinkjes = afspraakVinkjes({ isZZP: true, vatReverseCharge: true });
+  assert.deepEqual(
+    vinkjes.map((v) => [v.key, v.aan, v.vastgelegd]),
+    [
+      ["herinnering", true, false],
+      ["portaal", false, false],
+      ["loon", false, true],
+      ["btw", true, true],
+      ["zelf", false, false],
+    ],
+  );
+  const loon = afspraakVinkjes({ isZZP: false, vatReverseCharge: false });
+  assert.equal(loon.find((v) => v.key === "loon")?.aan, true);
+});
+
+// ===========================================================================
+// uitzonderingen — de lijst die een mens moet afhandelen
+// ===========================================================================
+
+test("uitzonderingen: alleen weken met fouten of opmerkingen, belangrijkste bovenaan", () => {
+  assert.deepEqual(
+    uitzonderingen(TEST_WEEK_ROWS).map((r) => r.naam),
+    ["Test – NDO C", "Test – Lasser D", "Test – Lasser G"],
+  );
+});
+
+test("uitzonderingen: een geaccepteerde fout zakt naar onderen, een groene week valt weg", () => {
+  const rijen = uitzonderingen(TEST_WEEK_ROWS);
+  assert.equal(rijen.at(-1)?.geaccepteerd, true);
+  assert.equal(rijen.some((r) => r.status === "KLAAR" && r.aantalWaarschuwingen === 0), false);
+  assert.equal(rijen.some((r) => r.status === "NIET_INGELEVERD"), false);
+});
+
+test("teBeslissen: alleen fouten die nog niemand geaccepteerd heeft", () => {
+  assert.deepEqual(
+    teBeslissen(TEST_WEEK_ROWS).map((r) => r.naam),
+    ["Test – NDO C", "Test – Lasser D"],
+  );
+});
+
+test("inleverStand: pas binnen als álles binnen is", () => {
+  assert.deepEqual(inleverStand(TEST_INLEVER_ROWS), { verwacht: 5, binnen: 2 });
+  // Loondienst: alleen de urenstaat, geen eigen factuur.
+  assert.deepEqual(
+    inleverStand([{ timesheetOntvangen: true, factuurOntvangen: false, factuurNvt: true }]),
+    { verwacht: 1, binnen: 1 },
+  );
+  assert.deepEqual(inleverStand([]), { verwacht: 0, binnen: 0 });
+});
+
+test("uitzonderingen: een groene week met alleen een opmerking komt achteraan", () => {
+  const groen = TEST_WEEK_ROWS.find((r) => r.status === "KLAAR" && r.placementId)!;
+  const rijen = uitzonderingen([...TEST_WEEK_ROWS, { ...groen, key: "let-op", aantalWaarschuwingen: 1 }]);
+  assert.equal(rijen.at(-1)?.key, "let-op");
+});
+
+// ===========================================================================
+// Openstaand (A4) — per klant en per ZZP'er
+// ===========================================================================
+
+test("groepeerOpenstaand: per naam opgeteld, wat het eerst vervalt bovenaan", () => {
+  const now = new Date("2026-12-03T09:00:00");
+  const groepen = groepeerOpenstaand(testTeOntvangen(now), now);
+  assert.deepEqual(
+    groepen.map((g) => [g.naam, g.aantal, g.teLaat]),
+    [
+      ["Test Offshore GmbH", 2, 1],
+      ["Test Staalbouw BV", 2, 0],
+    ],
+  );
+  assert.equal(groepen[0].bedrag, 9982.5);
+});
+
+test("groepeerOpenstaand: een regel zonder vervaldatum staat achteraan", () => {
+  const now = new Date("2026-12-03T09:00:00");
+  const groepen = groepeerOpenstaand(
+    [
+      { groep: "Zonder datum", bedrag: 100, vervalt: null },
+      { groep: "Met datum", bedrag: 50, vervalt: new Date("2026-12-20T00:00:00") },
+    ],
+    now,
+  );
+  assert.deepEqual(groepen.map((g) => g.naam), ["Met datum", "Zonder datum"]);
+  assert.equal(groepen[1].eerste, null);
+});
+
+test("openstaandTotaal: de voet onder de kolom", () => {
+  const now = new Date("2026-12-03T09:00:00");
+  // Dezelfde bedragen als de geldtegels: "Te ontvangen" en "Te betalen" van de
+  // voorbeeldweek mogen op twee schermen nooit verschillen.
+  const tegels = geldTegels({
+    verkoop: TEST_OPEN_VERKOOP,
+    inkoop: testPayables(now).map((p) => ({ amount: p.total, status: p.status })),
+    marge: [],
+  });
+  assert.deepEqual(openstaandTotaal(groepeerOpenstaand(testTeOntvangen(now), now)), {
+    aantal: 4,
+    bedrag: tegels.teOntvangen,
+    teLaat: 1,
+  });
+  assert.deepEqual(openstaandTotaal(groepeerOpenstaand(testTeBetalen(now), now)), {
+    aantal: 4,
+    bedrag: tegels.teBetalen,
+    teLaat: 1,
+  });
+  assert.deepEqual(openstaandTotaal([]), { aantal: 0, bedrag: 0, teLaat: 0 });
+});
+
+// ===========================================================================
+// Verzendcontrole op het scherm
+// ===========================================================================
+
+test("verzendStand: een fout blokkeert, een opmerking waarschuwt, de rest mag", () => {
+  const standen = TEST_CONCEPTEN.map((c) => verzendStand(verzendControle(c.invoer)));
+  assert.deepEqual(standen.map((s) => s.toon), ["fout", "letop", "ok", "ok"]);
+  assert.deepEqual(standen.map((s) => s.label), ["2 fouten", "let op", "klaar", "klaar"]);
+  assert.deepEqual(standen.map((s) => s.mag), [false, true, true, true]);
+});
+
+test("verzendStand: één fout is enkelvoud", () => {
+  assert.deepEqual(verzendStand([{ key: "po", status: "fout", tekst: "PO ontbreekt" }]), {
+    toon: "fout",
+    label: "1 fout",
+    fouten: 1,
+    waarschuwingen: 0,
+    mag: false,
+  });
+});
+
+// ===========================================================================
+// Ritme per persoon en landcode
+// ===========================================================================
+
+test("cadansVanKlant: maandelijks factureren = maandelijks inleveren", () => {
+  const vanaf = new Date("2026-01-05T00:00:00");
+  assert.equal(cadansLabel(cadansVanKlant("MONTH", vanaf)), "Elke maand");
+  assert.equal(cadansLabel(cadansVanKlant("WEEK", vanaf)), "Elke week");
+  assert.equal(cadansLabel(cadansVanKlant("FOUR_WEEKS", vanaf)), "Elke 4 weken");
+  // Onbekend of leeg: elke week — dat is het ritme van de meeste mensen.
+  assert.equal(cadansLabel(cadansVanKlant(null, vanaf)), "Elke week");
+  assert.equal(cadansLabel(cadansVanKlant("", vanaf)), "Elke week");
+});
+
+test("landCode: landnamen uit de klantkaart worden een landcode", () => {
+  assert.equal(landCode("Nederland"), "NL");
+  assert.equal(landCode("nl"), "NL");
+  assert.equal(landCode("Duitsland"), "DE");
+  assert.equal(landCode("Germany"), "DE");
+  assert.equal(landCode("België"), "BE");
+  assert.equal(landCode("de"), "DE");
+  // Leeg = geen land vastgelegd: dan is het onze eigen (Nederlandse) klant.
+  assert.equal(landCode(""), "NL");
+  assert.equal(landCode(null), "NL");
+  // Onbekend land: laten staan, zodat de btw-controle er wél iets van zegt.
+  assert.equal(landCode("Verweggistan"), "VERWEGGISTAN");
 });

@@ -1,6 +1,9 @@
 import {
+  AlertTriangle,
+  Handshake,
   ReceiptText,
   LayoutDashboard,
+  Send,
   HardHat,
   Building2,
   Briefcase,
@@ -102,25 +105,34 @@ const HUB_LIST: NavHub[] = [
     ],
   },
   {
-    // Vijf items, meer niet. Het weekwerk staat bovenaan, daaronder de twee
-    // geldstromen (eruit naar de klant, eruit naar de freelancer), dan het
-    // overzicht en tot slot het beheer. Alles leeft onder /facturatie.
+    // DE VOLGORDE IS HET WERK: overzicht, dan de vijf stappen van de week —
+    // inleveren → uitzonderingen → versturen → betalen → openstaand. Alles wat
+    // je niet elke week nodig hebt staat achter het streepje onder "Meer", het
+    // beheer helemaal achteraan. Alles leeft onder /facturatie.
     label: "Facturatie",
     href: "/facturatie",
     icon: Receipt,
     illustration: "receipt",
     items: [
-      // Geen `exact`: de zijbalk kiest altijd de MEEST SPECIFIEKE treffer, dus
-      // het dossier (/facturatie/<plaatsing>/<week>) laat hier netjes "Week
-      // verwerken" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
-      { href: "/facturatie/deze-week", label: "Deze week", icon: CalendarClock },
-      { href: "/facturatie", label: "Week verwerken", icon: Wand2, badge: "verwerken" },
-      { href: "/facturatie/verkoop", label: "Verkoopfacturen", icon: Receipt, badge: "facturen" },
-      { href: "/facturatie/inkoop", label: "Inkoopfacturen", icon: Wallet, badge: "ontvangen" },
-      { href: "/facturatie/bonnetjes", label: "Bonnetjes", icon: ReceiptText },
-      { href: "/facturatie/kosten", label: "Kosten & winst", icon: Scale },
-      { href: "/facturatie/rapportage", label: "Rapportage", icon: TrendingUp },
+      // Geen `exact`: de tabbalk kiest altijd de MEEST SPECIFIEKE treffer, dus
+      // het dossier (/facturatie/<plaatsing>/<week>) laat hier netjes
+      // "Overzicht" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
+      { href: "/facturatie", label: "Overzicht", icon: LayoutDashboard, badge: "verwerken" },
+      { href: "/facturatie/inleveren", label: "Inleveren", icon: Inbox },
+      { href: "/facturatie/uitzonderingen", label: "Uitzonderingen", icon: AlertTriangle },
+      { href: "/facturatie/versturen", label: "Versturen", icon: Send },
+      { href: "/facturatie/inkoop", label: "Betalen", icon: Wallet, badge: "ontvangen" },
+      { href: "/facturatie/openstaand", label: "Openstaand", icon: Scale },
+      { href: "/facturatie/afspraken", label: "Afspraken per persoon", icon: Handshake, section: "Meer" },
+      { href: "/facturatie/verkoop", label: "Verkoopfacturen", icon: Receipt, section: "Meer", badge: "facturen" },
+      { href: "/facturatie/week-verwerken", label: "Week verwerken (oud)", icon: Wand2, section: "Meer" },
+      { href: "/facturatie/bonnetjes", label: "Bonnetjes", icon: ReceiptText, section: "Meer" },
+      { href: "/facturatie/kosten", label: "Kosten & winst", icon: Scale, section: "Meer" },
+      { href: "/facturatie/rapportage", label: "Rapportage", icon: TrendingUp, section: "Meer" },
       { href: "/facturatie/instellingen", label: "Instellingen & regels", icon: Settings, section: "Beheer" },
+      // Oude ingang: stuurt door naar het nieuwe Overzicht. Staat hier zodat de
+      // route bij deze werkplek blijft horen (bookmarks, oude links).
+      { href: "/facturatie/deze-week", label: "Deze week", icon: CalendarClock, hidden: true },
     ],
   },
   {
