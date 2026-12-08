@@ -88,7 +88,7 @@ function AppKiezer({ hub, hubs }: { hub: NavHub | null; hubs: NavHub[] }) {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex min-w-0 items-center gap-2 rounded-full py-1 pl-1.5 pr-2.5 text-[14px] font-semibold text-ink-900 transition-colors hover:bg-ink-100"
+        className="flex min-w-0 items-center gap-2 rounded-full py-1 pl-1.5 pr-2.5 text-[14px] font-semibold text-ink-900 transition-colors hover:bg-ink-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-200"
       >
         {hub ? (
           <AppIcon name={hub.illustration} size={22} />
@@ -354,13 +354,10 @@ export function AppShell({
     return (
       <div className="q4s-werkbank min-h-screen bg-canvas min-[900px]:grid min-[900px]:grid-cols-[236px_minmax(0,1fr)]">
         {/* Zijbalk op het canvas: alleen de pagina's van deze app. */}
-        <aside className="no-print sticky top-0 hidden h-screen flex-col gap-1 px-2.5 py-3 min-[900px]:flex">
-          <div className="px-1.5 pb-2">
-            <Merk />
-          </div>
-          <div className="rounded-lg border border-ink-200 bg-white">
-            <AppKiezer hub={hub} hubs={hubs} />
-          </div>
+        {/* z-40: het app-raster van de kiezer valt over het witte paneel heen, niet erachter. */}
+        <aside className="no-print sticky top-0 z-40 hidden h-screen flex-col gap-1 px-2.5 py-2.5 min-[900px]:flex">
+          {/* In een app: geen logo, linksboven direct de app-kiezer. */}
+          <AppKiezer hub={hub} hubs={hubs} />
           <div className="mt-2">
             <NieuwKnop access={access} breed />
           </div>
