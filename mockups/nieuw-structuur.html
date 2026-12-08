@@ -15,6 +15,10 @@ button,input{font:inherit;color:inherit}button{background:none;border:0;cursor:p
 .num{font-family:"Geist Mono",monospace;font-variant-numeric:tabular-nums}
 .app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
 /* zijbalk */
+.app.home{grid-template-columns:1fr}.app.home .side{display:none}.app.home .panel{margin:10px}
+.toplogo{display:none;align-items:center;gap:8px;font-weight:700;margin-right:8px;cursor:pointer}.app.home .toplogo{display:flex}.toplogo span{width:26px;height:26px;border-radius:6px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px}
+.back{display:flex;align-items:center;gap:6px;padding:6px 10px;color:var(--ink3);font-size:12.5px;cursor:pointer;border-radius:6px}.back:hover{background:#ebecef;color:var(--ink)}
+.hubt{display:flex;align-items:center;gap:10px;padding:10px 10px 12px;font-weight:600;font-size:15px}.hubt .ti{width:34px;height:34px;margin:0;border-radius:8px}.hubt .ti i{font-size:19px}
 .side{padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
 .logo{display:flex;align-items:center;gap:8px;padding:4px 8px 14px;font-weight:700;letter-spacing:-.01em}
 .logo span{width:26px;height:26px;border-radius:6px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px}
@@ -45,7 +49,7 @@ h1{font-size:25px;font-weight:600;letter-spacing:-.02em}.lead{color:var(--ink3);
 .pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.n{background:#eef0f4;color:var(--ink2)}
 /* tegels */
 .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin-top:22px}
-.tile{border:1px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;transition:border-color .15s,transform .15s;background:#fff;text-align:left}
+.tile{display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;border:1px solid var(--line);border-radius:10px;padding:16px;cursor:pointer;transition:border-color .15s,transform .15s;background:#fff;text-align:left}
 .tile:hover{border-color:var(--acct);transform:translateY(-2px)}
 .ti{width:44px;height:44px;border-radius:10px;background:var(--accbg);display:grid;place-items:center;margin-bottom:12px}.ti i{font-size:24px;color:var(--acc)}
 .tile b{display:block;font-size:15px;font-weight:600}.tile small{display:block;color:var(--ink3);margin-top:2px;font-size:12.5px;min-height:34px}
@@ -82,10 +86,11 @@ td{padding:10px 14px;border-bottom:1px solid var(--line2)}tr:last-child td{borde
 </style>
 </head>
 <body>
-<div class="app">
+<div class="app" id="app">
   <aside class="side" id="side"></aside>
   <div class="panel">
     <div class="top">
+      <div class="toplogo" onclick="go('vandaag')"><span>Q4S</span>Dashboard</div>
       <div class="search" onclick="cmd.classList.add('on')"><i class="ph ph-magnifying-glass"></i>Zoek persoon, klant, factuur, vacature…<kbd>Ctrl K</kbd></div>
       <div class="sp"></div>
       <button class="ib" title="AI-hulp"><i class="ph ph-sparkle"></i></button>
@@ -114,10 +119,15 @@ const HUBS=[
  {id:"beheer",n:"Beheer",i:"ph-gear-six",c:0,d:"Gebruikers, OneDrive, instellingen, audits",subs:["Gebruikers & rechten","OneDrive","Instellingen","Audits"],st:[["ok","OneDrive gekoppeld"]]},
 ];
 const q=new URLSearchParams(location.search);let v=q.get("v")||"vandaag",sub=q.get("s")||"";
-function drawSide(){side.innerHTML=`<div class="logo"><span>Q4S</span>Dashboard</div><button class="new"><i class="ph ph-plus"></i>Nieuw</button>
- ${HUBS.map(h=>`<div class="nav ${v===h.id?'on':''}" onclick="go('${h.id}')"><i class="ph-duotone ${h.i}"></i>${h.n}${h.c?`<span class="c">${h.c}</span>`:''}</div>
- ${v===h.id&&h.subs.length?`<div class="sub">${h.subs.map((s,i)=>`<a class="${(sub||h.subs[0])===s?'on':''}" onclick="go('${h.id}','${s}')">${s}</a>`).join('')}</div>`:''}`).join('')}
+function drawSide(){const h=HUBS.find(x=>x.id===v);app.classList.toggle("home",v==="vandaag");if(v==="vandaag"){side.innerHTML="";return}
+ const s=sub||h.subs[0];
+ side.innerHTML=`<div class="logo" style="cursor:pointer" onclick="go('vandaag')"><span>Q4S</span>Dashboard</div>
+ <div class="back" onclick="go('vandaag')"><i class="ph ph-squares-four"></i>Alle apps</div>
+ <div class="hubt"><div class="ti"><i class="ph-duotone ${h.i}"></i></div>${h.n}</div>
+ <button class="new"><i class="ph ph-plus"></i>Nieuw</button>
+ ${h.subs.map(x=>`<div class="nav ${x===s?'on':''}" onclick="go('${h.id}','${x}')"><i class="ph ${ICON[x]||'ph-circle'}"></i>${x}</div>`).join('')}
  <div class="sp"></div><div class="me"><div class="av">SD</div>Sem · eigenaar</div>`}
+const ICON={"Vacatures":"ph-briefcase","Kandidaten":"ph-user-list","Pipeline":"ph-kanban","Publiceren":"ph-megaphone","Cijfers":"ph-chart-bar","Lopend":"ph-hard-hat","Contracten":"ph-signature","Certificaten":"ph-certificate","Evaluaties":"ph-clipboard-text","Bedrijven":"ph-buildings","Contactpersonen":"ph-address-book","Opvolging":"ph-phone","Deze week":"ph-calendar-check","Verkoop":"ph-paper-plane-tilt","ZZP betalen":"ph-bank","Openstaand":"ph-hourglass-medium","Medewerkers":"ph-users","Verlof":"ph-airplane-tilt","Loonstroken":"ph-money","Gebruikers & rechten":"ph-user-gear","OneDrive":"ph-cloud","Instellingen":"ph-sliders","Audits":"ph-seal-check"};
 function go(id,s){v=id;sub=s||"";drawSide();draw()}
 const TASKS=[
  ["bad","ph-receipt","Urenstaat Jordy Balder wk 49 klopt niet","Factuur 44 uur, timesheet 40 uur","Facturatie"],
@@ -138,7 +148,6 @@ function hub(h){const s=sub||h.subs[0];
  if(h.id==="werving"&&s==="Kandidaten"&&q.get("d"))return dossier();
  const rows={Werving:[["Jordy Balder","Lasser TIG/MIG","Beschikbaar","warn","Nieuw"],["Fatima El Amrani","QC-inspecteur NDT 2","Per 1 jan","ok","Voorgesteld"],["Kees Bakker","Monteur staalbouw","Beschikbaar","n","Gesprek"]]}[h.n]||[["Voorbeeldregel A","…","…","n","Open"],["Voorbeeldregel B","…","…","ok","Klaar"]];
  return `<div style="display:flex;align-items:flex-end;gap:10px"><div><p class="lead" style="margin:0 0 2px">${h.n}</p><h1>${s}</h1></div><div style="flex:1"></div><button class="btn"><i class="ph ph-microsoft-excel-logo"></i>Excel naar OneDrive</button><button class="btn p"><i class="ph ph-plus"></i>Nieuw</button></div>
- <div class="tabs">${h.subs.map(x=>`<a class="${x===s?'on':''}" onclick="go('${h.id}','${x}')">${x}</a>`).join('')}</div>
  <div class="box"><table><thead><tr><th>Naam</th><th>Omschrijving</th><th class="hm">Wanneer</th><th>Status</th></tr></thead><tbody>
  ${rows.map(r=>`<tr style="cursor:pointer" onclick="location.search='?v=werving&s=Kandidaten&d=1'"><td><b style="font-weight:550">${r[0]}</b></td><td>${r[1]}</td><td class="hm">${r[2]}</td><td><span class="pill ${r[3]}">${r[4]}</span></td></tr>`).join('')}</tbody></table></div>`}
 function dossier(){return `<p class="lead">Werving › Kandidaten</p><div class="dh" style="margin-top:8px"><div class="av">JB</div><div><h1>Jordy Balder</h1><p class="lead">Lasser TIG/MIG · Rotterdam · beschikbaar</p></div><div style="flex:1"></div><button class="btn"><i class="ph ph-file-text"></i>CV in Q4S-opmaak</button><button class="btn p"><i class="ph ph-arrow-right"></i>Voorstellen bij vacature</button></div>
