@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q4S v2 · ZZP'ers betalen (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+:root{--canvas:#f5f5f6;--line:#e4e7ec;--line2:#eef0f3;--ink:#0f1728;--ink2:#344054;--ink3:#667085;--ink4:#98a2b3;
+--acc:#ff5f46;--acc2:#e2412a;--accbg:#fff1ee;--ok:#12976a;--okbg:#e8f7f0;--warn:#a16207;--warnbg:#fef7e0;--bad:#c0262d;--badbg:#fdecec}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,system-ui,sans-serif;font-size:13.5px;color:var(--ink);background:var(--canvas)}
+button,textarea,input{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+.num{font-family:"Geist Mono",monospace;font-variant-numeric:tabular-nums}
+.wrap{margin:10px;background:#fff;border:1px solid var(--line);border-radius:10px;min-height:calc(100vh - 20px)}
+.bar{height:48px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line2)}
+.page{padding:24px 28px 48px;max-width:1240px}
+h1{font-size:24px;font-weight:600;letter-spacing:-.02em}.lead{color:var(--ink3);margin-top:4px;max-width:70ch}
+.head{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.head .sp{flex:1}
+.btn{height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:#fff;font-weight:550;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#f7f8fa}.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.p:hover{background:var(--acc2)}.btn i{font-size:15px}
+.btn[disabled]{opacity:.45;cursor:not-allowed}.btn.s{height:28px;padding:0 9px;font-size:12.5px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:550;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.n{background:#eef0f4;color:var(--ink2)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:20px}
+.kpi{border:1px solid var(--line);border-radius:8px;padding:12px 14px;cursor:pointer;text-align:left;background:#fff}
+.kpi.on{border-color:var(--acc);box-shadow:inset 0 -3px 0 var(--acc)}
+.kpi b{display:block;font-size:22px;font-weight:600;margin-top:2px}.kpi span{color:var(--ink3);font-size:12.5px}
+.kpi small{color:var(--ink4);font-size:12px}
+.box{border:1px solid var(--line);border-radius:8px;background:#fff;overflow:hidden;margin-top:16px}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:9px 14px;border-bottom:1px solid var(--line2);background:#fafbfc;white-space:nowrap}
+td{padding:10px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}tr:last-child td{border-bottom:0}
+tbody tr:hover{background:#fafbfc}td.r,th.r{text-align:right}
+.who small,.why small{display:block;color:var(--ink3);font-size:12px}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
+.sum{display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px solid var(--line2);background:#fafbfc;flex-wrap:wrap}
+.sum .sp{flex:1}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(860px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(15,23,40,.08);display:none;flex-direction:column}
+.drawer.on{display:flex}.dh{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line2);font-weight:600}.dh .sp{flex:1}
+.db{display:grid;grid-template-columns:1fr 1fr;gap:16px;padding:18px;flex:1;overflow:auto}
+.doc{border:1px solid var(--line);border-radius:8px;background:#fafbfc;padding:18px;font-size:12.5px;line-height:1.6}
+.doc .hl{background:var(--badbg);outline:1px solid #f3b4b6;border-radius:3px;padding:0 3px}
+.f label{display:block;font-size:12px;font-weight:600;color:var(--ink3);margin:12px 0 4px}
+.f input,.f textarea{width:100%;border:1px solid var(--line);border-radius:6px;padding:7px 9px}
+.f input.err{border-color:var(--bad);background:#fffafa}.f textarea{height:64px}
+.log{margin-top:14px;font-size:12px;color:var(--ink3)}
+.df{display:flex;gap:8px;justify-content:flex-end;padding:12px 18px;border-top:1px solid var(--line2)}
+.foot{margin-top:22px;color:var(--ink4);font-size:12px}
+@media (max-width:900px){.kpis{grid-template-columns:1fr 1fr}.page{padding:18px 14px}.hm{display:none}.db{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="bar"><i class="ph-duotone ph-bank" style="font-size:20px;color:var(--acc)"></i><b>Facturatie</b> <span style="color:var(--ink4)">›</span> ZZP'ers betalen</div>
+  <main class="page">
+    <div class="head"><div><h1>ZZP'ers betalen</h1><p class="lead">Per persoon geldt de betaalafspraak uit het contract. Alles wat binnen een week vervalt en klopt staat al klaar: vinkje uit wat je niet wil, maak het SEPA-bestand, klaar.</p></div><div class="sp"></div>
+      <button class="btn"><i class="ph ph-plus"></i>Handmatig toevoegen</button>
+      <button class="btn"><i class="ph ph-upload-simple"></i>Bankafschrift inlezen</button></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="box" id="lijst"></div>
+    <p class="foot">Mockup. Namen, IBAN's en bedragen zijn voorbeelden. Iedereen met de rol facturatie kan betalen klaarzetten.</p>
+  </main>
+</div>
+
+<aside class="drawer" id="drawer">
+  <div class="dh"><i class="ph-fill ph-x-circle" style="color:var(--bad);font-size:18px"></i>IBAN wijkt af · Mark Verhoeven · factuur MV-2026-118<span class="sp"></span><button class="btn s" onclick="drawer.classList.remove('on')"><i class="ph ph-x"></i></button></div>
+  <div class="db">
+    <div class="doc"><b>Verhoeven Montage</b><br>Factuur MV-2026-118 · 17-11-2026<br>Week 46 · 40 uur × € 58,00<br><br>Totaal incl. btw <b class="num">€ 2.807,20</b><br><br>Gelieve te betalen op<br><span class="hl num">NL91 INGB 0001 2345 67</span><br>t.n.v. Verhoeven Montage</div>
+    <div class="f">
+      <div class="pill bad"><i class="ph-fill ph-warning"></i>Mogelijke fraude: controleer telefonisch</div>
+      <label>IBAN in dossier</label><input class="num" value="NL02 ABNA 0123 4567 89" readonly>
+      <label>IBAN op factuur</label><input class="num err" value="NL91 INGB 0001 2345 67">
+      <label>Hoe gecontroleerd? (verplicht)</label><textarea placeholder="Bijv. Mark gebeld op 06-… uit het dossier, nieuwe rekening bevestigd"></textarea>
+      <p class="log">Logregel: wie, wanneer, oud → nieuw IBAN. Het dossier wordt bijgewerkt.</p>
+    </div>
+  </div>
+  <div class="df"><button class="btn">Op wacht met notitie</button><button class="btn">Mail Mark</button><button class="btn p"><i class="ph ph-check"></i>Nieuw IBAN bevestigen</button></div>
+</aside>
+
+<script>
+const R=[
+ {s:"betalen",n:"Jordy Balder",b:"Balder Staalbouw",f:"JB-0412",a:"30 dagen",v:"10-12",e:2104.80,w:"Vervalt binnen een week"},
+ {s:"betalen",n:"Arend de Jong",b:"",f:"2026-041",a:"30 dagen",v:"09-12",e:2662.00,w:"Vervalt binnen een week"},
+ {s:"betalen",n:"Peter Rosenberg",b:"PR Welding",f:"PR-88",a:"Na betaling klant",v:"–",e:9583.20,w:"IMG Tec heeft betaald (3 dec)"},
+ {s:"betalen",n:"Jan Wink",b:"Wink Techniek",f:"WT-2026-19",a:"14 dagen",v:"05-12",e:2783.00,w:"Vervaldatum verstreken (3 dagen)"},
+ {s:"wacht",n:"Sven Kuipers",b:"",f:"SK-07",a:"Na betaling klant",v:"–",e:3146.00,w:"Wacht op betaling Sif (factuur 2026-0311, vervalt 21-12)"},
+ {s:"wacht",n:"Ricardo Lopes",b:"RL Montage",f:"RL-55",a:"30 dagen, niet als klant te laat",v:"11-12",e:2420.00,w:"Chane Terminal is 12 dagen te laat (2026-0298)"},
+ {s:"wacht",n:"Kees Bakker",b:"",f:"–",a:"30 dagen",v:"–",e:2178.00,w:"Nog niet goedgekeurd in Week verwerken"},
+ {s:"blokkade",n:"Mark Verhoeven",b:"Verhoeven Montage",f:"MV-2026-118",a:"30 dagen",v:"17-12",e:2807.20,w:"IBAN op factuur wijkt af van dossier",fix:"IBAN bevestigen"},
+ {s:"blokkade",n:"Tom Smit",b:"",f:"TS-3",a:"30 dagen",v:"22-12",e:1936.00,w:"Geen IBAN in het dossier",fix:"IBAN invullen"},
+ {s:"later",n:"Arend de Jong",b:"",f:"2026-044",a:"30 dagen",v:"30-12",e:2662.00,w:"Nog niet aan de beurt"},
+ {s:"later",n:"Jordy Balder",b:"Balder Staalbouw",f:"JB-0415",a:"30 dagen",v:"06-01",e:2104.80,w:"Nog niet aan de beurt"},
+];
+const T={betalen:["Nu betalen","ok","ph-check-circle"],wacht:["Wacht","warn","ph-hourglass-medium"],blokkade:["Geblokkeerd","bad","ph-x-circle"],later:["Later","n","ph-calendar-blank"]};
+const eur=x=>"€ "+x.toLocaleString("nl-NL",{minimumFractionDigits:2,maximumFractionDigits:2});
+const q=new URLSearchParams(location.search);let v=q.get("v")||"betalen";
+function draw(){
+ kpis.innerHTML=Object.keys(T).map(k=>{const r=R.filter(x=>x.s===k),t=r.reduce((s,x)=>s+x.e,0);
+  return `<button class="kpi ${k===v?'on':''}" onclick="v='${k}';draw()"><span><i class="ph-fill ${T[k][2]}"></i> ${T[k][0]}</span><b class="num">${r.length}</b><small class="num">${eur(t)}</small></button>`}).join("");
+ const rows=R.filter(x=>x.s===v),pay=v==="betalen";
+ lijst.innerHTML=`<table><thead><tr>${pay?'<th style="width:36px"><input type="checkbox" checked></th>':''}<th>ZZP'er</th><th class="hm">Factuur</th><th class="hm">Afspraak</th><th class="hm">Vervalt</th><th>Waarom</th><th class="r">Bedrag</th>${pay?'':'<th></th>'}</tr></thead><tbody>
+ ${rows.map(x=>`<tr>${pay?'<td><input type="checkbox" checked onchange="tel()"></td>':''}<td class="who">${x.n}<small>${x.b||'&nbsp;'}</small></td><td class="hm num">${x.f}</td><td class="hm">${x.a}</td><td class="hm num">${x.v}</td>
+  <td class="why"><span class="pill ${T[x.s][1]}">${T[x.s][0]}</span><small>${x.w}</small></td><td class="r num">${eur(x.e)}</td>
+  ${pay?'':`<td class="r">${x.fix?`<button class="btn s" onclick="drawer.classList.add('on')">${x.fix} →</button>`:x.s==='wacht'?'<button class="btn s">Toch betalen…</button>':'<button class="btn s">Nu al betalen</button>'}</td>`}</tr>`).join("")}
+ </tbody></table>${pay?`<div class="sum"><span id="tel"></span><span class="sp"></span><button class="btn">Markeer betaald (handmatig)</button><button class="btn p"><i class="ph ph-file-arrow-down"></i><span id="knop"></span></button></div>`:''}`;
+ if(pay)tel();
+}
+function tel(){const c=[...lijst.querySelectorAll('tbody input')].map((b,i)=>b.checked?R.filter(x=>x.s==='betalen')[i].e:0).filter(Boolean);
+ const t=c.reduce((s,x)=>s+x,0);document.getElementById('tel').innerHTML=`<b>${c.length}</b> geselecteerd · <b class="num">${eur(t)}</b> · uitvoerdatum <b>vandaag</b>`;
+ document.getElementById('knop').textContent=`SEPA-bestand maken (${c.length})`}
+draw();if(q.get("fix"))drawer.classList.add("on");
+</script>
+</body>
+</html>
