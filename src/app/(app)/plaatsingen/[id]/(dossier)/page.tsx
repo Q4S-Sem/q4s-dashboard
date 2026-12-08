@@ -1,66 +1,85 @@
 import Link from "next/link";
-import { eindeStatus, eindeTekst } from "@/lib/plaatsing-einde";
 import { notFound } from "next/navigation";
-import { IdCard, ReceiptText, StickyNote, Pencil, AlertTriangle } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatusBadge } from "@/components/ui/badge";
-import { buttonVariants, BEWERK_ICOON } from "@/components/ui/button";
-import { PLACEMENT_STATUSES, EMPLOYMENT_TYPES, DISCIPLINES, labelFor } from "@/lib/domain";
-import { formatDate } from "@/lib/utils";
-import { BillingForm } from "../../BillingForm";
-import { updatePlacementBilling, zetHandmatigActief } from "../../actions";
-import { getPlacement } from "./data";
+import { AlertTriangle, CalendarClock, Clock, Pencil, Receipt, StickyNote } from "lucide-react";
+import { db } from "@/lib/db";
+import { cn, formatCurrency, formatDate, formatHours, round2 } from "@/lib/utils";
+import { buttonVariants } from "@/components/ui/button";
+import {
+  Kpi, KpiStrook, Pil, Sectie, Tijdlijn, SECTIE_TABEL, SECTIE_TH, SECTIE_TD, type TijdlijnItem,
+} from "@/components/ui/lijst";
+import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { TIMESHEET_STATUSES, labelFor } from "@/lib/domain";
+import { tariefSuffix } from "@/lib/toeslag";
+import { eindeStatus, eindeTekst } from "@/lib/plaatsing-einde";
+import { getPlacement, getTimesheets, totalHours } from "./data";
 
-/** Eén label-waarde-regel in de gegevenskaart. */
-function Detail({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-xs font-medium uppercase tracking-wide text-ink-400">{label}</dt>
-      <dd className="mt-1 break-words text-sm text-ink-900">{value || "—"}</dd>
-    </div>
-  );
-}
+const STATUS_TOON = { INVOICED: "groen", APPROVED: "groen", SUBMITTED: "amber", DRAFT: "grijs" } as const;
 
-export default async function PlaatsingGegevensPage({
+const ACTIVITEIT_ICOON: Record<string, React.ReactNode> = {
+  NOTE: <StickyNote />,
+  CALL: <Clock />,
+};
+
+export default async function PlaatsingOverzichtPage({
   params,
   searchParams,
 }: {
   params: Promise<{ id: string }>;
-  searchParams: Promise<{ error?: string; saved?: string; new?: string; edit?: string }>;
+  searchParams: Promise<{ error?: string; saved?: string; new?: string }>;
 }) {
   const { id } = await params;
-  const { error, saved, new: isNew, edit } = await searchParams;
+  const { error, saved, new: isNew } = await searchParams;
 
-  const placement = await getPlacement(id);
-  if (!placement) notFound();
+  const [p, timesheets, activiteit] = await Promise.all([
+    getPlacement(id),
+    getTimesheets(id),
+    db.activity.findMany({
+      where: { entityType: "placement", entityId: id },
+      orderBy: { createdAt: "desc" },
+      take: 6,
+      select: { id: true, type: true, body: true, createdAt: true },
+    }),
+  ]);
+  if (!p) notFound();
 
-  // Eigen loondienst-personeel krijgt géén inkoopfactuur (salaris) → factuurgegevens
-  // (KvK/BTW/IBAN) zijn niet nodig.
-  const ownStaff = placement.consultant.employmentType === "LOONDIENST";
-  const personName = `${placement.consultant.firstName} ${placement.consultant.lastName}`;
+  const naam = `${p.consultant.firstName} ${p.consultant.lastName}`.trim();
+  const eenheid = tariefSuffix(p);
+  const marge = round2(p.chargeRate - p.costRate);
+  const margePct = p.chargeRate > 0 ? (marge / p.chargeRate) * 100 : 0;
 
-  // De factuurgegevens staan standaard op slot (lezen); het potlood zet het
-  // formulier open via ?edit=billing, opslaan/annuleren brengt je terug.
-  const c = placement.consultant;
-  const editingBilling = edit === "billing";
-  const ontbreekt = placement.ontbreekt;
-  const billingEmpty = !(
-    c.companyName || c.kvkNumber || c.vatNumber || c.iban || c.email || c.phone || c.address || c.city
-  );
+  const urenOf = (ts: (typeof timesheets)[number]) => ts.entries.reduce((s, e) => s + e.hours, 0);
+  const uren = totalHours(timesheets);
+  const gefactureerd = round2(timesheets.filter((ts) => ts.status === "INVOICED").reduce((s, ts) => s + urenOf(ts), 0));
+  const openUren = round2(uren - gefactureerd);
+  const verdiend = round2(uren * marge);
 
-  const einde = placement.status === "ENDED" || placement.status === "ARCHIVED" ? null : eindeStatus(placement.endDate);
+  const einde = p.status === "ENDED" || p.status === "ARCHIVED" ? null : eindeStatus(p.endDate);
+
+  const tijdlijn: TijdlijnItem[] = [
+    ...activiteit.map((a) => ({ id: a.id, icoon: ACTIVITEIT_ICOON[a.type] ?? <StickyNote />, tekst: a.body, wanneer: a.createdAt })),
+    ...timesheets.slice(0, 5).map((ts) => ({
+      id: ts.id,
+      icoon: <Clock />,
+      tekst: `Week ${formatDate(ts.weekStart)} · ${formatHours(urenOf(ts))} · ${labelFor(TIMESHEET_STATUSES, ts.status)}`,
+      wanneer: ts.weekStart,
+    })),
+  ]
+    .sort((a, b) => b.wanneer.getTime() - a.wanneer.getTime())
+    .slice(0, 8);
 
   return (
     <div className="space-y-6">
       {einde && (
         <p
-          className={`flex flex-wrap items-center gap-2 rounded-lg border px-4 py-3 text-sm ${
-            einde.status === "verlopen" ? "border-red-200 bg-red-50 text-red-800" : "border-violet-200 bg-violet-50 text-violet-900"
-          }`}
+          className={cn(
+            "flex flex-wrap items-center gap-2 rounded-[10px] border px-4 py-3 text-[13px]",
+            einde.status === "verlopen" ? "border-red-200 bg-red-50 text-red-800" : "border-violet-200 bg-violet-50 text-violet-900",
+          )}
         >
+          <CalendarClock className="h-4 w-4 shrink-0" />
           <strong className="font-semibold">{eindeTekst(einde)}</strong>
           <span>
-            — de plaatsing van {personName} loopt tot {formatDate(placement.endDate!)}. Verlengen? Pas de einddatum aan via Bewerken
+            — de plaatsing van {naam} loopt tot {formatDate(p.endDate!)}. Verlengen? Pas de einddatum aan via Bewerken
             (of neem hem over uit het nieuwe contract).
           </span>
         </p>
@@ -75,192 +94,150 @@ export default async function PlaatsingGegevensPage({
           Factuurgegevens van de werknemer opgeslagen.
         </p>
       )}
-      {ontbreekt.length > 0 && !editingBilling && (
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-sm text-amber-900">
+      {isNew && (
+        <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
+          Plaatsing en werknemer aangemaakt. Vul de factuurgegevens in de rail rechts nog aan, of zet in
+          het mapje <strong>Documenten</strong> het contract en de diploma&apos;s erbij.
+        </p>
+      )}
+
+      {p.ontbreekt.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-[10px] border border-amber-200 bg-amber-50 px-4 py-2.5 text-[13px] text-amber-900">
           <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-          <span className="font-medium">
-            {placement.forceActive ? "Handmatig op actief — nog aanvullen:" : placement.status !== "ENDED" ? "Nog niet actief — eerst invullen:" : "Nog niet ingevuld:"}
+          <span className="font-semibold">
+            {p.forceActive
+              ? "Handmatig op actief — nog aanvullen:"
+              : p.status !== "ENDED"
+                ? "Nog niet actief — eerst invullen:"
+                : "Nog niet ingevuld:"}
           </span>
           <span className="flex flex-wrap gap-1.5">
-            {ontbreekt.map((k) => (
-              <span key={k} className="rounded-sm bg-white px-1.5 py-0.5 text-xs font-medium ring-1 ring-amber-200">
+            {p.ontbreekt.map((k) => (
+              <span key={k} className="rounded-sm bg-white px-1.5 py-0.5 text-[12px] font-medium ring-1 ring-amber-200">
                 {k}
               </span>
             ))}
           </span>
-          <Link
-            href={`/plaatsingen/${placement.id}/bewerken`}
-            className={BEWERK_ICOON}
-              title="Bewerken"
-              aria-label="Bewerken"
-          >
-            <Pencil className="h-4 w-4" />
-          </Link>
-          <span className="ml-auto flex items-center gap-3">
-            {placement.status !== "ENDED" && (
-              <form action={zetHandmatigActief}>
-                <input type="hidden" name="id" value={placement.id} />
-                <input type="hidden" name="aan" value={placement.forceActive ? "0" : "1"} />
-                <button
-                  type="submit"
-                  className={buttonVariants({ variant: placement.forceActive ? "ghost" : "outline", size: "sm" })}
-                >
-                  {placement.forceActive ? "Weer automatisch" : "Toch op actief zetten"}
-                </button>
-              </form>
+          <span className="ml-auto flex items-center gap-1.5">
+            <Link href={`/plaatsingen/${p.id}/bewerken`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Pencil className="h-4 w-4" /> Aanvullen
+            </Link>
+            {p.status !== "ENDED" && (
+              <NogNiet title="Status wijzigen komt bij de livegang (v2 is alleen-lezen).">
+                {p.forceActive ? "Weer automatisch" : "Toch op actief zetten"}
+              </NogNiet>
             )}
           </span>
         </div>
       )}
-      {isNew && (
-        <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Plaatsing en werknemer aangemaakt. Vul hieronder eventueel nog de factuurgegevens aan, of
-          zet in het mapje <strong>Documenten</strong> het contract en de diploma&apos;s erbij.
-        </p>
-      )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <IdCard className="h-5 w-5 text-ink-500" /> Gegevens
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
-          <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-            <Detail
-              label="Werknemer"
-              value={
-                <Link
-                  href={`/werknemers/${placement.consultantId}`}
-                  className="text-brand-700 hover:underline"
-                >
-                  {personName}
+      <KpiStrook>
+        <Kpi
+          label="Verkooptarief"
+          waarde={p.chargeRate > 0 ? `${formatCurrency(p.chargeRate)}${eenheid}` : "—"}
+          sub="wat de klant betaalt"
+          leeg={p.chargeRate <= 0}
+        />
+        <Kpi
+          label="Marge"
+          waarde={p.chargeRate > 0 ? `${formatCurrency(marge)}${eenheid}` : "—"}
+          sub={p.chargeRate > 0 ? `${margePct.toFixed(1)}% van het tarief` : "nog geen tarief"}
+          leeg={marge <= 0}
+        />
+        <Kpi
+          label="Uren geregistreerd"
+          waarde={formatHours(uren)}
+          sub={`${timesheets.length} ${timesheets.length === 1 ? "urenstaat" : "urenstaten"}`}
+          leeg={uren === 0}
+        />
+        <Kpi
+          label="Verdiende marge"
+          waarde={formatCurrency(verdiend)}
+          sub={openUren > 0 ? `${formatHours(openUren)} nog te factureren` : "alles gefactureerd"}
+          leeg={verdiend <= 0}
+        />
+      </KpiStrook>
+
+      <Sectie titel="Urenstaten" aantal={timesheets.length} link={{ href: `/plaatsingen/${p.id}/uren`, label: "Alle weken" }}>
+        {timesheets.length === 0 ? (
+          <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-6 text-center text-[13px] text-ink-500">
+            Nog geen urenstaten. Uren komen binnen via{" "}
+            <Link href="/facturatie" className="font-semibold underline">Week verwerken</Link>.
+          </p>
+        ) : (
+          <div className="overflow-x-auto rounded-[10px] border border-ink-200">
+            <table className={SECTIE_TABEL}>
+              <thead>
+                <tr>
+                  <th className={SECTIE_TH}>Week</th>
+                  <th className={cn(SECTIE_TH, "text-right")}>Uren</th>
+                  <th className={SECTIE_TH}>Status</th>
+                  <th className={cn(SECTIE_TH, "text-right")}>Marge</th>
+                </tr>
+              </thead>
+              <tbody>
+                {timesheets.slice(0, 6).map((ts) => (
+                  <tr key={ts.id} className="hover:[&>td]:bg-ink-50">
+                    <td className={cn(SECTIE_TD, "font-semibold text-ink-900 tabular-nums")}>{formatDate(ts.weekStart)}</td>
+                    <td className={cn(SECTIE_TD, "text-right tabular-nums")}>{formatHours(urenOf(ts))}</td>
+                    <td className={SECTIE_TD}>
+                      <Pil toon={STATUS_TOON[ts.status as keyof typeof STATUS_TOON] ?? "grijs"}>
+                        {labelFor(TIMESHEET_STATUSES, ts.status)}
+                      </Pil>
+                    </td>
+                    <td className={cn(SECTIE_TD, "text-right tabular-nums")}>
+                      {formatCurrency(round2(urenOf(ts) * marge))}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </Sectie>
+
+      <Sectie titel="Activiteit" link={{ href: `/plaatsingen/${p.id}/notities`, label: "Notitie schrijven" }}>
+        {p.notes && (
+          <p className="mb-3 rounded-[10px] border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-[13px] whitespace-pre-wrap text-ink-700">
+            {p.notes}
+          </p>
+        )}
+        {tijdlijn.length === 0 ? (
+          <p className="text-[13px] text-ink-500">Nog geen notities of urenstaten.</p>
+        ) : (
+          <Tijdlijn items={tijdlijn} />
+        )}
+      </Sectie>
+
+      <Sectie
+        titel="Facturatie"
+        link={{ href: `/plaatsingen/${p.id}/tarieven`, label: "Tarieven & toeslagen" }}
+      >
+        <div className="grid gap-2 sm:grid-cols-2">
+          <p className="flex items-start gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3 text-[13px] text-ink-600">
+            <Receipt className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" />
+            <span>
+              Verkoop naar{" "}
+              {p.client ? (
+                <Link href={`/klanten/${p.clientId}`} className="font-semibold text-ink-900 hover:underline">
+                  {p.client.companyName}
                 </Link>
-              }
-            />
-            <Detail
-              label="Klant"
-              value={
-                placement.client ? (
-                  <Link href={`/klanten/${placement.clientId}`} className="text-brand-700 hover:underline">
-                    {placement.client.companyName}
-                  </Link>
-                ) : (
-                  <span className="text-ink-400">— geen bedrijf gekoppeld</span>
-                )
-              }
-            />
-            <Detail
-              label="Periode"
-              value={`${formatDate(placement.startDate)} – ${
-                placement.endDate ? formatDate(placement.endDate) : "heden"
-              }`}
-            />
-            <Detail
-              label="Status"
-              value={<StatusBadge options={PLACEMENT_STATUSES} value={placement.getoondeStatus} />}
-            />
-            <Detail label="Functie" value={placement.title} />
-            <Detail label="Werklocatie" value={placement.workLocation} />
-            <Detail
-              label="Dienstverband"
-              value={labelFor(EMPLOYMENT_TYPES, placement.consultant.employmentType)}
-            />
-            <Detail
-              label="Discipline"
-              value={labelFor(DISCIPLINES, placement.consultant.discipline)}
-            />
-          </dl>
-
-          {placement.notes && (
-            <div className="mt-5 flex items-start gap-3 border-t border-ink-100 pt-4">
-              <StickyNote className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" />
-              <p className="whitespace-pre-wrap text-sm text-ink-600">{placement.notes}</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
-
-      {/* Factuur-/betaalgegevens van de geplaatste persoon — NIET voor eigen
-          loondienst-personeel (die krijgt salaris, geen inkoopfactuur). */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <ReceiptText className="h-5 w-5 text-ink-500" /> Factuur- &amp; betaalgegevens werknemer
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {ownStaff ? (
-            <p className="rounded-lg bg-ink-50 px-4 py-3 text-sm text-ink-600">
-              <strong>Eigen loondienst-medewerker.</strong> {personName} krijgt salaris — er wordt
-              géén inkoopfactuur (zelffacturatie) gemaakt, dus factuurgegevens zoals KvK, BTW en IBAN
-              zijn hier niet nodig. Naar de klant gaat wél gewoon de verkoopfactuur.
-            </p>
-          ) : (
-            <>
-              <p className="text-sm text-ink-500">
-                Voor de inkoopfactuur (zelffacturatie). Hoort bij {personName} en geldt voor al hun
-                plaatsingen.
-              </p>
-              {editingBilling ? (
-                <BillingForm
-                  action={updatePlacementBilling}
-                  placementId={placement.id}
-                  consultant={c}
-                  cancelHref={`/plaatsingen/${placement.id}`}
-                />
-              ) : billingEmpty ? (
-                <p className="rounded-lg border border-dashed border-ink-200 px-4 py-6 text-center text-sm text-ink-400">
-                  Nog geen factuurgegevens ingevuld — klik op <strong>Bewerken</strong> om ze toe te voegen.
-                </p>
               ) : (
-                <dl className="grid grid-cols-2 gap-5 sm:grid-cols-4">
-                  <Detail label="Bedrijfsnaam" value={c.companyName} />
-                  <Detail label="IBAN" value={c.iban} />
-                  <Detail label="KvK-nummer" value={c.kvkNumber} />
-                  <Detail label="BTW-nummer" value={c.vatNumber} />
-                  <Detail
-                    label="E-mail"
-                    value={
-                      c.email ? (
-                        <a href={`mailto:${c.email}`} className="text-brand-700 hover:underline">
-                          {c.email}
-                        </a>
-                      ) : null
-                    }
-                  />
-                  <Detail
-                    label="Telefoon"
-                    value={
-                      c.phone ? (
-                        <a href={`tel:${c.phone}`} className="text-ink-900 hover:underline">
-                          {c.phone}
-                        </a>
-                      ) : null
-                    }
-                  />
-                  <Detail label="Adres" value={c.address} />
-                  <Detail
-                    label="Postcode & plaats"
-                    value={[c.postalCode, c.city].filter(Boolean).join(" ") || null}
-                  />
-                </dl>
+                <span className="text-ink-400">— nog geen klant gekoppeld</span>
               )}
-            </>
-          )}
-        </CardContent>
-      </Card>
-
-      {placement.notes && (
-        <div className="flex justify-end">
-          <Link
-            href={`/plaatsingen/${placement.id}/notities`}
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <StickyNote className="h-4 w-4" /> Naar notities
-          </Link>
+              {gefactureerd > 0 ? ` · ${formatHours(gefactureerd)} gefactureerd` : " · nog niets gefactureerd"}
+            </span>
+          </p>
+          <p className="flex items-start gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3 text-[13px] text-ink-600">
+            <Clock className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" />
+            <span>
+              {p.consultant.employmentType === "LOONDIENST"
+                ? `${p.consultant.firstName} staat in loondienst: salaris, dus géén inkoopfactuur.`
+                : `Inkoop via zelffacturatie op ${formatCurrency(p.costRate)}${eenheid}.`}
+            </span>
+          </p>
         </div>
-      )}
+      </Sectie>
     </div>
   );
 }
