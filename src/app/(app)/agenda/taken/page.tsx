@@ -1,50 +1,27 @@
 import { db } from "@/lib/db";
-import { PageHeader } from "@/components/ui/page-header";
-import { formatDate } from "@/lib/utils";
-import { startOfDay } from "@/lib/agenda";
+import type { TaakRij } from "@/lib/taken-lijst";
+import { totalen } from "@/lib/taken-lijst";
 import type { Person } from "./AssigneeSelect";
-import { TaskListView, type TaskRowData } from "./TaskListView";
+import { TaskListView } from "./TaskListView";
 import { CreateTaskModal } from "./CreateTaskModal";
-import type { Task, Employee } from "@prisma/client";
+import { AgendaKop } from "../AgendaKop";
 
 export const metadata = { title: "Takenlijst" };
 export const dynamic = "force-dynamic";
 
-type TaskWithAssignee = Task & { assignee: Employee | null };
-
-function fullName(p: { firstName: string; lastName: string }): string {
-  return `${p.firstName} ${p.lastName}`;
-}
-
-/** Relatief datumlabel + kleurtoon, zoals de referentie (Vandaag/Morgen/Voltooid). */
-function dueMeta(task: TaskWithAssignee): { label: string; tone: TaskRowData["dueTone"] } {
-  if (task.done) {
-    return {
-      label: task.doneAt ? `Voltooid (${formatDate(task.doneAt)})` : "Voltooid",
-      tone: "done",
-    };
-  }
-  if (!task.dueDate) return { label: "Geen datum", tone: "none" };
-
-  const today = startOfDay(new Date());
-  const due = startOfDay(new Date(task.dueDate));
-  const diffDays = Math.round((due.getTime() - today.getTime()) / 86_400_000);
-
-  if (diffDays < 0) return { label: formatDate(task.dueDate), tone: "overdue" };
-  if (diffDays === 0) return { label: "Vandaag", tone: "today" };
-  if (diffDays === 1) return { label: "Morgen", tone: "tomorrow" };
-  return { label: formatDate(task.dueDate), tone: "normal" };
+function volledigeNaam(p: { firstName: string; lastName: string }): string {
+  return `${p.firstName} ${p.lastName}`.trim();
 }
 
 export default async function TakenPage() {
-  const employees = await db.employee.findMany({
-    where: { active: true },
-    orderBy: [{ firstName: "asc" }],
-    select: { id: true, firstName: true, lastName: true },
-  });
-  const people: Person[] = employees.map((e) => ({ id: e.id, name: fullName(e) }));
+  const nu = new Date();
 
-  const [open, completed] = await Promise.all([
+  const [employees, open, afgerond] = await Promise.all([
+    db.employee.findMany({
+      where: { active: true },
+      orderBy: [{ firstName: "asc" }],
+      select: { id: true, firstName: true, lastName: true },
+    }),
     db.task.findMany({
       where: { done: false },
       orderBy: [{ dueDate: "asc" }, { createdAt: "asc" }],
@@ -57,30 +34,38 @@ export default async function TakenPage() {
       include: { assignee: true },
     }),
   ]);
+  const people: Person[] = employees.map((e) => ({ id: e.id, name: volledigeNaam(e) }));
 
-  // Openstaande taken eerst, daarna afgerond — één tabel zoals de referentie.
-  const rows: TaskRowData[] = [...open, ...completed].map((t) => {
-    const { label, tone } = dueMeta(t);
-    return {
-      id: t.id,
-      title: t.title,
-      done: t.done,
-      dueLabel: label,
-      dueTone: tone,
-      assigneeId: t.assigneeId,
-      assigneeName: t.assignee ? fullName(t.assignee) : null,
-    };
-  });
+  const rijen: TaakRij[] = [...open, ...afgerond].map((t) => ({
+    id: t.id,
+    titel: t.title,
+    klaar: t.done,
+    deadline: t.dueDate?.toISOString() ?? null,
+    afgerondOp: t.doneAt?.toISOString() ?? null,
+    prioriteit: t.priority,
+    toegewezenId: t.assigneeId,
+    toegewezen: t.assignee ? volledigeNaam(t.assignee) : null,
+    aangemaakt: t.createdAt.toISOString(),
+  }));
+  const som = totalen(rijen, nu);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Takenlijst"
-        description="Wijs to-do's toe aan collega's — wie doet wat. Taken met een deadline verschijnen ook in de agenda."
-        actions={<CreateTaskModal people={people} />}
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
+      <AgendaKop
+        titel="Taken"
+        aantal={som.open}
+        omschrijving={
+          <>
+            Wijs to-do&apos;s toe aan collega&apos;s — wie doet wat. Taken met een deadline verschijnen ook in de
+            kalender
+            {som.telaat > 0 && <> · <span className="font-semibold text-red-700">{som.telaat} te laat</span></>}
+            {som.vandaag > 0 && <> · <span className="font-semibold text-amber-700">{som.vandaag} vandaag</span></>}.
+          </>
+        }
+        actief="taken"
+        acties={<CreateTaskModal people={people} />}
       />
-
-      <TaskListView rows={rows} people={people} />
+      <TaskListView rijen={rijen} people={people} nu={nu.toISOString()} />
     </div>
   );
 }

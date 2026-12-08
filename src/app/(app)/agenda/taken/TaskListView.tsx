@@ -1,46 +1,44 @@
 "use client";
 
-import { TABEL_KOP } from "@/components/ui/table";
-import { ConfirmSubmit } from "@/components/confirm-submit";
-import { useMemo, useState } from "react";
-import { MoreVertical, Trash2, Check } from "lucide-react";
-import { createPortal } from "react-dom";
-import { cn } from "@/lib/utils";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Search, Check, ArrowDown, ArrowUp, Trash2, User } from "lucide-react";
+import { cn, formatDate } from "@/lib/utils";
 import { Avatar } from "@/components/ui/avatar";
 import { Select } from "@/components/ui/field";
+import { Pil, Weergaven } from "@/components/ui/lijst";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { sinds } from "@/lib/lijst";
+import {
+  WEERGAVEN, inWeergave, deadlinePil, prioriteitPil, deadlineRang, prioriteitRang, zoekTekst,
+  standaardOrde, totalen, type TaakRij, type Weergave,
+} from "@/lib/taken-lijst";
 import { toggleTask, deleteTask, reassignTask } from "./actions";
 import type { Person } from "./AssigneeSelect";
 
-export type TaskRowData = {
-  id: string;
-  title: string;
-  done: boolean;
-  dueLabel: string;
-  dueTone: "today" | "tomorrow" | "overdue" | "done" | "normal" | "none";
-  assigneeId: string | null;
-  assigneeName: string | null;
-};
+type Sleutel = "titel" | "deadline" | "prioriteit" | "toegewezen" | "aangemaakt";
 
-const toneClass: Record<TaskRowData["dueTone"], string> = {
-  today: "text-amber-600 font-medium",
-  tomorrow: "text-blue-600 font-medium",
-  overdue: "text-red-600 font-medium",
-  done: "text-ink-400 line-through",
-  normal: "text-ink-500",
-  none: "text-ink-300",
-};
+const TH = "sticky top-0 z-[1] h-9 border-b border-ink-200 bg-white px-3 text-left text-[11.5px] font-semibold whitespace-nowrap text-ink-500";
+const TD = "h-[46px] border-b border-ink-100 px-3 whitespace-nowrap";
+const ICOON = "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
 
-/** Ronde checkbox links, precies zoals de referentie. */
-function DoneToggle({ id, done }: { id: string; done: boolean }) {
+function waarde(r: TaakRij, k: Sleutel, nu: Date): string | number {
+  if (k === "deadline") return deadlineRang(r, nu);
+  if (k === "prioriteit") return prioriteitRang(r);
+  return r[k] ?? "";
+}
+
+/** Ronde knop links: taak afronden of heropenen. */
+function Klaar({ id, klaar }: { id: string; klaar: boolean }) {
   return (
     <form action={toggleTask}>
       <input type="hidden" name="id" value={id} />
       <button
         type="submit"
-        aria-label={done ? "Heropenen" : "Afronden"}
+        aria-label={klaar ? "Heropenen" : "Afronden"}
+        title={klaar ? "Heropenen" : "Afronden"}
         className={cn(
           "flex h-5 w-5 items-center justify-center rounded-full border transition-colors",
-          done
+          klaar
             ? "border-ink-900 bg-ink-900 text-white hover:bg-ink-700"
             : "border-ink-300 bg-white text-transparent hover:border-ink-500",
         )}
@@ -51,191 +49,218 @@ function DoneToggle({ id, done }: { id: string; done: boolean }) {
   );
 }
 
-/** ⋮-menu per rij (verwijderen) — portal zodat het nooit achter een rij valt. */
-function RowMenu({ id }: { id: string }) {
-  const [open, setOpen] = useState(false);
-  const [pos, setPos] = useState<{ top: number; right: number } | null>(null);
+/**
+ * Takenlijst v2: weergaven met aantallen (open, vandaag, te laat, afgerond),
+ * zoeken met "/", sorteerbare kolommen. Afronden, toewijzen en verwijderen
+ * blijven in de rij staan — dat is het werk op dit scherm.
+ */
+export function TaskListView({
+  rijen,
+  people,
+  nu: nuIso,
+}: {
+  rijen: TaakRij[];
+  people: Person[];
+  nu: string;
+}) {
+  const [weergave, setWeergave] = useState<Weergave>("open");
+  const [q, setQ] = useState("");
+  const [wie, setWie] = useState("");
+  const [sort, setSort] = useState<{ k: Sleutel; op: boolean } | null>(null);
+  const zoekRef = useRef<HTMLInputElement>(null);
+  const nu = useMemo(() => new Date(nuIso), [nuIso]);
 
-  function toggle(e: React.MouseEvent<HTMLButtonElement>) {
-    if (open) {
-      setOpen(false);
-      return;
-    }
-    const r = e.currentTarget.getBoundingClientRect();
-    setPos({ top: r.bottom + 4, right: window.innerWidth - r.right });
-    setOpen(true);
-  }
+  // "/" springt naar zoeken.
+  useEffect(() => {
+    const toets = (e: KeyboardEvent) => {
+      const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
+      if (e.key === "/" && !inVeld) {
+        e.preventDefault();
+        zoekRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", toets);
+    return () => document.removeEventListener("keydown", toets);
+  }, []);
+
+  const term = q.trim().toLowerCase();
+  const zichtbaar = useMemo(() => {
+    const r = rijen.filter(
+      (x) =>
+        inWeergave(x, weergave, nu) &&
+        (!wie || (wie === "niemand" ? x.toegewezenId === null : x.toegewezenId === wie)) &&
+        (!term || zoekTekst(x).includes(term)),
+    );
+    // Geen kolom gekozen? Dan de standaardorde: open eerst, dan wat het eerst moet.
+    if (!sort) return r.sort((a, b) => standaardOrde(a, b, nu));
+    const dir = sort.op ? 1 : -1;
+    return r.sort((a, b) => {
+      const va = waarde(a, sort.k, nu);
+      const vb = waarde(b, sort.k, nu);
+      const p = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "nl");
+      return p !== 0 ? p * dir : standaardOrde(a, b, nu);
+    });
+  }, [rijen, weergave, wie, term, sort, nu]);
+
+  const som = useMemo(() => totalen(rijen, nu), [rijen, nu]);
 
   return (
-    <>
-      <button
-        type="button"
-        onClick={toggle}
-        aria-label="Meer acties"
-        className="flex h-8 w-8 items-center justify-center rounded-lg text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700"
-      >
-        <MoreVertical className="h-4 w-4" />
-      </button>
-      {open &&
-        createPortal(
-          <>
-            <div className="fixed inset-0 z-[90]" onClick={() => setOpen(false)} aria-hidden />
-            <div
-              style={{ top: pos?.top, right: pos?.right }}
-              className="fixed z-[95] w-44 overflow-hidden rounded-lg border border-ink-200 bg-white p-1 shadow-xl"
-            >
-              <ConfirmSubmit
-                action={deleteTask}
-                id={id}
-                message="Deze taak verwijderen?"
-                trigger="icon"
-                icon={<><Trash2 className="h-4 w-4" /> Verwijderen</>}
-                iconClassName="flex w-full items-center gap-2 rounded-md px-3 py-2 text-left text-sm text-red-600 transition-colors hover:bg-red-50"
-              >
-                Verwijderen
-              </ConfirmSubmit>
-            </div>
-          </>,
-          document.body,
+    <div className="relative">
+      {/* Werkbalk */}
+      <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-6 pb-3">
+        <Weergaven
+          opties={WEERGAVEN.map((w) => ({ ...w, aantal: rijen.filter((r) => inWeergave(r, w.id, nu)).length }))}
+          actief={weergave}
+          onKies={setWeergave}
+        />
+        <label className="flex h-8 w-full items-center gap-1.5 rounded-lg border border-ink-200 px-2.5 text-ink-400 focus-within:border-ink-400 sm:w-56">
+          <Search className="h-4 w-4 shrink-0" />
+          <input
+            ref={zoekRef}
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            placeholder="Zoek op taak of collega…"
+            aria-label="Zoek taak"
+            className="min-w-0 flex-1 bg-transparent text-[13px] text-ink-900 outline-none placeholder:text-ink-400"
+          />
+          <kbd className="rounded border border-ink-200 px-1 font-mono text-[10.5px] text-ink-500">/</kbd>
+        </label>
+        <Select aria-label="Filter op collega" defaultValue={wie} onValueChange={setWie} className="w-48">
+          <option value="">Iedereen</option>
+          <option value="niemand">Niet toegewezen</option>
+          {people.map((p) => (
+            <option key={p.id} value={p.id}>{p.name}</option>
+          ))}
+        </Select>
+        {(term || wie) && (
+          <span className="text-[12.5px] text-ink-500">
+            {zichtbaar.length} van {rijen.length}
+          </span>
         )}
-    </>
-  );
-}
+      </div>
 
-export function TaskListView({ rows, people }: { rows: TaskRowData[]; people: Person[] }) {
-  const [perPage, setPerPage] = useState(10);
-  const [page, setPage] = useState(1);
-
-  const pageCount = Math.max(1, Math.ceil(rows.length / perPage));
-  const current = Math.min(page, pageCount);
-  const shown = useMemo(
-    () => rows.slice((current - 1) * perPage, current * perPage),
-    [rows, current, perPage],
-  );
-
-  return (
-    <div className="overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
+      {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full text-sm">
-          <thead className={TABEL_KOP}>
+        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+          <thead>
             <tr>
-              <th className="w-16 px-4 py-3">Done</th>
-              <th className="px-4 py-3">Titel</th>
-              <th className="px-4 py-3">Vervaldatum</th>
-              <th className="px-4 py-3">Toegewezen</th>
-              <th className="w-12 px-4 py-3" />
+              <th className={cn(TH, "w-9 pl-6")} />
+              <SortKop k="titel" label="Taak" sort={sort} setSort={setSort} />
+              <SortKop k="deadline" label="Vervaldatum" sort={sort} setSort={setSort} />
+              <SortKop k="prioriteit" label="Prioriteit" sort={sort} setSort={setSort} />
+              <SortKop k="toegewezen" label="Toegewezen" sort={sort} setSort={setSort} />
+              <SortKop k="aangemaakt" label="Aangemaakt" sort={sort} setSort={setSort} />
+              <th className={cn(TH, "pr-6")} />
             </tr>
           </thead>
           <tbody>
-            {shown.length === 0 ? (
-              <tr>
-                <td colSpan={5} className="px-4 py-12 text-center text-sm text-ink-400">
-                  Geen taken in deze selectie.
-                </td>
-              </tr>
-            ) : (
-              shown.map((t) => (
-                <tr key={t.id} className="border-b border-ink-100 last:border-0 hover:bg-ink-50/60">
-                  <td className="px-4 py-3">
-                    <DoneToggle id={t.id} done={t.done} />
+            {zichtbaar.map((t) => {
+              const deadline = deadlinePil(t, nu);
+              const prio = prioriteitPil(t.prioriteit);
+              return (
+                <tr key={t.id} className={cn("group", t.klaar && "opacity-60", "hover:[&>td]:bg-ink-50")}>
+                  <td className={cn(TD, "w-9 pl-6")}>
+                    <Klaar id={t.id} klaar={t.klaar} />
                   </td>
-                  <td className="px-4 py-3">
-                    <span
-                      className={cn(
-                        "font-medium",
-                        t.done ? "text-ink-400 line-through" : "text-ink-900",
-                      )}
-                    >
-                      {t.title}
+                  <td className={cn(TD, "max-w-[360px]")}>
+                    <span className={cn("block truncate font-semibold", t.klaar ? "text-ink-400 line-through" : "text-ink-900")}>
+                      {t.titel}
                     </span>
                   </td>
-                  <td className={cn("whitespace-nowrap px-4 py-3", toneClass[t.dueTone])}>
-                    {t.dueLabel}
+                  <td className={TD} title={t.deadline ? formatDate(t.deadline) : undefined}>
+                    <Pil toon={deadline.toon}>{deadline.label}</Pil>
+                    {t.klaar && t.afgerondOp && (
+                      <div className="text-[11.5px] text-ink-400 tabular-nums">{formatDate(t.afgerondOp)}</div>
+                    )}
                   </td>
-                  <td className="px-4 py-3">
-                    {t.done ? (
-                      t.assigneeName ? (
-                        <span className="inline-flex items-center gap-2 text-ink-500">
-                          <Avatar name={t.assigneeName} size="xs" /> {t.assigneeName}
+                  <td className={TD}>
+                    <Pil toon={prio.toon}>{prio.label}</Pil>
+                  </td>
+                  <td className={cn(TD, "w-[230px]")}>
+                    {/* Afgeronde taken niet meer herverdelen: alleen laten zien wie het deed. */}
+                    {t.klaar ? (
+                      t.toegewezen ? (
+                        <span className="flex items-center gap-2 text-ink-500">
+                          <Avatar name={t.toegewezen} size="xs" /> {t.toegewezen}
                         </span>
                       ) : (
-                        <span className="italic text-ink-400">Niet toegewezen</span>
+                        <span className="text-ink-300">Niet toegewezen</span>
                       )
                     ) : (
-                      <span className="inline-flex items-center gap-2">
-                        {t.assigneeName && <Avatar name={t.assigneeName} size="xs" />}
+                      <span className="flex items-center gap-2">
+                        {t.toegewezen ? <Avatar name={t.toegewezen} size="xs" /> : <User className="h-4 w-4 shrink-0 text-ink-300" />}
                         <Select
-                          aria-label="Toewijzen aan"
-                          defaultValue={t.assigneeId ?? ""}
+                          aria-label={`Toewijzen: ${t.titel}`}
+                          defaultValue={t.toegewezenId ?? ""}
                           onValueChange={(v) => reassignTask(t.id, v || null)}
                           className="w-40"
                         >
                           <option value="">Niet toegewezen</option>
                           {people.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name}
-                            </option>
+                            <option key={p.id} value={p.id}>{p.name}</option>
                           ))}
                         </Select>
                       </span>
                     )}
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    <RowMenu id={t.id} />
+                  <td className={cn(TD, "text-ink-500")}>{sinds(t.aangemaakt)}</td>
+                  <td className={cn(TD, "w-[64px] pr-6 text-right")}>
+                    {/* Vaste plek voor verwijderen; de rest van de rij doet het werk. */}
+                    <span className="inline-flex opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+                      <ConfirmSubmit
+                        action={deleteTask}
+                        id={t.id}
+                        message={`Taak "${t.titel}" verwijderen?`}
+                        trigger="icon"
+                        icon={<Trash2 className="h-[15px] w-[15px]" />}
+                        iconClassName={cn(ICOON, "hover:text-red-700")}
+                      >
+                        Verwijderen
+                      </ConfirmSubmit>
+                    </span>
                   </td>
                 </tr>
-              ))
-            )}
+              );
+            })}
           </tbody>
         </table>
+        {zichtbaar.length === 0 && (
+          <p className="px-6 py-10 text-center text-[13.5px] text-ink-500">
+            {rijen.length === 0
+              ? "Nog geen taken. Maak er een aan en wijs hem toe aan een collega."
+              : `Geen taken in deze weergave${term ? ` voor “${q}”` : ""}.`}
+          </p>
+        )}
       </div>
 
-      {/* Voettekst: rijen per pagina + paginanavigatie */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-ink-100 px-4 py-3">
-        <div className="flex items-center gap-2 text-sm text-ink-600">
-          <Select
-            aria-label="Rijen per pagina"
-            defaultValue={String(perPage)}
-            onValueChange={(v) => {
-              setPerPage(Number(v));
-              setPage(1);
-            }}
-            className="w-20"
-          >
-            {[10, 25, 50].map((n) => (
-              <option key={n} value={String(n)}>
-                {n}
-              </option>
-            ))}
-          </Select>
-          <span>Rijen per pagina</span>
-        </div>
-        <div className="flex items-center gap-2 text-sm text-ink-600">
-          <span>Pagina {current} van {pageCount}</span>
-          <div className="flex items-center gap-1">
-            <PagerButton label="«" disabled={current <= 1} onClick={() => setPage(1)} />
-            <PagerButton label="‹" disabled={current <= 1} onClick={() => setPage(current - 1)} />
-            <span className="flex h-8 min-w-8 items-center justify-center rounded-md bg-ink-900 px-2 text-xs font-semibold text-white">
-              {current}
-            </span>
-            <PagerButton label="›" disabled={current >= pageCount} onClick={() => setPage(current + 1)} />
-            <PagerButton label="»" disabled={current >= pageCount} onClick={() => setPage(pageCount)} />
-          </div>
-        </div>
+      <div className="flex h-10 items-center px-6 text-[12.5px] text-ink-500">
+        {zichtbaar.length} van {rijen.length} · {som.open} open
+        {som.telaat > 0 && <> · <span className="font-semibold text-red-700">{som.telaat} te laat</span></>}
       </div>
     </div>
   );
 }
 
-function PagerButton({ label, disabled, onClick }: { label: string; disabled: boolean; onClick: () => void }) {
+function SortKop({
+  k, label, sort, setSort,
+}: {
+  k: Sleutel;
+  label: string;
+  sort: { k: Sleutel; op: boolean } | null;
+  setSort: (s: { k: Sleutel; op: boolean }) => void;
+}) {
+  const aan = sort?.k === k;
+  const Pijl = sort?.op ? ArrowUp : ArrowDown;
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      className="flex h-8 w-8 items-center justify-center rounded-md border border-ink-200 text-ink-500 transition-colors hover:bg-ink-100 disabled:cursor-not-allowed disabled:opacity-40"
-    >
-      {label}
-    </button>
+    <th className={TH} aria-sort={aan ? (sort!.op ? "ascending" : "descending") : undefined}>
+      <button
+        type="button"
+        onClick={() => setSort(aan ? { k, op: !sort!.op } : { k, op: true })}
+        className={cn("inline-flex items-center gap-1", aan ? "text-ink-900" : "hover:text-ink-900")}
+      >
+        {label}
+        {aan && <Pijl className="h-3 w-3 text-brand-600" />}
+      </button>
+    </th>
   );
 }

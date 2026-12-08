@@ -9,8 +9,8 @@ import {
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { Card } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
 import { buttonVariants } from "@/components/ui/button";
+import { AgendaKop } from "./AgendaKop";
 import { StatusBadge } from "@/components/ui/badge";
 import { cn, formatDate } from "@/lib/utils";
 import {
@@ -219,26 +219,19 @@ export default async function AgendaPage({
   const awaySoon = upcomingLeaves.filter((lv) => startOfDay(new Date(lv.startDate)) > today0);
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Agenda"
-        description="Afspraken, taken toegewezen aan collega's, afwezigheid en automatische factuur-deadlines — in één overzicht."
-        actions={
-          <>
-            <Link href="/agenda/afwezigheid" className={buttonVariants({ variant: "outline" })}>
-              <Plane className="h-4 w-4" /> Afwezigheid
-            </Link>
-            <Link href="/agenda/taken" className={buttonVariants({ variant: "outline" })}>
-              <ListTodo className="h-4 w-4" /> Taken
-            </Link>
-            <Link href="/agenda/nieuw" className={buttonVariants()}>
-              <Plus className="h-4 w-4" /> Nieuwe afspraak
-            </Link>
-          </>
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
+      <AgendaKop
+        titel="Agenda"
+        omschrijving="Afspraken, taken toegewezen aan collega's, afwezigheid en automatische factuur-deadlines — in één overzicht."
+        actief="kalender"
+        acties={
+          <Link href="/agenda/nieuw" className={buttonVariants({ size: "sm" })}>
+            <Plus className="h-4 w-4" /> Afspraak
+          </Link>
         }
       />
 
-      <div className="grid min-w-0 gap-6 xl:grid-cols-[minmax(0,1fr)_336px]">
+      <div className="grid min-w-0 gap-6 border-t border-ink-100 px-6 py-6 xl:grid-cols-[minmax(0,1fr)_336px]">
         <AgendaCalendar
           monthLabel={monthLabel(year, month)}
           prevHref={`/agenda?m=${monthKey(prev.getFullYear(), prev.getMonth())}`}
