@@ -41,6 +41,23 @@ per persoon (`/facturatie/[placementId]/[week]`). Oude routes redirecten naar hu
   "Aanpassen" opent de bestaande drawer (document links, velden rechts, notitie verplicht bij handmatig
   goedkeuren, logregel).
 
+### Contractcontrole (kern van Controleren)
+Elke ZZP-factuur moet kloppen met het contract dat de ZZP'er met Q4S is aangegaan én met de getekende
+urenstaat. Motor bestaat: `evaluateFacturatieWeek()` (`src/lib/facturatie-checks.ts`) → `checks[]`
+(33 punten: timesheet, factuur, match, contract, fraude; level ok/warn/error) + `comparison[]`
+(urenstaat ↔ factuur ↔ contract per punt, `ok=false` = rood). Tarieven uit het contract via
+`contract-tarieven.ts` (art. 6: dag-, overuur-, za/zo-, shift-, offshore-, km-tarief).
+- Eén `error` = week staat in Controleren met een **foutmelding**; niets gaat door naar Versturen of Betalen.
+- Controle-paneel (opent via **Aanpassen** of klik op de rij), schermvullend naast de lijst:
+  - kop: persoon · klant · week + telling "n fouten · n let op · n in orde" + wie heeft hem opgepakt;
+  - links het document met tabs **Factuur · Urenstaat · Contract**, afwijkende waarde gemarkeerd;
+  - rechts **Vergelijking** (`comparison`): Punt | Urenstaat | Factuur | Contract, foute cel rood;
+  - daaronder **Wat er niet klopt**: per `error`/`warn` de titel + uitleg met de getallen en de **bron**
+    (urenstaat / contract art. x / klantprofiel), fouten eerst;
+  - notitieveld (verplicht bij handmatig goedkeuren, gaat in de logregel);
+  - onderbalk, 4 gelijke knoppen: **Mail [persoon] de afwijking · Op wacht · Waarden aanpassen · Toch goedkeuren**.
+- Groen (`status KLAAR`, geen `error`) gaat automatisch door; die verschijnen niet in de lijst, alleen in de teller.
+
 ## 2. Facturen
 Eén lijst: verkoop, inkoop (ZZP), bonnetjes. Zoeken (nummer/klant/persoon) + filters soort, status, periode.
 Knoppen: **Excel naar OneDrive**, **Handmatige factuur**. Klik = factuurdetail. Bron: `facturatie-lijsten`,

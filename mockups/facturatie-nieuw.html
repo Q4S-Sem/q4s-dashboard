@@ -62,6 +62,16 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
 .kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.kpi{border:1px solid var(--line);border-radius:8px;padding:14px}
 .kpi span{color:var(--ink3);font-size:12.5px}.kpi b{display:block;font-size:22px;font-weight:600;margin-top:4px}.kpi small{color:var(--ink4)}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.dr{position:fixed;top:0;right:0;bottom:0;width:min(1060px,100%);background:#fff;border-left:1px solid var(--line);box-shadow:-12px 0 32px rgba(15,23,40,.1);display:none;flex-direction:column;z-index:5}
+.dr.on{display:flex}.drh{display:flex;align-items:center;gap:10px;padding:14px 20px;border-bottom:1px solid var(--line2)}.drh b{font-size:15px}.drh .sp{flex:1}
+.drb{display:grid;grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr);gap:18px;padding:18px 20px;overflow:auto;flex:1}
+.doc{border:1px solid var(--line);border-radius:8px;background:#fafbfc;padding:16px;font-size:12.5px;line-height:1.65}.doc .t{display:flex;gap:6px;margin-bottom:10px}.doc .t span{padding:4px 10px;border-radius:5px;border:1px solid var(--line);background:#fff;font-weight:550}.doc .t span.on{border-color:var(--acc);color:var(--acc2)}
+.doc mark{background:var(--badbg);outline:1px solid #f3b4b6;border-radius:3px;padding:0 3px;color:inherit}
+.cmp td,.cmp th{padding:8px 12px}.cmp td.x{background:#fff7f7;color:var(--bad);font-weight:600}.cmp td.ico{width:28px;text-align:center}
+.err{display:flex;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line2)}.err:last-child{border:0}.err i{font-size:18px;margin-top:1px}.err.e i{color:var(--bad)}.err.w i{color:var(--warn)}.err small{display:block;color:var(--ink3)}
+.src{font-size:11.5px;color:var(--ink4);margin-left:auto;white-space:nowrap}
+.drf{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 20px;border-top:1px solid var(--line2)}.drf .btn{justify-content:center}
+.note{width:100%;border:1px solid var(--line);border-radius:6px;padding:8px;height:56px;margin-top:8px}
 .foot{margin-top:24px;color:var(--ink4);font-size:12px}
 @media (max-width:900px){.app{grid-template-columns:1fr}.side{display:none}.panel{margin:0;border:0;border-radius:0}.page{padding:18px 14px}.steps,.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.hm{display:none}}
 </style>
@@ -137,6 +147,28 @@ function cijfers(){return `<div class="head"><div><h1>Cijfers</h1><p class="lead
  <div class="box" style="height:220px;display:grid;place-items:center;color:var(--ink4)">grafiek omzet en marge per maand</div>`}
 function draw(){nav();main.innerHTML=({week,facturen,open,afspraken,cijfers})[v]()+'<p class="foot">Mockup · namen en bedragen zijn voorbeelden.</p>'}
 draw();
+function drawer(){return `<aside class="dr on" id="dr"><div class="drh"><i class="ph-fill ph-x-circle" style="color:var(--bad);font-size:20px"></i><div><b>Jordy Balder · HSM Smulders · week 49</b><div style="color:var(--ink3);font-size:12.5px">2 fouten · 1 let op · 30 punten in orde</div></div><span class="sp"></span><span class="pill n">Opgepakt door jou</span><button class="btn s" onclick="dr.remove()"><i class="ph ph-x"></i></button></div>
+ <div class="drb"><div class="doc"><div class="t"><span class="on">Factuur JB-0419</span><span>Urenstaat</span><span>Contract</span></div>
+  <b>Balder Staalbouw</b> · KvK 81234567<br>Aan: Q4S B.V. · Week 49 (30-11 t/m 06-12)<br><br>
+  Normale uren &nbsp; 40 × € 52,50 = € 2.100,00<br>Overuren &nbsp; <mark>4 × € 52,50</mark> = € 210,00<br>Zaterdag &nbsp; 0<br><br>
+  Subtotaal € 2.310,00 · Btw 21% € 485,10<br><b>Totaal € 2.795,10</b><br><br>IBAN NL02 ABNA 0123 4567 89</div>
+ <div><div class="box" style="margin-top:0"><div class="boxh"><b>Vergelijking</b><span class="sp"></span><span style="color:var(--ink3);font-size:12px">rood = klopt niet</span></div>
+  <table class="cmp"><thead><tr><th></th><th>Punt</th><th>Urenstaat</th><th>Factuur</th><th>Contract</th></tr></thead><tbody>
+  <tr><td class="ico"><i class="ph-fill ph-check-circle" style="color:var(--ok)"></i></td><td>Normale uren</td><td class="num">40</td><td class="num">40</td><td>max 40/wk</td></tr>
+  <tr><td class="ico"><i class="ph-fill ph-x-circle" style="color:var(--bad)"></i></td><td>Overuren</td><td class="num">0</td><td class="num x">4</td><td>na 40 u</td></tr>
+  <tr><td class="ico"><i class="ph-fill ph-check-circle" style="color:var(--ok)"></i></td><td>Uurtarief</td><td>–</td><td class="num">€ 52,50</td><td class="num">€ 52,50</td></tr>
+  <tr><td class="ico"><i class="ph-fill ph-x-circle" style="color:var(--bad)"></i></td><td>Overuurtarief</td><td>–</td><td class="num x">€ 52,50</td><td class="num">€ 65,63 (125%)</td></tr>
+  <tr><td class="ico"><i class="ph-fill ph-check-circle" style="color:var(--ok)"></i></td><td>Btw</td><td>–</td><td>21%</td><td>21%</td></tr>
+  <tr><td class="ico"><i class="ph-fill ph-warning-circle" style="color:var(--warn)"></i></td><td>Handtekening klant</td><td>ja, P. de Vries</td><td>–</td><td>bevoegd: J. Smit</td></tr>
+  </tbody></table></div>
+  <div class="box"><div class="boxh"><b>Wat er niet klopt</b></div>
+  <div class="err e"><i class="ph-fill ph-x-circle"></i><div><b>Overuren staan niet op de urenstaat</b><small>Factuur rekent 4 overuren, de getekende urenstaat heeft er 0. Uren alleen betalen als de klant ze tekende.</small></div><span class="src">urenstaat</span></div>
+  <div class="err e"><i class="ph-fill ph-x-circle"></i><div><b>Overuurtarief wijkt af van contract</b><small>Contract: overuren 125% (€ 65,63). Gefactureerd tegen € 52,50.</small></div><span class="src">contract art. 6.2</span></div>
+  <div class="err w"><i class="ph-fill ph-warning-circle"></i><div><b>Getekend door iemand anders</b><small>P. de Vries staat niet als goedkeurder bij HSM Smulders (wel: J. Smit).</small></div><span class="src">klantprofiel</span></div></div>
+  <textarea class="note" placeholder="Notitie (verplicht bij handmatig goedkeuren), komt in de logregel"></textarea></div></div>
+ <div class="drf"><button class="btn"><i class="ph ph-envelope-simple"></i>Mail Jordy de afwijking</button><button class="btn"><i class="ph ph-pause"></i>Op wacht</button><button class="btn"><i class="ph ph-pencil-simple"></i>Waarden aanpassen</button><button class="btn p"><i class="ph ph-check"></i>Toch goedkeuren</button></div></aside>`}
+if(q.get("fix"))document.body.insertAdjacentHTML("beforeend",drawer());
+document.addEventListener("click",e=>{const b=e.target.closest("button");if(b&&/Aanpassen/.test(b.textContent)&&!document.getElementById("dr"))document.body.insertAdjacentHTML("beforeend",drawer())});
 </script>
 </body>
 </html>
