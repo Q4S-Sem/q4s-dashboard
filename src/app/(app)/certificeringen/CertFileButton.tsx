@@ -2,6 +2,9 @@
 
 import { Upload } from "lucide-react";
 
+// GEPARKEERD tot de livegang: uploaden is een POST en v2 is alleen-lezen, dus
+// de certificatenmap zet er een dode `NogNiet`-knop neer. Niet weggooien.
+
 /** A styled "upload" button: picks a file and immediately submits its form. */
 export function CertFileButton({
   certId,

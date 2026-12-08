@@ -18,6 +18,11 @@ import { cn } from "@/lib/utils";
 import { extractCertificateFile } from "./actions";
 import { type CertExtractResult } from "@/lib/cert-extract";
 
+// GEPARKEERD tot de livegang: certificaten toevoegen is een POST en v2 is
+// alleen-lezen, dus de certificatenmap zet er een dode `NogNiet`-knop neer.
+// Dit formulier (met het AI-uitlezen van een scan) blijft staan om straks weer
+// aan te zetten — niet weggooien.
+
 export function CertAddForm({
   consultantId,
   addAction,

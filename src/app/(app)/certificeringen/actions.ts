@@ -21,6 +21,11 @@ function dateOrNull(v: FormDataEntryValue | null): Date | null {
   return s ? new Date(`${s}T00:00:00`) : null;
 }
 
+// GEPARKEERD tot de livegang: `toggleAiExtract`, `extractCertificateFile`,
+// `addCertificate` en `uploadCertificateFile` horen bij het toevoegformulier
+// (CertAddForm/CertFileButton). v2 is alleen-lezen, dus de certificatenmap zet
+// daar een dode `NogNiet`-knop neer en roept deze acties nog niet aan.
+
 /** Master-switch: turn AI auto-reading of certificates on/off. */
 export async function toggleAiExtract(formData: FormData) {
   const settings = await getCompanySettings();
