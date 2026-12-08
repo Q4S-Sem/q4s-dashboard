@@ -50,12 +50,31 @@ export const WEERGAVEN = [
   { id: "goed", label: "Goed beoordeeld" },
   { id: "beschikbaar", label: "Nu beschikbaar" },
   { id: "binnenkort", label: "Binnenkort" },
+  { id: "niet", label: "Niet beschikbaar" },
+  { id: "onbekend", label: "Overige" },
   { id: "buiten", label: "Buiten de EU" },
 ] as const;
 export type Weergave = (typeof WEERGAVEN)[number]["id"];
 
+/** Welke weergaven welk scherm laat zien: de talentpool kijkt naar beoordeling,
+ *  het beschikbaarheidsscherm naar de vier beschikbaarheids-statussen. */
+export const POOL_WEERGAVEN: readonly Weergave[] = ["pool", "beoordelen", "goed", "beschikbaar", "binnenkort", "buiten"];
+export const BESCHIKBAAR_WEERGAVEN: readonly Weergave[] = ["beschikbaar", "binnenkort", "niet", "onbekend", "pool"];
+
 export function weergaveVan(v: string | undefined): Weergave {
   return (WEERGAVEN.find((w) => w.id === v)?.id ?? "pool") as Weergave;
+}
+
+/** De oude tabs van /kandidaten/beschikbaar (?status=BESCHIKBAAR) als weergave,
+ *  zodat bestaande links en bookmarks blijven kloppen. */
+export function weergaveVanStatus(status: string | undefined): Weergave {
+  const bij: Record<string, Weergave> = {
+    BESCHIKBAAR: "beschikbaar",
+    BINNENKORT: "binnenkort",
+    NIET_BESCHIKBAAR: "niet",
+    ONBEKEND: "onbekend",
+  };
+  return bij[status ?? ""] ?? "beschikbaar";
 }
 
 export function inWeergave(r: KandidaatLijstRij, w: Weergave): boolean {
@@ -66,6 +85,9 @@ export function inWeergave(r: KandidaatLijstRij, w: Weergave): boolean {
   if (w === "goed") return r.rating === "GOED";
   if (w === "beschikbaar") return r.availability === "BESCHIKBAAR";
   if (w === "binnenkort") return r.availability === "BINNENKORT";
+  if (w === "niet") return r.availability === "NIET_BESCHIKBAAR";
+  // "Overige": onbekend én alles wat geen van de drie andere statussen heeft.
+  if (w === "onbekend") return !["BESCHIKBAAR", "BINNENKORT", "NIET_BESCHIKBAAR"].includes(r.availability);
   return true;
 }
 

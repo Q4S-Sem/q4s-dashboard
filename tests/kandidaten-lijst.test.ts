@@ -1,8 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  WEERGAVEN, weergaveVan, inWeergave, ratingPil, beschikbaarPil, interviewPil, ratingRang,
-  beschikbaarRang, zoekTekst, type KandidaatLijstRij,
+  WEERGAVEN, POOL_WEERGAVEN, BESCHIKBAAR_WEERGAVEN, weergaveVan, weergaveVanStatus, inWeergave,
+  ratingPil, beschikbaarPil, interviewPil, ratingRang, beschikbaarRang, zoekTekst,
+  type KandidaatLijstRij,
 } from "../src/lib/kandidaten-lijst";
 
 const rij = (o: Partial<KandidaatLijstRij> = {}): KandidaatLijstRij => ({
@@ -16,11 +17,27 @@ const rij = (o: Partial<KandidaatLijstRij> = {}): KandidaatLijstRij => ({
 test("weergaven dekken de oude mappen van de talentpool", () => {
   assert.deepEqual(
     WEERGAVEN.map((w) => w.id),
-    ["pool", "beoordelen", "goed", "beschikbaar", "binnenkort", "buiten"],
+    ["pool", "beoordelen", "goed", "beschikbaar", "binnenkort", "niet", "onbekend", "buiten"],
   );
   assert.equal(weergaveVan("beoordelen"), "beoordelen");
   assert.equal(weergaveVan(undefined), "pool");
   assert.equal(weergaveVan("bestaat-niet"), "pool");
+});
+
+test("elk scherm kiest zijn eigen weergaven uit dezelfde lijst", () => {
+  const bekend = new Set(WEERGAVEN.map((w) => w.id));
+  for (const id of [...POOL_WEERGAVEN, ...BESCHIKBAAR_WEERGAVEN]) assert.ok(bekend.has(id), id);
+  assert.deepEqual(POOL_WEERGAVEN, ["pool", "beoordelen", "goed", "beschikbaar", "binnenkort", "buiten"]);
+  assert.deepEqual(BESCHIKBAAR_WEERGAVEN, ["beschikbaar", "binnenkort", "niet", "onbekend", "pool"]);
+});
+
+test("de oude ?status=-tabs van /kandidaten/beschikbaar blijven werken", () => {
+  assert.equal(weergaveVanStatus("BESCHIKBAAR"), "beschikbaar");
+  assert.equal(weergaveVanStatus("BINNENKORT"), "binnenkort");
+  assert.equal(weergaveVanStatus("NIET_BESCHIKBAAR"), "niet");
+  assert.equal(weergaveVanStatus("ONBEKEND"), "onbekend");
+  assert.equal(weergaveVanStatus(undefined), "beschikbaar");
+  assert.equal(weergaveVanStatus("bestaat-niet"), "beschikbaar");
 });
 
 test("buiten de EU valt uit elke andere weergave", () => {
@@ -41,6 +58,11 @@ test("weergaven filteren op beoordeling en beschikbaarheid", () => {
   assert.equal(inWeergave(rij({ availability: "BESCHIKBAAR" }), "beschikbaar"), true);
   assert.equal(inWeergave(rij({ availability: "BINNENKORT" }), "binnenkort"), true);
   assert.equal(inWeergave(rij({ availability: "BINNENKORT" }), "beschikbaar"), false);
+  assert.equal(inWeergave(rij({ availability: "NIET_BESCHIKBAAR" }), "niet"), true);
+  // "Overige" vangt onbekend én een waarde die we niet kennen.
+  assert.equal(inWeergave(rij({ availability: "ONBEKEND" }), "onbekend"), true);
+  assert.equal(inWeergave(rij({ availability: "IETS_NIEUWS" }), "onbekend"), true);
+  assert.equal(inWeergave(rij({ availability: "BESCHIKBAAR" }), "onbekend"), false);
 });
 
 test("pillen: kleur per beoordeling, beschikbaarheid en interview", () => {

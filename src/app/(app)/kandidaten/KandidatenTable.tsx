@@ -17,8 +17,8 @@ import { CvPreviewButton } from "@/components/cv-preview-button";
 import { CANDIDATE_SOURCES, DISCIPLINES, labelFor } from "@/lib/domain";
 import { sinds } from "@/lib/lijst";
 import {
-  WEERGAVEN, inWeergave, ratingPil, beschikbaarPil, interviewPil, ratingRang, beschikbaarRang,
-  zoekTekst, type KandidaatLijstRij, type Weergave,
+  WEERGAVEN, POOL_WEERGAVEN, inWeergave, ratingPil, beschikbaarPil, interviewPil, ratingRang,
+  beschikbaarRang, zoekTekst, type KandidaatLijstRij, type Weergave,
 } from "@/lib/kandidaten-lijst";
 import { RatingSelect } from "./RatingSelect";
 import { AvailabilitySelect } from "./AvailabilitySelect";
@@ -52,7 +52,9 @@ function waarde(r: KandidaatLijstRij, k: Sleutel): string | number {
 export function KandidatenTable({
   kandidaten,
   titel,
+  omschrijving = "De hele talentpool: beoordeling, beschikbaarheid en contact. Klik op een rij voor het snel-paneel.",
   nieuwHref,
+  weergaven = POOL_WEERGAVEN,
   beginWeergave,
   beginZoek,
   beginDiscipline,
@@ -62,14 +64,18 @@ export function KandidatenTable({
 }: {
   kandidaten: KandidaatLijstRij[];
   titel: string;
+  /** De regel onder de titel; per scherm anders. */
+  omschrijving?: string;
   nieuwHref: string;
+  /** Welke weergaven dit scherm toont (talentpool vs. beschikbaarheid). */
+  weergaven?: readonly Weergave[];
   beginWeergave: Weergave;
   beginZoek: string;
   beginDiscipline: string;
   clients: PipelineClient[];
   vacancies: PipelineVacancy[];
-  /** De werving-flow-balk (server-gerenderd) boven de werkbalk. */
-  flow: React.ReactNode;
+  /** De werving-flow-balk (server-gerenderd) boven de werkbalk; niet elk scherm heeft die. */
+  flow?: React.ReactNode;
 }) {
   const router = useRouter();
   const [weergave, setWeergave] = useState<Weergave>(beginWeergave);
@@ -119,9 +125,7 @@ export function KandidatenTable({
           <h1 className="text-[22px] font-bold tracking-[-0.025em] text-ink-900">
             {titel} <span className="font-semibold text-ink-300">{kandidaten.length - buiten}</span>
           </h1>
-          <p className="mt-1 text-[13.5px] text-ink-500">
-            De hele talentpool: beoordeling, beschikbaarheid en contact. Klik op een rij voor het snel-paneel.
-          </p>
+          <p className="mt-1 text-[13.5px] text-ink-500">{omschrijving}</p>
         </div>
         <div className="ml-auto flex gap-2">
           <Link href={nieuwHref} className={buttonVariants({ size: "sm" })}>
@@ -131,12 +135,16 @@ export function KandidatenTable({
       </div>
 
       {/* Werving-flow: binnen → beoordelen → talentpool → pipeline */}
-      <div className="px-6 pb-3.5">{flow}</div>
+      {flow && <div className="px-6 pb-3.5">{flow}</div>}
 
       {/* Werkbalk */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-6 pb-3">
         <Weergaven
-          opties={WEERGAVEN.map((w) => ({ ...w, aantal: kandidaten.filter((c) => inWeergave(c, w.id)).length }))}
+          opties={weergaven.map((id) => ({
+            id,
+            label: WEERGAVEN.find((w) => w.id === id)!.label,
+            aantal: kandidaten.filter((c) => inWeergave(c, id)).length,
+          }))}
           actief={weergave}
           onKies={setWeergave}
         />
@@ -226,15 +234,11 @@ export function KandidatenTable({
                     <Pil toon={beoordeling.toon}>{beoordeling.label}</Pil>
                   </td>
                   <td className={TD}>
-                    <span
-                      title={
-                        c.availability === "BINNENKORT" && c.availableFrom
-                          ? `Vanaf ${formatDate(c.availableFrom)}`
-                          : undefined
-                      }
-                    >
-                      <Pil toon={beschikbaar.toon}>{beschikbaar.label}</Pil>
-                    </span>
+                    <Pil toon={beschikbaar.toon}>{beschikbaar.label}</Pil>
+                    {/* Binnenkort zegt niets zonder de datum erbij. */}
+                    {c.availability === "BINNENKORT" && c.availableFrom && (
+                      <div className="text-[11.5px] text-ink-400 tabular-nums">vanaf {formatDate(c.availableFrom)}</div>
+                    )}
                   </td>
                   <td className={TD}>
                     <Pil toon={interview.toon}>{interview.label}</Pil>
