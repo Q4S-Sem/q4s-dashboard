@@ -1,5 +1,6 @@
 import * as React from "react";
-import { ArrowDownToLine, BellRing, Landmark, Wallet } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, ArrowDownToLine, BellRing, Landmark, Phone, Upload, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { StatCard } from "@/components/ui/stat-card";
@@ -7,16 +8,19 @@ import { PageHeader } from "@/components/ui/page-header";
 import { AppIcon } from "@/components/ui/app-icon";
 import { PersoonVierkant } from "@/components/ui/persoon-vierkant";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { ActieCel, ActieKop } from "@/components/ui/acties";
+import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { groepeerOpenstaand, openstaandTotaal, type OpenGroep, type OpenRegel } from "@/lib/facturatie-flow";
 import { testTeBetalen, testTeOntvangen } from "@/lib/facturatie-testdata";
 import { payableReceivedInvoices } from "@/lib/betalingen";
 import { vervalLabel } from "@/lib/facturatie-lijsten";
 import { cn, formatCurrency } from "@/lib/utils";
-import { Actie, BronSchakelaar, TestmodusBalk } from "../TestBron";
+import { Actie, BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
+import { BankImport } from "../inkoop/BankImport";
 
 // ---------------------------------------------------------------------------
-// STAP 5 — OPENSTAAND (proces A4).
+// FACTURATIE · OPENSTAAND (proces A4).
 //
 // Twee kolommen, twee vragen: wie moet ONS nog betalen (open verkoopfacturen
 // per klant) en wie moeten WIJ nog betalen (goedgekeurde freelancerfacturen
@@ -47,6 +51,7 @@ function Kolom({
   now,
   voet,
   leeg,
+  acties,
 }: {
   titel: string;
   uitleg: string;
@@ -57,7 +62,10 @@ function Kolom({
   now: Date;
   voet: React.ReactNode;
   leeg: string;
+  /** Vaste actieknoppen per regel (elk een eigen cel, uitlijnregel). */
+  acties?: (g: OpenGroep) => React.ReactNode[];
 }) {
+  const aantalActies = acties && groepen.length ? acties(groepen[0]).length : 0;
   const totaal = openstaandTotaal(groepen);
   return (
     <Card className="flex min-w-0 flex-col overflow-hidden">
@@ -83,6 +91,7 @@ function Kolom({
               <TH className="hidden sm:table-cell text-right">Facturen</TH>
               <TH className="text-right">Bedrag</TH>
               <TH>Eerste vervaldatum</TH>
+              {aantalActies > 0 && <ActieKop aantal={aantalActies} />}
             </TR>
           </THead>
           <TBody>
@@ -106,6 +115,7 @@ function Kolom({
                       </span>
                     )}
                   </TD>
+                  {acties?.(g).map((a, i) => <ActieCel key={i}>{a}</ActieCel>)}
                 </TR>
               );
             })}
@@ -126,7 +136,7 @@ function Kolom({
 export default async function OpenstaandPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string }>;
+  searchParams: Promise<{ bron?: string; bank?: string }>;
 }) {
   const sp = await searchParams;
   const echt = sp.bron === "echt";
@@ -153,24 +163,49 @@ export default async function OpenstaandPage({
   const betalen = groepeerOpenstaand(teBetalen, now);
   const totOntvangen = openstaandTotaal(ontvangen);
   const totBetalen = openstaandTotaal(betalen);
+  const binnen30 = (r: OpenRegel) => !r.vervalt || r.vervalt.getTime() <= now.getTime() + 30 * 86_400_000;
+  const som = (rs: OpenRegel[]) => rs.filter(binnen30).reduce((s, r) => s + r.bedrag, 0);
+  const saldo30 = Math.round((som(teOntvangen) - som(teBetalen)) * 100) / 100;
+  const teLaatBedrag = teOntvangen.filter((r) => r.vervalt && r.vervalt < now).reduce((s, r) => s + r.bedrag, 0);
 
   return (
     <div className="space-y-5">
       <PageHeader
         title="Openstaand"
-        description="Wie moet ons nog betalen en wie moeten wij nog betalen. Wat het eerst vervalt staat bovenaan, dus wat te laat is staat boven."
-        actions={<BronSchakelaar basePath="/facturatie/openstaand" echt={echt} />}
+        description="Wie moet ons nog betalen en wie moeten wij nog betalen. Bankafschrift inlezen zet alles in één keer op betaald."
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {echt ? (
+              <Link href="/facturatie/openstaand?bron=echt&bank=1" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                <Upload className="h-3.5 w-3.5" /> Bankafschrift inlezen
+              </Link>
+            ) : (
+              <NogNiet title="Bankafschrift inlezen kan met echte gegevens.">
+                <Upload className="h-3.5 w-3.5" /> Bankafschrift inlezen
+              </NogNiet>
+            )}
+            <BronSchakelaar basePath="/facturatie/openstaand" echt={echt} />
+          </div>
+        }
       />
 
       {!echt && <TestmodusBalk />}
+      {echt && sp.bank && <BankImport />}
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Te ontvangen"
           value={formatCurrency(totOntvangen.bedrag)}
           sub="van klanten"
           icon={<ArrowDownToLine />}
           accent="green"
+        />
+        <StatCard
+          label="Te laat"
+          value={formatCurrency(teLaatBedrag)}
+          sub={totOntvangen.teLaat === 1 ? "1 factuur" : `${totOntvangen.teLaat} facturen`}
+          icon={<AlertTriangle />}
+          accent={teLaatBedrag > 0 ? "red" : "slate"}
         />
         <StatCard
           label="Te betalen"
@@ -180,9 +215,9 @@ export default async function OpenstaandPage({
           accent="amber"
         />
         <StatCard
-          label="Saldo"
-          value={formatCurrency(Math.round((totOntvangen.bedrag - totBetalen.bedrag) * 100) / 100)}
-          sub="te ontvangen − te betalen"
+          label="Saldo komende 30 dagen"
+          value={formatCurrency(saldo30)}
+          sub="ontvangen − betalen"
           icon={<Landmark />}
           accent="brand"
         />
@@ -198,10 +233,20 @@ export default async function OpenstaandPage({
           now={now}
           leeg="Niets openstaand: alle verstuurde facturen zijn betaald."
           voet={
-            <Actie href={echt ? "/facturatie/verkoop?tab=telaat" : null} title="De te late facturen met de herinneringsknop">
-              <BellRing className="h-3.5 w-3.5" /> Herinneringen
+            <Actie href={echt ? "/facturatie/facturen?bron=echt&soort=verkoop&status=Te%20laat" : null} title="De te late verkoopfacturen">
+              Te late facturen bekijken
             </Actie>
           }
+          acties={(g) => [
+            <NogNiet key="bel" title="Bellen vanuit het klantdossier (Gegevens › Klanten).">
+              <Phone className="h-3.5 w-3.5" /> Bellen
+            </NogNiet>,
+            g.teLaat > 0 ? (
+              <NogNiet key="her" variant="primary" title="Herinnering klaarzetten komt bij livegang; v2 mailt niemand.">
+                <BellRing className="h-3.5 w-3.5" /> Herinnering
+              </NogNiet>
+            ) : null,
+          ]}
         />
         <Kolom
           titel="Te betalen"
@@ -212,8 +257,8 @@ export default async function OpenstaandPage({
           now={now}
           leeg="Geen goedgekeurde freelancerfactuur open."
           voet={
-            <Actie href={echt ? "/facturatie/inkoop" : null} title="De betaallijst met de SEPA-export">
-              <Landmark className="h-3.5 w-3.5" /> Naar Betalen
+            <Actie href={echt ? "/facturatie?bron=echt&stap=betalen" : "/facturatie?stap=betalen"} title="Deze week › Betalen, met het SEPA-bestand">
+              <Landmark className="h-3.5 w-3.5" /> Naar betalen
             </Actie>
           }
         />
