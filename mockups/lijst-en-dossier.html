@@ -1,0 +1,284 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · Lijst + dossier (Klanten)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+:root{--canvas:#f4f4f5;--ink:#0f1115;--ink2:#3f434a;--mute:#71757d;--faint:#a1a4aa;--line:#e7e7ea;--line2:#f0f0f2;--brand:#ef4b36;--brand50:#fff1ef;--green:#0f9f6e;--green50:#ecfaf3;--amber:#b7791f;--amber50:#fdf6e7}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:Manrope,system-ui,sans-serif;color:var(--ink);background:var(--canvas);font-size:13.5px;-webkit-font-smoothing:antialiased;font-feature-settings:"tnum" 0}
+.num{font-variant-numeric:tabular-nums}
+.mono{font-family:"Geist Mono",monospace;font-size:11px;letter-spacing:.02em}
+a{color:inherit;text-decoration:none}
+button{font:inherit;cursor:pointer}
+.app{display:grid;grid-template-columns:236px minmax(0,1fr);height:100vh}
+/* zijbalk */
+.side{padding:10px;display:flex;flex-direction:column;gap:2px}
+.kiezer{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:999px;font-weight:700;font-size:14px}
+.kiezer .ico{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#f9735b,#ef4b36);display:grid;place-items:center;color:#fff;font-size:13px}
+.nieuw{margin:8px 0 6px;height:34px;border:0;border-radius:8px;background:var(--brand);color:#fff;font-weight:600;display:flex;gap:6px;align-items:center;justify-content:center}
+.kop{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);padding:12px 10px 4px}
+.mi{display:flex;align-items:center;gap:10px;height:34px;padding:0 10px;border-radius:7px;color:var(--ink2);font-weight:500}
+.mi i{font-size:17px;color:var(--faint)}
+.mi:hover{background:#ebebee}
+.mi.on{background:#fff;box-shadow:0 0 0 1px var(--line);color:var(--ink);font-weight:600}
+.mi.on i{color:var(--brand)}
+.mi .c{margin-left:auto;font-size:11px;color:var(--mute)}
+/* paneel */
+.wrap{padding:10px 10px 10px 0;min-width:0}
+.paneel{background:#fff;border:1px solid var(--line);border-radius:12px;height:100%;display:flex;flex-direction:column;overflow:hidden;position:relative}
+.top{height:48px;flex:none;border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:8px;padding:0 20px;font-size:13px;color:var(--mute)}
+.top b{color:var(--ink);font-weight:600}
+.top .r{margin-left:auto;display:flex;gap:4px}
+.ib{width:32px;height:32px;border-radius:8px;border:0;background:none;color:var(--mute);display:grid;place-items:center;font-size:17px}
+.ib:hover{background:var(--line2);color:var(--ink)}
+.body{flex:1;overflow:auto}
+/* knoppen */
+.btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--line);background:#fff;color:var(--ink);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#fafafa}
+.btn i{font-size:15px;color:var(--mute)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.pri i{color:#fff}
+.btn.sm{height:28px;padding:0 9px;font-size:12.5px}
+/* LIJST */
+.pkop{padding:22px 24px 14px;display:flex;align-items:flex-end;gap:12px}
+h1{font-size:22px;font-weight:700;letter-spacing:-.025em;margin:0}
+h1 span{color:var(--faint);font-weight:600}
+.pkop p{margin:4px 0 0;color:var(--mute)}
+.pkop .acts{margin-left:auto;display:flex;gap:8px}
+.bar{display:flex;align-items:center;gap:8px;padding:0 24px 12px;border-bottom:1px solid var(--line2)}
+.views{display:flex;gap:2px;background:var(--line2);padding:3px;border-radius:9px}
+.views button{border:0;background:none;height:26px;padding:0 10px;border-radius:6px;font-weight:600;font-size:12.5px;color:var(--mute);display:flex;gap:6px;align-items:center}
+.views button.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgb(0 0 0/.06),0 0 0 1px var(--line)}
+.views .c{font-size:11px;color:var(--faint)}
+.zoek{display:flex;align-items:center;gap:6px;height:32px;border:1px solid var(--line);border-radius:8px;padding:0 10px;width:240px;color:var(--faint)}
+.zoek input{border:0;outline:0;font:inherit;flex:1;color:var(--ink)}
+.zoek kbd{font-family:"Geist Mono";font-size:10.5px;border:1px solid var(--line);border-radius:4px;padding:0 4px;color:var(--mute)}
+.chip{height:28px;border:1px dashed #d4d4d8;border-radius:999px;padding:0 10px;background:#fff;color:var(--mute);font-weight:600;font-size:12px;display:inline-flex;gap:5px;align-items:center}
+.chip.set{border-style:solid;border-color:var(--line);color:var(--ink);background:var(--line2)}
+.chip.set b{color:var(--brand)}
+.sp{flex:1}
+table{width:100%;border-collapse:separate;border-spacing:0}
+th{position:sticky;top:0;background:#fff;z-index:1;text-align:left;font-size:11.5px;font-weight:600;color:var(--mute);height:36px;padding:0 12px;border-bottom:1px solid var(--line);white-space:nowrap}
+th.r,td.r{text-align:right}
+th .s{color:var(--brand)}
+td{height:46px;padding:0 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+th:first-child,td:first-child{padding-left:24px;width:28px}
+th:last-child,td:last-child{padding-right:24px}
+tbody tr{cursor:pointer}
+tbody tr:hover td{background:#fafafb}
+tbody tr.sel td{background:var(--brand50)}
+.cb{width:15px;height:15px;border:1.5px solid #cfcfd4;border-radius:4px;display:inline-block;vertical-align:middle}
+.org{display:flex;align-items:center;gap:10px}
+.lg{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex:none}
+.org b{font-weight:600}
+.org small{display:block;color:var(--faint);font-size:12px;font-weight:500}
+.pill{display:inline-flex;align-items:center;gap:6px;height:22px;padding:0 8px;border-radius:999px;font-size:12px;font-weight:600}
+.pill:before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor}
+.pill.g{background:var(--green50);color:var(--green)}
+.pill.a{background:var(--amber50);color:var(--amber)}
+.pill.n{background:var(--line2);color:var(--mute)}
+.z{color:#c9cace}
+.av{width:22px;height:22px;border-radius:50%;background:#e4e4e7;display:inline-grid;place-items:center;font-size:10px;font-weight:700;color:var(--ink2)}
+.rowact{opacity:0;display:inline-flex;gap:2px}
+tr:hover .rowact{opacity:1}
+.rowact .ib{width:28px;height:28px;font-size:15px}
+.voet{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--line);height:40px;display:flex;align-items:center;padding:0 24px;color:var(--mute);font-size:12.5px;gap:8px}
+.bulk{position:absolute;left:50%;bottom:56px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:6px 6px 6px 14px;display:flex;align-items:center;gap:6px;box-shadow:0 10px 30px rgb(0 0 0/.25);font-weight:600}
+.bulk button{height:28px;border:0;border-radius:7px;background:rgb(255 255 255/.1);color:#fff;padding:0 10px;font-weight:600;font-size:12.5px;display:flex;gap:6px;align-items:center}
+/* PEEK */
+.peek{position:absolute;z-index:5;top:48px;right:0;bottom:0;width:440px;background:#fff;border-left:1px solid var(--line);box-shadow:-16px 0 40px rgb(0 0 0/.08);display:flex;flex-direction:column}
+.peek .pkop2{padding:16px 20px;border-bottom:1px solid var(--line2);display:flex;gap:12px;align-items:flex-start}
+.peek h2{margin:0;font-size:17px;font-weight:700;letter-spacing:-.02em}
+.peek .sub{color:var(--mute);margin-top:2px}
+.peek .pb{padding:16px 20px;overflow:auto;flex:1}
+/* DOSSIER */
+.dos{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:100%}
+.dh{padding:20px 28px 0;border-bottom:1px solid var(--line2)}
+.dh .t{display:flex;gap:14px;align-items:center}
+.dh .lg{width:44px;height:44px;border-radius:11px;font-size:16px}
+.dh h1{font-size:22px}
+.meta{display:flex;gap:14px;color:var(--mute);margin-top:3px;font-size:13px}
+.meta span{display:flex;gap:5px;align-items:center}
+.meta i{color:var(--faint)}
+.dh .acts{margin-left:auto;display:flex;gap:8px}
+.tabs{display:flex;gap:4px;margin-top:18px}
+.tabs a{height:38px;display:flex;align-items:center;gap:7px;padding:0 10px;border-bottom:2px solid transparent;color:var(--mute);font-weight:600;font-size:13px}
+.tabs a i{font-size:16px}
+.tabs a.on{color:var(--ink);border-color:var(--ink)}
+.tabs .c{font-size:11px;background:var(--line2);border-radius:999px;padding:0 6px;color:var(--mute)}
+.main{padding:22px 28px;display:flex;flex-direction:column;gap:22px;min-width:0}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);border:1px solid var(--line);border-radius:10px}
+.kpi{padding:14px 16px;border-left:1px solid var(--line)}
+.kpi:first-child{border-left:0}
+.kpi .l{font-size:12px;color:var(--mute);font-weight:600}
+.kpi .v{font-size:20px;font-weight:700;letter-spacing:-.02em;margin-top:4px}
+.kpi .d{font-size:12px;color:var(--faint);margin-top:2px}
+.sec h3{font-size:14px;font-weight:700;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.sec h3 .c{color:var(--faint);font-weight:600}
+.sec h3 a{margin-left:auto;font-size:12.5px;color:var(--mute);font-weight:600}
+.mini td{height:42px}
+.mini th:first-child,.mini td:first-child{padding-left:12px;width:auto}
+.mini th:last-child,.mini td:last-child{padding-right:12px}
+.card{border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.feed{display:flex;flex-direction:column}
+.fi{display:grid;grid-template-columns:28px 1fr auto;gap:10px;padding:10px 0;position:relative}
+.fi:not(:last-child):before{content:"";position:absolute;left:13px;top:36px;bottom:-4px;width:1px;background:var(--line)}
+.fi .dot{width:28px;height:28px;border-radius:50%;background:var(--line2);display:grid;place-items:center;color:var(--mute);font-size:14px}
+.fi b{font-weight:600}
+.fi .w{color:var(--faint);font-size:12px}
+.noteb{border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--faint);display:flex;gap:8px;align-items:center}
+/* eigenschappen-rail */
+.rail{border-left:1px solid var(--line2);padding:18px 20px;background:#fcfcfd}
+.grp{margin-bottom:20px}
+.grp .gh{display:flex;align-items:center;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--faint);margin-bottom:6px}
+.grp .gh i{margin-left:auto;font-size:14px}
+.prop{display:grid;grid-template-columns:118px 1fr;align-items:center;min-height:32px;border-radius:6px;padding:0 6px;margin:0 -6px}
+.prop:hover{background:#f1f1f3}
+.prop .k{color:var(--mute);font-size:12.5px;display:flex;gap:7px;align-items:center}
+.prop .k i{color:var(--faint);font-size:14px}
+.prop .v{font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prop .v.lnk{color:var(--brand)}
+.prop .v.leeg{color:var(--faint);font-weight:500}
+.pers{display:flex;gap:10px;align-items:center;padding:8px 0}
+.pers small{display:block;color:var(--faint);font-weight:500}
+.add{display:flex;gap:6px;align-items:center;color:var(--mute);font-weight:600;font-size:12.5px;padding:6px 0}
+/* notitie onderaan de mockup */
+.uitleg{position:fixed;left:12px;bottom:12px;width:212px;background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:12px;color:var(--ink2);box-shadow:0 6px 20px rgb(0 0 0/.06)}
+.uitleg b{display:block;margin-bottom:4px}
+.uitleg a{display:block;padding:3px 0;color:var(--mute);font-weight:600}
+.uitleg a.on{color:var(--brand)}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="kiezer"><span class="ico"><i class="ph-bold ph-buildings"></i></span>Gegevens <i class="ph ph-caret-down" style="color:#a1a4aa"></i></div>
+    <button class="nieuw"><i class="ph-bold ph-plus"></i>Nieuw</button>
+    <div class="kop">Gegevens</div>
+    <a class="mi on"><i class="ph ph-buildings"></i>Klanten<span class="c">48</span></a>
+    <a class="mi"><i class="ph ph-users-three"></i>Medewerkers<span class="c">63</span></a>
+    <a class="mi"><i class="ph ph-briefcase"></i>Plaatsingen<span class="c">14</span></a>
+    <a class="mi"><i class="ph ph-certificate"></i>Certificaten</a>
+    <div style="flex:1"></div>
+    <a class="mi" style="font-size:12.5px"><i class="ph ph-squares-four"></i>Alle apps</a>
+  </aside>
+
+  <div class="wrap"><div class="paneel" id="paneel"></div></div>
+</div>
+
+<div class="uitleg">
+  <b>Mockup · kies een scherm</b>
+  <a href="?v=lijst" data-v="lijst">1 · Lijst</a>
+  <a href="?v=peek" data-v="peek">2 · Klik op rij → snel-paneel</a>
+  <a href="?v=dossier" data-v="dossier">3 · Volledig dossier</a>
+</div>
+
+<script>
+const K=[
+ ["HS","Hollandia Staalbouw","Schiedam","hollandia-staal.nl","g","5 actief",5,"€ 48.210","€ 0","SD","2 u geleden","#2563eb"],
+ ["IT","Ingen Tec GmbH","Gladbeck (DE)","ingentec.de","g","4 actief",4,"€ 31.880","€ 6.420","SD","gisteren","#0f9f6e"],
+ ["CT","Coastal Terminal B.V.","Botlek","coastal-terminal.nl","g","1 actief",1,"€ 9.140","€ 0","TH","3 dagen","#7c3aed"],
+ ["NM","Noordmaas Tankopslag","Zaandam","noordmaas.nl","g","1 actief",1,"€ 7.300","€ 2.150","SD","5 dagen","#db2777"],
+ ["OC","Offshore Construct","Alblasserdam","offshore-construct.nl","g","1 actief",1,"€ 12.660","€ 0","TH","1 week","#0891b2"],
+ ["SW","Staalwerk West","Broek op Langedijk","staalwerkwest.nl","a","Offerte",0,"—","—","SD","2 weken","#ea580c"],
+ ["SA","Smart Asset Integrity","Schiedam","sai-solutions.nl","g","1 actief",1,"€ 4.980","€ 0","TH","2 weken","#4f46e5"],
+ ["VO","Vos Obdam Staalbouw","Obdam","vosobdam.nl","g","1 actief",1,"€ 6.120","€ 0","SD","3 weken","#16a34a"],
+ ["AB","Asea Boilers","Dalfsen","aseaboilers.nl","n","Geen werk",0,"—","—","—","2 mnd","#64748b"],
+ ["AP","Air Process Systems","Botlek","airprocess.nl","n","Geen werk",0,"—","—","—","3 mnd","#64748b"],
+ ["AN","Akzo Noord","Rhoon","akzonoord.nl","a","Benaderd",0,"—","—","TH","4 dagen","#64748b"],
+ ["AL","Allseas Lifting","Delft","allseas-lifting.nl","n","Geen werk",0,"—","—","—","5 mnd","#64748b"],
+];
+const v=new URLSearchParams(location.search).get("v")||"lijst";
+document.querySelectorAll(".uitleg a").forEach(a=>a.classList.toggle("on",a.dataset.v===v));
+const P=document.getElementById("paneel");
+const kopbalk=(crumb)=>`<div class="top">Gegevens <span style="color:#d4d4d8">›</span> ${crumb}<div class="r"><button class="ib"><i class="ph ph-sparkle"></i></button><button class="ib"><i class="ph ph-bell"></i></button><span class="av" style="width:30px;height:30px;margin-left:4px">SD</span></div></div>`;
+const zero=s=>s==="—"?`<span class="z">—</span>`:s;
+const rij=(k,i)=>`<tr class="${v==="peek"&&i===0?"sel":""}">
+ <td><span class="cb"${i===1||i===2?' style="background:#ef4b36;border-color:#ef4b36"':''}></span></td>
+ <td><div class="org"><span class="lg" style="background:${k[11]}">${k[0]}</span><div><b>${k[1]}</b><small>${k[3]}</small></div></div></td>
+ <td>${k[2]}</td>
+ <td><span class="pill ${k[4]}">${k[5]}</span></td>
+ <td class="r num">${zero(k[7])}</td>
+ <td class="r num" style="${k[8]!=="€ 0"&&k[8]!=="—"?"color:#b7791f;font-weight:600":""}">${k[8]==="€ 0"?'<span class="z">€ 0</span>':zero(k[8])}</td>
+ <td>${k[9]==="—"?'<span class="z">—</span>':`<span class="av">${k[9]}</span>`}</td>
+ <td style="color:#71757d">${k[10]}</td>
+ <td class="r"><span class="rowact"><button class="ib" title="Bellen"><i class="ph ph-phone"></i></button><button class="ib" title="Mailen"><i class="ph ph-envelope-simple"></i></button><button class="ib" title="Meer"><i class="ph ph-dots-three"></i></button></span></td>
+</tr>`;
+const lijst=()=>`${kopbalk("<b>Klanten</b>")}<div class="body" style="position:relative">
+ <div class="pkop"><div><h1>Klanten <span>48</span></h1><p>Alle opdrachtgevers. Klik op een rij voor het snel-paneel, dubbelklik voor het dossier.</p></div>
+  <div class="acts"><button class="btn"><i class="ph ph-download-simple"></i>Excel</button><button class="btn pri"><i class="ph-bold ph-plus"></i>Klant</button></div></div>
+ <div class="bar">
+  <div class="views"><button class="on">Alle <span class="c">48</span></button><button>Met werk <span class="c">14</span></button><button>Openstaand <span class="c">2</span></button><button>Slapend <span class="c">27</span></button></div>
+  <div class="zoek"><i class="ph ph-magnifying-glass"></i><input placeholder="Zoek op naam, plaats, KvK…"><kbd>/</kbd></div>
+  <span class="chip set"><i class="ph ph-user"></i>Eigenaar: <b>Sem</b><i class="ph ph-x"></i></span>
+  <span class="chip"><i class="ph ph-plus"></i>Filter</span>
+  <span class="sp"></span>
+  <button class="btn sm"><i class="ph ph-arrows-down-up"></i>Omzet</button>
+  <button class="btn sm"><i class="ph ph-columns"></i>Kolommen</button>
+ </div>
+ <table><thead><tr><th><span class="cb"></span></th><th>Bedrijf</th><th>Plaats</th><th>Status</th><th class="r">Omzet 2026 <span class="s">↓</span></th><th class="r">Openstaand</th><th>Eigenaar</th><th>Laatste contact</th><th></th></tr></thead>
+ <tbody>${K.map(rij).join("")}</tbody></table>
+ <div class="voet">12 van 48 · <span style="color:#a1a4aa">sorteer, filter en zoek blijven bewaard per gebruiker</span><span class="sp"></span><button class="btn sm"><i class="ph ph-caret-left"></i></button><button class="btn sm"><i class="ph ph-caret-right"></i></button></div>
+ ${v==="lijst"?`<div class="bulk">2 geselecteerd <button><i class="ph ph-download-simple"></i>Excel</button><button><i class="ph ph-user-switch"></i>Eigenaar</button><button><i class="ph ph-x"></i></button></div>`:""}
+</div>`;
+const peek=()=>{const k=K[0];return `<div class="peek">
+ <div class="pkop2"><span class="lg" style="background:${k[11]};width:38px;height:38px;border-radius:10px;font-size:14px">${k[0]}</span><div style="flex:1;min-width:0"><h2>${k[1]}</h2><div class="sub">${k[2]} · ${k[3]}</div></div>
+  <button class="ib" title="Volledig openen"><i class="ph ph-arrows-out-simple"></i></button><button class="ib" title="Sluiten (Esc)"><i class="ph ph-x"></i></button></div>
+ <div style="display:flex;gap:6px;padding:12px 20px;border-bottom:1px solid #f0f0f2"><button class="btn sm"><i class="ph ph-phone"></i>Bellen</button><button class="btn sm"><i class="ph ph-envelope-simple"></i>Mailen</button><button class="btn sm"><i class="ph ph-note-pencil"></i>Notitie</button><span class="sp" style="flex:1"></span><button class="btn sm pri">Open dossier<i class="ph ph-arrow-right"></i></button></div>
+ <div class="pb">
+  <div class="kpis" style="grid-template-columns:repeat(3,1fr);margin-bottom:18px"><div class="kpi"><div class="l">Actief</div><div class="v">5</div></div><div class="kpi"><div class="l">Omzet 2026</div><div class="v num">€ 48k</div></div><div class="kpi"><div class="l">Open</div><div class="v num" style="color:#c9cace">€ 0</div></div></div>
+  <div class="grp"><div class="gh">Gegevens</div>
+   <div class="prop"><span class="k"><i class="ph ph-user"></i>Contact</span><span class="v">F. de Groot</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-phone"></i>Telefoon</span><span class="v">010 427 9200</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-envelope-simple"></i>Factuurmail</span><span class="v lnk">facturen@hollandia-staal.nl</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-clock"></i>Betaaltermijn</span><span class="v">30 dagen</span></div></div>
+  <div class="sec"><h3>Lopend werk <span class="c">5</span></h3>
+   <div class="card"><table class="mini"><tbody>
+    <tr><td><b>J. Bakker</b></td><td style="color:#71757d">Lasser 135</td><td class="r num">wk 32 →</td></tr>
+    <tr><td><b>P. Nowak</b></td><td style="color:#71757d">Pijpfitter</td><td class="r num">wk 36 →</td></tr>
+    <tr><td><b>M. Kowalski</b></td><td style="color:#71757d">Lasser 141</td><td class="r num">wk 41 →</td></tr></tbody></table></div></div>
+ </div></div>`};
+const dossier=()=>{const k=K[0];return `${kopbalk(`Klanten <span style="color:#d4d4d8">›</span> <b>${k[1]}</b>`)}<div class="body"><div class="dos"><div style="min-width:0">
+ <div class="dh"><div class="t"><span class="lg" style="background:${k[11]}">${k[0]}</span><div><h1>${k[1]}</h1><div class="meta"><span><i class="ph ph-map-pin"></i>${k[2]}</span><span><i class="ph ph-globe"></i>${k[3]}</span><span class="pill g">5 actief</span></div></div>
+  <div class="acts"><button class="btn"><i class="ph ph-phone"></i>Bellen</button><button class="btn"><i class="ph ph-envelope-simple"></i>Mailen</button><button class="btn pri"><i class="ph-bold ph-plus"></i>Plaatsing</button><button class="btn" style="width:32px;padding:0;justify-content:center"><i class="ph ph-dots-three" style="color:#0f1115"></i></button></div></div>
+  <div class="tabs"><a class="on"><i class="ph ph-squares-four"></i>Overzicht</a><a><i class="ph ph-briefcase"></i>Plaatsingen <span class="c">5</span></a><a><i class="ph ph-receipt"></i>Facturen <span class="c">23</span></a><a><i class="ph ph-users"></i>Contactpersonen <span class="c">0</span></a><a><i class="ph ph-clock-counter-clockwise"></i>Activiteit</a></div></div>
+ <div class="main">
+  <div class="kpis"><div class="kpi"><div class="l">Actieve plaatsingen</div><div class="v">5</div><div class="d">+1 sinds oktober</div></div><div class="kpi"><div class="l">Omzet 2026</div><div class="v num">€ 48.210</div><div class="d">23 facturen</div></div><div class="kpi"><div class="l">Openstaand</div><div class="v num" style="color:#c9cace">€ 0</div><div class="d">alles betaald</div></div><div class="kpi"><div class="l">Gem. betaaltijd</div><div class="v num">21 d</div><div class="d">termijn 30 dagen</div></div></div>
+  <div class="sec"><h3>Lopend werk <span class="c">5</span><a>Alle plaatsingen →</a></h3>
+   <div class="card"><table class="mini"><thead><tr><th>Medewerker</th><th>Functie</th><th>Project</th><th class="r">Tarief</th><th class="r">Sinds</th><th class="r">Uren deze week</th></tr></thead><tbody>
+    <tr><td><b>J. Bakker</b></td><td>Lasser 135</td><td>Brug Kethelplein</td><td class="r num">€ 52,00</td><td class="r num">wk 32</td><td class="r"><span class="pill g">40 u binnen</span></td></tr>
+    <tr><td><b>P. Nowak</b></td><td>Pijpfitter</td><td>Tank 7</td><td class="r num">€ 49,50</td><td class="r num">wk 36</td><td class="r"><span class="pill a">ontbreekt</span></td></tr>
+    <tr><td><b>M. Kowalski</b></td><td>Lasser 141</td><td>Tank 7</td><td class="r num">€ 54,00</td><td class="r num">wk 41</td><td class="r"><span class="pill g">38 u binnen</span></td></tr></tbody></table></div></div>
+  <div class="sec"><h3>Activiteit</h3>
+   <div class="noteb"><i class="ph ph-note-pencil"></i>Schrijf een notitie… (wordt gedeeld met je collega's)</div>
+   <div class="feed" style="margin-top:8px">
+    <div class="fi"><span class="dot"><i class="ph ph-receipt"></i></span><div><b>Factuur 2026-0412</b> betaald · € 2.080,00</div><span class="w">2 u geleden</span></div>
+    <div class="fi"><span class="dot"><i class="ph ph-phone"></i></span><div><b>Sem</b> belde met F. de Groot: extra lasser vanaf week 2</div><span class="w">gisteren</span></div>
+    <div class="fi"><span class="dot"><i class="ph ph-briefcase"></i></span><div><b>Plaatsing</b> M. Kowalski gestart op Tank 7</div><span class="w">wk 41</span></div>
+   </div></div>
+ </div></div>
+ <aside class="rail">
+  <div class="grp"><div class="gh">Bedrijf<i class="ph ph-pencil-simple"></i></div>
+   <div class="prop"><span class="k"><i class="ph ph-hash"></i>KvK</span><span class="v num">17218471</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-percent"></i>BTW</span><span class="v num">NL819114959B01</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-map-pin"></i>Adres</span><span class="v" title="Havenweg 9, 3115 HG Schiedam">Havenweg 9, Schiedam</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-flag"></i>Land</span><span class="v">Nederland</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-user-circle"></i>Eigenaar</span><span class="v">Sem</span></div></div>
+  <div class="grp"><div class="gh">Facturatie<i class="ph ph-pencil-simple"></i></div>
+   <div class="prop"><span class="k"><i class="ph ph-envelope-simple"></i>Factuurmail</span><span class="v lnk">facturen@hollandia-staal.nl</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-clock"></i>Termijn</span><span class="v">30 dagen</span></div>
+   <div class="prop"><span class="k"><i class="ph ph-receipt"></i>PO verplicht</span><span class="v leeg">Nee</span></div></div>
+  <div class="grp"><div class="gh">Contactpersonen<i class="ph ph-plus"></i></div>
+   <div class="pers"><span class="av" style="width:30px;height:30px">FG</span><div><b>F. de Groot</b><small>Hoofdcontact · 010 427 9200</small></div></div>
+   <div class="add"><i class="ph ph-plus"></i>HR, planner of administratie toevoegen</div></div>
+ </aside></div></div>`};
+P.innerHTML = v==="dossier"?dossier():lijst()+(v==="peek"?peek():"");
+</script>
+</body>
+</html>

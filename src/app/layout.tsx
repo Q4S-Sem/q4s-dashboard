@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Manrope, Geist_Mono } from "next/font/google";
 import "./globals.css";
 
-// Geist Sans — hetzelfde strakke, moderne schreefloos als het Studio Admin
-// dashboard: neutrale lettervormen, uitstekend leesbaar in dichte tabellen.
-const sans = Geist({
+// Manrope — hetzelfde lettertype als Funnelbricks: strak, iets ronder en
+// rustiger dan Geist, goed leesbaar in dichte tabellen.
+const sans = Manrope({
   variable: "--font-sans-family",
   subsets: ["latin"],
 });
