@@ -22,8 +22,9 @@ tot betaling. Wat klopt gaat vanzelf door; een mens ziet alleen uitzonderingen.
 | 4 | `/facturatie/afspraken` | **Afspraken** | Afspraken per persoon, Instellingen & regels (facturatie-deel) |
 | 5 | `/facturatie/cijfers` | **Cijfers** | Rapportage, Kosten & winst |
 
-Detailpagina's blijven als drill-down (geen zijbalk-item): factuur (`/facturatie/facturen/[id]`) en week
-per persoon (`/facturatie/[placementId]/[week]`). Oude routes redirecten naar hun nieuwe pagina.
+Detailpagina's blijven als drill-down (geen zijbalk-item): de bestaande factuurdetails
+(`/facturatie/verkoop/[id]`, `/facturatie/inkoop/[id]`, `/facturatie/inkoop/declaraties/[id]`) en de week per
+persoon (`/facturatie/[placementId]/[week]`, = het controle-paneel). Oude routes redirecten naar hun nieuwe pagina.
 
 ## 1. Deze week
 - Kop: titel, uitleg in één zin, weekkiezer (`week-nav`), knop **Uploaden**.
@@ -48,7 +49,7 @@ urenstaat. Motor bestaat: `evaluateFacturatieWeek()` (`src/lib/facturatie-checks
 (urenstaat ↔ factuur ↔ contract per punt, `ok=false` = rood). Tarieven uit het contract via
 `contract-tarieven.ts` (art. 6: dag-, overuur-, za/zo-, shift-, offshore-, km-tarief).
 - Eén `error` = week staat in Controleren met een **foutmelding**; niets gaat door naar Versturen of Betalen.
-- Controle-paneel (opent via **Aanpassen** of klik op de rij), schermvullend naast de lijst:
+- Controle-paneel = de pagina `/facturatie/[placementId]/[week]` (opent via **Aanpassen** of klik op de rij):
   - kop: persoon · klant · week + telling "n fouten · n let op · n in orde" + wie heeft hem opgepakt;
   - links het document met tabs **Factuur · Urenstaat · Contract**, afwijkende waarde gemarkeerd;
   - rechts **Vergelijking** (`comparison`): Punt | Urenstaat | Factuur | Contract, foute cel rood;
