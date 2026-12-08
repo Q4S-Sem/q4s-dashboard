@@ -229,3 +229,37 @@ export function betaalPlanning<T extends InkoopRij & { amount: number; issueDate
   }
   return p;
 }
+
+// ===========================================================================
+// Facturen (v2): verkoop, inkoop en bonnetjes in één lijst
+// ===========================================================================
+
+export type FactuurSoort = "verkoop" | "inkoop" | "bonnetje";
+
+export type FactuurRij = {
+  id: string;
+  nummer: string;
+  soort: FactuurSoort;
+  /** Klant · persoon (verkoop), ZZP'er (inkoop) of winkel (bonnetje). */
+  partij: string;
+  periode: string;
+  bedrag: number;
+  datum: Date;
+  /** Leesbaar statuslabel, zoals het in de lijst staat. */
+  status: string;
+  kleur?: import("./domain").BadgeColor;
+  href: string;
+};
+
+/** Zoeken (nummer/partij, hoofdletterongevoelig) + filter soort/status; nieuwste eerst. */
+export function filterFacturen(
+  rijen: readonly FactuurRij[],
+  f: { q?: string; soort?: string; status?: string },
+): FactuurRij[] {
+  const q = f.q?.trim().toLowerCase() ?? "";
+  return rijen
+    .filter((r) => !f.soort || r.soort === f.soort)
+    .filter((r) => !f.status || r.status === f.status)
+    .filter((r) => !q || r.nummer.toLowerCase().includes(q) || r.partij.toLowerCase().includes(q))
+    .sort((a, b) => b.datum.getTime() - a.datum.getTime());
+}

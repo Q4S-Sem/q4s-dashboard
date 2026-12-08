@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  filterFacturen,
+  type FactuurRij,
   hoortBijInkoopTab,
   hoortBijVerkoopTab,
   inkoopBucket,
@@ -124,4 +126,17 @@ test("de inkoop-tellingen tellen op tot het totaal", () => {
 test("het declaraties-tabblad bevat nooit een ontvangen factuur", () => {
   assert.equal(hoortBijInkoopTab({ status: "APPROVED", matched: true }, "declaraties"), false);
   assert.equal(hoortBijInkoopTab({ status: "NEW", matched: null }, "alles"), true);
+});
+
+test("filterFacturen: zoeken, soort, onbekende soort, volgorde", () => {
+  const rij = (nummer: string, soort: FactuurRij["soort"], partij: string, datum: string): FactuurRij => ({
+    id: nummer, nummer, soort, partij, periode: "", bedrag: 1, datum: new Date(datum), status: "open", href: "/",
+  });
+  const r = [rij("2026-0312", "verkoop", "HSM Smulders", "2026-12-01"), rij("JB-0412", "inkoop", "Jordy Balder", "2026-12-03")];
+  assert.deepEqual(filterFacturen(r, {}).map((x) => x.nummer), ["JB-0412", "2026-0312"]);
+  assert.deepEqual(filterFacturen(r, { q: "hsm" }).map((x) => x.nummer), ["2026-0312"]);
+  assert.equal(filterFacturen(r, { soort: "inkoop" }).length, 1);
+  assert.equal(filterFacturen(r, { soort: "onbekend" }).length, 0);
+  assert.equal(filterFacturen(r, { q: "zzzz" }).length, 0);
+  assert.equal(filterFacturen(r, { status: "open" }).length, 2);
 });

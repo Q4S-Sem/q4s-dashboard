@@ -1,4 +1,5 @@
 import type { PayableRow } from "./betalingen";
+import type { FactuurRij } from "./facturatie-lijsten";
 import type {
   AfspraakPlaatsing,
   ConceptFactuur,
@@ -605,3 +606,18 @@ export const TEST_AFSPRAKEN: TestAfspraak[] = [
     laatsteWeek: null,
   },
 ];
+
+// ===========================================================================
+// Facturen (v2): één lijst met verkoop, inkoop en bonnetjes
+// ===========================================================================
+
+export function testFacturen(now: Date): FactuurRij[] {
+  const dag = (n: number) => new Date(now.getTime() - n * DAG);
+  return [
+    { id: "tf1", nummer: "TEST-V-0312", soort: "verkoop", partij: "Test Staalbouw BV · Lasser A", periode: "week 48", bedrag: 3910, datum: dag(6), status: "Te laat", kleur: "red", href: "#" },
+    { id: "tf2", nummer: "TEST-I-0412", soort: "inkoop", partij: "Test – Lasser D", periode: "week 48", bedrag: 2541, datum: dag(5), status: "Gecontroleerd", kleur: "amber", href: "#" },
+    { id: "tf3", nummer: "TEST-V-0311", soort: "verkoop", partij: "Test Offshore GmbH · NDO C", periode: "week 48", bedrag: 3146, datum: dag(8), status: "Verzonden", kleur: "blue", href: "#" },
+    { id: "tf4", nummer: "BON-0091", soort: "bonnetje", partij: "Shell · brandstof", periode: "", bedrag: 84, datum: dag(3), status: "Goedgekeurd", kleur: "green", href: "#" },
+    { id: "tf5", nummer: "TEST-V-0309", soort: "verkoop", partij: "Test Offshore GmbH · QC E", periode: "oktober", bedrag: 15120, datum: dag(40), status: "Betaald", kleur: "green", href: "#" },
+  ];
+}
