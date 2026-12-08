@@ -1,5 +1,4 @@
 import * as React from "react";
-import Link from "next/link";
 import { AlertTriangle, ArrowDownToLine, BellRing, Landmark, Phone, Upload, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -9,7 +8,6 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { PersoonVierkant } from "@/components/ui/persoon-vierkant";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ActieCel, ActieKop } from "@/components/ui/acties";
-import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import { groepeerOpenstaand, openstaandTotaal, type OpenGroep, type OpenRegel } from "@/lib/facturatie-flow";
 import { testTeBetalen, testTeOntvangen } from "@/lib/facturatie-testdata";
@@ -17,7 +15,6 @@ import { payableReceivedInvoices } from "@/lib/betalingen";
 import { vervalLabel } from "@/lib/facturatie-lijsten";
 import { cn, formatCurrency } from "@/lib/utils";
 import { Actie, BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
-import { BankImport } from "../inkoop/BankImport";
 
 // ---------------------------------------------------------------------------
 // FACTURATIE · OPENSTAAND (proces A4).
@@ -136,7 +133,7 @@ function Kolom({
 export default async function OpenstaandPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string; bank?: string }>;
+  searchParams: Promise<{ bron?: string }>;
 }) {
   const sp = await searchParams;
   const echt = sp.bron === "echt";
@@ -175,22 +172,16 @@ export default async function OpenstaandPage({
         description="Wie moet ons nog betalen en wie moeten wij nog betalen. Bankafschrift inlezen zet alles in één keer op betaald."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {echt ? (
-              <Link href="/facturatie/openstaand?bron=echt&bank=1" className={buttonVariants({ variant: "outline", size: "sm" })}>
-                <Upload className="h-3.5 w-3.5" /> Bankafschrift inlezen
-              </Link>
-            ) : (
-              <NogNiet title="Bankafschrift inlezen kan met echte gegevens.">
-                <Upload className="h-3.5 w-3.5" /> Bankafschrift inlezen
-              </NogNiet>
-            )}
+            {/* v2 is alleen-lezen (ALLEEN_LEZEN): afboeken schrijft, dus pas bij livegang. */}
+            <NogNiet title="Bankafschrift inlezen kan bij livegang; v2 slaat niets op.">
+              <Upload className="h-3.5 w-3.5" /> Bankafschrift inlezen
+            </NogNiet>
             <BronSchakelaar basePath="/facturatie/openstaand" echt={echt} />
           </div>
         }
       />
 
       {!echt && <TestmodusBalk />}
-      {echt && sp.bank && <BankImport />}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard

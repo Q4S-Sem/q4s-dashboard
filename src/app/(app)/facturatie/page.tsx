@@ -25,7 +25,6 @@ import { ymd } from "@/lib/week-nav";
 import { WeekStrip } from "./WeekStrip";
 import { BronSchakelaar, NogNiet, TestmodusBalk, bronHref } from "./TestBron";
 import { conceptFacturen } from "./concepten";
-import { UploadPaneel } from "./UploadPaneel";
 import { LijstBetalen, LijstBinnen, LijstControleren, LijstVersturen } from "./DezeWeekLijsten";
 
 // ---------------------------------------------------------------------------
@@ -147,22 +146,16 @@ export default async function DezeWeekPage({
         description={`Week ${week.isoWeek} · ${week.bereik} — van urenstaat tot betaling op één scherm. Wat klopt gaat vanzelf door; jij ziet alleen wat aandacht nodig heeft.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {echt ? (
-              <Link href={bronHref("/facturatie", true, { week: sp.week, stap: gekozen, upload: "1" })} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-ink-200 bg-white px-3 text-[13px] font-semibold text-ink-800 hover:bg-ink-50">
-                <Upload className="h-3.5 w-3.5" /> Uploaden
-              </Link>
-            ) : (
-              <NogNiet title="Uploaden kan met echte gegevens.">
-                <Upload className="h-3.5 w-3.5" /> Uploaden
-              </NogNiet>
-            )}
+            {/* v2 is alleen-lezen (ALLEEN_LEZEN): uploaden schrijft, dus pas bij livegang. */}
+            <NogNiet title="Uploaden kan bij livegang; v2 slaat niets op.">
+              <Upload className="h-3.5 w-3.5" /> Uploaden
+            </NogNiet>
             <BronSchakelaar basePath="/facturatie" echt={echt} extra={{ week: sp.week, stap: sp.stap }} />
           </div>
         }
       />
 
       {!echt && <TestmodusBalk />}
-      {echt && sp.upload && <UploadPaneel week={week.key} />}
 
       <WeekStrip huidig={week.key} vandaag={ymd(now)} basePath="/facturatie" extra={{ bron: echt ? "echt" : undefined, stap: sp.stap }} />
 
