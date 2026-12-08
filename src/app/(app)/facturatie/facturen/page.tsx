@@ -1,5 +1,6 @@
-import Link from "next/link";
-import { FileSpreadsheet, Plus, Search } from "lucide-react";
+import { FileSpreadsheet, Plus } from "lucide-react";
+import { Select } from "@/components/ui/field";
+import { TabelZoek } from "@/components/ui/tabel-zoek";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -80,7 +81,6 @@ export default async function FacturenPage({
   const alle = echt ? await echteFacturen() : testFacturen(new Date());
   const rijen = filterFacturen(alle, sp);
   const statussen = [...new Set(alle.map((r) => r.status))].sort();
-  const veld = "h-9 rounded-md border border-ink-200 bg-white px-3 text-[13px] text-ink-800";
 
   return (
     <div className="space-y-5">
@@ -101,33 +101,27 @@ export default async function FacturenPage({
       />
       {!echt && <TestmodusBalk />}
 
-      <form method="get" className="flex flex-wrap items-center gap-2">
-        {echt && <input type="hidden" name="bron" value="echt" />}
-        <label className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2.5 h-4 w-4 text-ink-400" />
-          <input name="q" defaultValue={sp.q} placeholder="Zoek nummer, klant of persoon…" className={`${veld} w-72 pl-8`} />
-        </label>
-        <select name="soort" defaultValue={sp.soort ?? ""} className={veld} aria-label="Soort">
+      <TabelZoek
+        basePath="/facturatie/facturen"
+        q={sp.q}
+        placeholder="Zoek nummer, klant of persoon…"
+        behoud={{ bron: echt ? "echt" : undefined }}
+      >
+        <Select name="soort" defaultValue={sp.soort ?? ""} aria-label="Soort" className="w-44">
           <option value="">Alle soorten</option>
           <option value="verkoop">Verkoop</option>
           <option value="inkoop">Inkoop</option>
           <option value="bonnetje">Bonnetjes</option>
-        </select>
-        <select name="status" defaultValue={sp.status ?? ""} className={veld} aria-label="Status">
+        </Select>
+        <Select name="status" defaultValue={sp.status ?? ""} aria-label="Status" className="w-48">
           <option value="">Alle statussen</option>
           {statussen.map((s) => (
-            <option key={s} value={s}>{s}</option>
+            <option key={s} value={s}>
+              {s}
+            </option>
           ))}
-        </select>
-        <button type="submit" className="h-9 rounded-md border border-ink-200 bg-white px-3 text-[13px] font-semibold text-ink-800 hover:bg-ink-50">
-          Filteren
-        </button>
-        {(sp.q || sp.soort || sp.status) && (
-          <Link href={echt ? "/facturatie/facturen?bron=echt" : "/facturatie/facturen"} className="text-[13px] font-medium text-ink-500 hover:text-ink-900">
-            Wissen
-          </Link>
-        )}
-      </form>
+        </Select>
+      </TabelZoek>
 
       {rijen.length === 0 ? (
         <EmptyState icon={<AppIcon name="receipt" size={28} />} title="Geen facturen gevonden" description="Pas de zoekterm of de filters aan." />
