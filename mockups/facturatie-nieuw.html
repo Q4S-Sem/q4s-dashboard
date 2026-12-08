@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Q4S v2 · Facturatie nieuw (mockup)</title>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@500&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/@phosphor-icons/web@2.1.1"></script>
+<style>
+:root{--canvas:#f5f5f6;--line:#e4e7ec;--line2:#eef0f3;--ink:#0f1728;--ink2:#344054;--ink3:#667085;--ink4:#98a2b3;
+--acc:#ff5f46;--acc2:#e2412a;--accbg:#fff4f2;--acct:#ffc9be;--ok:#12976a;--okbg:#e8f7f0;--warn:#a16207;--warnbg:#fef7e0;--bad:#c0262d;--badbg:#fdecec}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Geist,system-ui,sans-serif;font-size:13.5px;color:var(--ink);background:var(--canvas)}
+button,input,select,textarea{font:inherit;color:inherit}button{background:none;border:0;cursor:pointer}
+.num{font-family:"Geist Mono",monospace;font-variant-numeric:tabular-nums}
+.app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+.side{padding:14px 10px;display:flex;flex-direction:column;gap:2px;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:8px;padding:2px 8px 12px;font-weight:700}.logo span{width:26px;height:26px;border-radius:6px;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:11px}
+.wp{display:flex;align-items:center;gap:9px;margin:0 4px 10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff}
+.wp .ti{width:30px;height:30px;border-radius:7px;background:var(--accbg);display:grid;place-items:center}.wp .ti i{color:var(--acc);font-size:18px}
+.wp b{display:block;font-size:13px}.wp small{color:var(--ink3);font-size:11.5px}.wp>i{margin-left:auto;color:var(--ink4)}
+.new{margin:0 4px 12px;height:34px;border-radius:7px;background:var(--acc);color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px}
+.sec{font-size:11px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:var(--ink4);padding:10px 10px 4px}
+.nav{display:flex;align-items:center;gap:9px;padding:7px 10px;border-radius:6px;color:var(--ink2);font-weight:500;cursor:pointer}
+.nav:hover{background:#ebecef}.nav.on{background:#fff;color:var(--ink);box-shadow:0 0 0 1px var(--line)}
+.nav i{font-size:17px;color:var(--ink3)}.nav.on i{color:var(--acc)}.nav .c{margin-left:auto;font-size:11.5px;font-weight:600;color:var(--acc2);background:var(--accbg);border-radius:10px;padding:0 7px}
+.side .sp{flex:1}.back{display:flex;align-items:center;gap:7px;padding:7px 10px;color:var(--ink3);font-size:12.5px}
+.panel{margin:10px 10px 10px 0;background:#fff;border:1px solid var(--line);border-radius:10px;min-height:calc(100vh - 20px)}
+.top{height:52px;display:flex;align-items:center;gap:10px;padding:0 20px;border-bottom:1px solid var(--line2)}
+.top .sp{flex:1}.ib{width:34px;height:34px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;position:relative}.ib i{font-size:17px;color:var(--ink2)}
+.ib b{position:absolute;top:-3px;right:-3px;background:var(--acc);color:#fff;font-size:10px;border-radius:9px;padding:0 5px}
+.av{width:34px;height:34px;border-radius:50%;background:var(--acct);color:var(--acc2);display:grid;place-items:center;font-weight:700;font-size:12px}
+.crumb{color:var(--ink3)}.crumb b{color:var(--ink);font-weight:600}
+.page{padding:24px 28px 48px;max-width:1320px}
+.head{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}.head .sp{flex:1}
+h1{font-size:24px;font-weight:600;letter-spacing:-.02em}.lead{color:var(--ink3);margin-top:4px;max-width:72ch}
+.btn{height:32px;padding:0 12px;border-radius:6px;border:1px solid var(--line);background:#fff;font-weight:550;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:#f7f8fa}.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}.btn.p:hover{background:var(--acc2)}.btn.s{height:28px;padding:0 9px;font-size:12.5px}.btn i{font-size:15px}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:550;border-radius:4px;padding:2px 7px;white-space:nowrap}
+.pill.ok{background:var(--okbg);color:var(--ok)}.pill.warn{background:var(--warnbg);color:var(--warn)}.pill.bad{background:var(--badbg);color:var(--bad)}.pill.n{background:#eef0f4;color:var(--ink2)}
+.wk{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:7px;height:32px}.wk button{width:30px;height:30px;display:grid;place-items:center;color:var(--ink3)}.wk span{padding:0 8px;font-weight:600}
+/* stappen */
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:0;margin-top:20px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.step{padding:14px 16px;text-align:left;border-right:1px solid var(--line2);position:relative;background:#fff}.step:last-child{border-right:0}
+.step:hover{background:#fafbfc}.step.on{background:var(--accbg)}.step.on::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:var(--acc)}
+.step .n{display:flex;align-items:center;gap:8px;color:var(--ink3);font-weight:550;font-size:12.5px}.step .n em{font-style:normal;width:20px;height:20px;border-radius:50%;background:#eef0f4;display:grid;place-items:center;font-size:11px;color:var(--ink2)}
+.step.on .n em{background:var(--acc);color:#fff}.step.done .n em{background:var(--ok);color:#fff}
+.step b{display:block;font-size:22px;font-weight:600;margin-top:6px}.step small{display:block;color:var(--ink3);margin-top:2px}
+.step .bar{height:4px;background:#eef0f4;border-radius:2px;margin-top:10px;overflow:hidden}.step .bar i{display:block;height:100%;background:var(--ok)}
+/* lijst */
+.box{border:1px solid var(--line);border-radius:8px;overflow:hidden;margin-top:16px}
+.boxh{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2);background:#fafbfc}.boxh b{font-weight:600}.boxh .sp{flex:1}
+table{width:100%;border-collapse:collapse}
+th{font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--ink3);text-align:left;padding:9px 14px;border-bottom:1px solid var(--line2);background:#fafbfc;white-space:nowrap}
+td{padding:11px 14px;border-bottom:1px solid var(--line2);vertical-align:middle}tr:last-child td{border-bottom:0}tbody tr:hover{background:#fafbfc}
+td.r,th.r{text-align:right}.who small,.why small{display:block;color:var(--ink3);font-size:12px}
+.acts{display:flex;gap:6px;justify-content:flex-end}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--acc)}
+.hand{font-size:12px;color:var(--ink3);display:flex;align-items:center;gap:6px;margin-top:10px}
+.filters{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.filters input,.filters select{height:32px;border:1px solid var(--line);border-radius:6px;padding:0 10px;background:#fff}.filters input{width:260px}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:18px}.kpi{border:1px solid var(--line);border-radius:8px;padding:14px}
+.kpi span{color:var(--ink3);font-size:12.5px}.kpi b{display:block;font-size:22px;font-weight:600;margin-top:4px}.kpi small{color:var(--ink4)}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.foot{margin-top:24px;color:var(--ink4);font-size:12px}
+@media (max-width:900px){.app{grid-template-columns:1fr}.side{display:none}.panel{margin:0;border:0;border-radius:0}.page{padding:18px 14px}.steps,.kpis{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}.hm{display:none}}
+</style>
+</head>
+<body>
+<div class="app">
+<aside class="side">
+  <div class="logo"><span>Q4S</span>Dashboard</div>
+  <div class="wp"><div class="ti"><i class="ph-fill ph-receipt"></i></div><div><b>Facturatie</b><small>Werkplek</small></div><i class="ph ph-caret-up-down"></i></div>
+  <button class="new"><i class="ph ph-plus"></i>Nieuw</button>
+  <div class="sec">Facturatie</div>
+  <div id="nav"></div>
+  <div class="sp"></div>
+  <div class="back"><i class="ph ph-squares-four"></i>Alle apps</div>
+</aside>
+<div class="panel">
+  <div class="top"><span class="crumb">Facturatie › <b id="crumb"></b></span><div class="sp"></div>
+    <button class="ib"><i class="ph ph-sparkle"></i></button><button class="ib"><i class="ph ph-bell"></i><b>3</b></button><div class="av">SD</div></div>
+  <main class="page" id="main"></main>
+</div>
+</div>
+<script>
+const PAGES=[["week","Deze week","ph-calendar-check",14],["facturen","Facturen","ph-files",0],["open","Openstaand","ph-hourglass-medium",5],["afspraken","Afspraken","ph-handshake",0],["cijfers","Cijfers","ph-chart-bar",0]];
+const q=new URLSearchParams(location.search);let v=q.get("v")||"week",st=q.get("s")||"controleren";
+const eur=x=>"€ "+x.toLocaleString("nl-NL",{minimumFractionDigits:0,maximumFractionDigits:0});
+function nav(){document.getElementById("nav").innerHTML=PAGES.map(p=>`<div class="nav ${p[0]===v?'on':''}" onclick="v='${p[0]}';draw()"><i class="ph ${p[2]}"></i>${p[1]}${p[3]?`<span class="c">${p[3]}</span>`:''}</div>`).join("");crumb.textContent=PAGES.find(p=>p[0]===v)[1]}
+const STEPS=[["binnen","Binnen","23 / 26","3 urenstaten nog niet binnen · herinnering wo 08:00",88],["controleren","Controleren","3","uitzonderingen · 20 automatisch goed",87],["versturen","Versturen","7","verkoopfacturen klaar · € 31.420",0],["betalen","Betalen","4","ZZP'ers nu betalen · € 17.133",0]];
+const L={
+ binnen:{h:"Nog niet binnen",cols:["Persoon · klant","Ritme","Laatst ontvangen","Status",""],rows:[
+  ["Kees Bakker<small>HSM Smulders</small>","Elke week","wk 48",'<span class="pill warn">herinnering wo 08:00</span>','<button class="btn s">Uploaden</button><button class="btn s">Nu herinneren</button>'],
+  ["Tom Smit<small>Sif</small>","Elke week","wk 47",'<span class="pill bad">2 weken achter</span>','<button class="btn s">Uploaden</button><button class="btn s">Bellen</button>'],
+  ["Peter Rosenberg<small>IMG Tec GmbH</small>","Elke maand","november",'<span class="pill n">nog niet aan de beurt</span>','<button class="btn s">Uploaden</button>']]},
+ controleren:{h:"Uitzonderingen",cols:["Persoon · klant","Wat klopt niet","Bedrag","Wie",""],rows:[
+  ["Jordy Balder<small>HSM Smulders · wk 49</small>",'<span class="pill bad">uren</span><small>Factuur 44 uur, getekende urenstaat 40 uur</small>',"€ 2.310",'<button class="btn s">Oppakken</button>','<button class="btn s">Mail Jordy</button><button class="btn s">Op wacht</button><button class="btn s p">Aanpassen</button>'],
+  ["Ricardo Lopes<small>Chane Terminal · wk 49</small>",'<span class="pill bad">tarief</span><small>€ 55,00 gefactureerd, contract € 52,50</small>',"€ 2.200",'<span class="pill n">Marieke</span>','<button class="btn s">Mail Ricardo</button><button class="btn s">Op wacht</button><button class="btn s p">Aanpassen</button>'],
+  ["Sven Kuipers<small>Sif · wk 49</small>",'<span class="pill warn">handtekening</span><small>Urenstaat niet getekend door de klant</small>',"€ 2.600",'<button class="btn s">Oppakken</button>','<button class="btn s">Mail klant</button><button class="btn s">Op wacht</button><button class="btn s p">Aanpassen</button>']]},
+ versturen:{h:"Klaar om te versturen",sel:1,cols:["Klant · persoon","Periode","Bedrag","Controle",""],rows:[
+  ["HSM Smulders<small>Arend de Jong</small>","wk 49","€ 3.696",'<span class="pill ok">klaar</span>','<button class="btn s">PDF</button>'],
+  ["IMG Tec GmbH<small>Peter Rosenberg</small>","november","€ 15.840",'<span class="pill warn">bedrag +38%</span>','<button class="btn s">PDF</button>'],
+  ["Chane Terminal<small>Jan Wink</small>","wk 49","€ 4.600",'<span class="pill ok">klaar</span>','<button class="btn s">PDF</button>']],btn:"Verstuur 7 facturen"},
+ betalen:{h:"ZZP'ers nu betalen",sel:1,cols:["ZZP'er","Afspraak","Vervalt","Waarom",""],rows:[
+  ["Jordy Balder<small>JB-0412</small>","30 dagen","10-12",'<span class="pill ok">vervalt binnen een week</span>','<span class="num">€ 2.105</span>'],
+  ["Peter Rosenberg<small>PR-88</small>","Na betaling klant","–",'<span class="pill ok">IMG Tec heeft betaald</span>','<span class="num">€ 9.583</span>'],
+  ["Mark Verhoeven<small>MV-2026-118</small>","30 dagen","17-12",'<span class="pill bad">IBAN gewijzigd: eerst bevestigen</span>','<button class="btn s p">Bevestigen</button>']],btn:"SEPA-bestand maken (3)"}};
+function week(){const l=L[st];
+ return `<div class="head"><div><h1>Deze week</h1><p class="lead">Van urenstaat tot betaling op één scherm. Wat klopt gaat vanzelf door; jij ziet alleen wat aandacht nodig heeft.</p></div><div class="sp"></div>
+  <div class="wk"><button><i class="ph ph-caret-left"></i></button><span>Week 49</span><button><i class="ph ph-caret-right"></i></button></div><button class="btn"><i class="ph ph-upload-simple"></i>Uploaden</button></div>
+ <div class="steps">${STEPS.map((s,i)=>`<button class="step ${s[0]===st?'on':''} ${i===0?'done':''}" onclick="st='${s[0]}';draw()"><span class="n"><em>${i===0?'✓':i+1}</em>${s[1]}</span><b class="num">${s[2]}</b><small>${s[3]}</small>${s[4]?`<div class="bar"><i style="width:${s[4]}%"></i></div>`:''}</button>`).join('')}</div>
+ <div class="box"><div class="boxh"><b>${l.h}</b><span class="pill n">${l.rows.length}</span><span class="sp"></span>${l.btn?`<button class="btn p"><i class="ph ${st==='betalen'?'ph-file-arrow-down':'ph-paper-plane-tilt'}"></i>${l.btn}</button>`:''}</div>
+ <table><thead><tr>${l.sel?'<th style="width:36px"><input type="checkbox" checked></th>':''}${l.cols.map((c,i)=>`<th class="${i===l.cols.length-1?'r':''} ${i===1||i===2?'hm':''}">${c}</th>`).join('')}</tr></thead><tbody>
+ ${l.rows.map(r=>`<tr>${l.sel?'<td><input type="checkbox" checked></td>':''}${r.map((c,i)=>`<td class="${i===0?'who':i===1&&st==='controleren'?'why':''} ${i===r.length-1?'r':''} ${i===1||i===2?'hm':''}">${i===r.length-1?`<div class="acts">${c}</div>`:c}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+ <p class="hand"><i class="ph ph-hand"></i>Alles blijft handmatig aan te passen: elke regel openen, bedrag of uren wijzigen, toch goedkeuren met notitie. Elke wijziging komt in de logregel.</p>`}
+function facturen(){const R=[["2026-0312","Verkoop","HSM Smulders · Jordy Balder","wk 48","€ 3.910","bad","te laat 6 d"],["INK JB-0412","Inkoop","Jordy Balder","wk 48","€ 2.105","warn","te betalen"],["2026-0311","Verkoop","Sif · Sven Kuipers","wk 48","€ 3.146","n","verzonden"],["BON-0091","Bonnetje","Shell · brandstof","3 dec","€ 84","ok","gekoppeld"],["2026-0309","Verkoop","IMG Tec GmbH · Peter Rosenberg","oktober","€ 15.120","ok","betaald"]];
+ return `<div class="head"><div><h1>Facturen</h1><p class="lead">Alles op één plek: verkoop, inkoop van ZZP'ers en bonnetjes. Elk document staat ook in OneDrive › Dashboard.</p></div><div class="sp"></div><button class="btn"><i class="ph ph-microsoft-excel-logo"></i>Excel naar OneDrive</button><button class="btn p"><i class="ph ph-plus"></i>Handmatige factuur</button></div>
+ <div class="filters"><input placeholder="Zoek nummer, klant of persoon…"><select><option>Alle soorten</option><option>Verkoop</option><option>Inkoop</option><option>Bonnetjes</option></select><select><option>Alle statussen</option></select><select><option>Dit jaar</option></select></div>
+ <div class="box"><table><thead><tr><th>Nummer</th><th>Soort</th><th>Klant · persoon</th><th class="hm">Periode</th><th class="r">Bedrag</th><th>Status</th></tr></thead><tbody>
+ ${R.map(r=>`<tr style="cursor:pointer"><td class="num">${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td><td class="hm">${r[3]}</td><td class="r num">${r[4]}</td><td><span class="pill ${r[5]}">${r[6]}</span></td></tr>`).join('')}</tbody></table></div>`}
+function open(){const K=[["HSM Smulders","2026-0312","€ 3.910","6 dagen te laat",'<button class="btn s p">Herinnering klaarzetten</button>'],["Chane Terminal","2026-0298","€ 4.600","12 dagen te laat",'<button class="btn s">Bellen</button><button class="btn s p">2e herinnering</button>'],["Sif","2026-0311","€ 3.146","vervalt 21-12",'']];
+ const Z=[["Jordy Balder","€ 2.105","vervalt 10-12"],["Peter Rosenberg","€ 9.583","klant betaald"],["Mark Verhoeven","€ 2.807","IBAN bevestigen"]];
+ return `<div class="head"><div><h1>Openstaand</h1><p class="lead">Wie betaalt ons nog, en wie moeten wij nog betalen. Bankafschrift inlezen zet alles in één keer op betaald.</p></div><div class="sp"></div><button class="btn"><i class="ph ph-upload-simple"></i>Bankafschrift inlezen</button></div>
+ <div class="kpis"><div class="kpi"><span>Te ontvangen</span><b class="num">${eur(48210)}</b><small>14 facturen</small></div><div class="kpi"><span>Te laat</span><b class="num" style="color:var(--bad)">${eur(8510)}</b><small>2 klanten</small></div><div class="kpi"><span>Te betalen</span><b class="num">${eur(29944)}</b><small>11 ZZP-facturen</small></div><div class="kpi"><span>Saldo komende 30 d</span><b class="num" style="color:var(--ok)">+ ${eur(18266)}</b><small>ontvangen − betalen</small></div></div>
+ <div class="two"><div class="box"><div class="boxh"><b>Klanten moeten ons betalen</b></div><table><tbody>${K.map(k=>`<tr><td class="who">${k[0]}<small>${k[1]} · ${k[3]}</small></td><td class="r num">${k[2]}</td><td class="r"><div class="acts">${k[4]}</div></td></tr>`).join('')}</tbody></table></div>
+ <div class="box"><div class="boxh"><b>Wij moeten ZZP'ers betalen</b><span class="sp"></span><button class="btn s" onclick="v='week';st='betalen';draw()">Naar betalen →</button></div><table><tbody>${Z.map(z=>`<tr><td class="who">${z[0]}<small>${z[2]}</small></td><td class="r num">${z[1]}</td></tr>`).join('')}</tbody></table></div></div>`}
+function afspraken(){const A=[["Jordy Balder","HSM Smulders","Elke week","€ 52,50 / € 68,00","Overuren 125% na 40 u","30 dagen"],["Peter Rosenberg","IMG Tec GmbH","Elke maand","€ 60,00 / € 82,00","Btw verlegd (DE)","Na betaling klant"],["Ricardo Lopes","Chane Terminal","Elke week","€ 52,50 / € 70,00","Toeslag za 150%","30 d, niet als klant te laat"]];
+ return `<div class="head"><div><h1>Afspraken</h1><p class="lead">Per persoon en per klant vastgelegd: ritme, tarieven, toeslagen, betaalafspraak en factuureisen. De controles rekenen hiermee. AI vult voor uit het contract, jij bevestigt.</p></div><div class="sp"></div><button class="btn">Per klant</button><button class="btn p">Per persoon</button></div>
+ <div class="box"><table><thead><tr><th>Persoon</th><th>Klant</th><th class="hm">Inleveren</th><th>Inkoop / verkoop</th><th class="hm">Bijzonderheden</th><th>Betalen</th></tr></thead><tbody>
+ ${A.map(a=>`<tr style="cursor:pointer"><td><b style="font-weight:550">${a[0]}</b></td><td>${a[1]}</td><td class="hm">${a[2]}</td><td class="num">${a[3]}</td><td class="hm">${a[4]}</td><td>${a[5]}</td></tr>`).join('')}</tbody></table></div>
+ <div class="box"><div class="boxh"><i class="ph-duotone ph-lightbulb" style="color:var(--acc);font-size:18px"></i><b>Voorstel</b><span class="sp"></span><button class="btn s">Negeren</button><button class="btn s p">Afspraak maken</button></div><div style="padding:12px 16px;color:var(--ink2)">Bij Ricardo Lopes is het tarief 3× met de hand naar € 55,00 gezet. Contractafspraak bijwerken naar € 55,00?</div></div>`}
+function cijfers(){return `<div class="head"><div><h1>Cijfers</h1><p class="lead">Omzet, marge en kosten per maand, klant en persoon.</p></div><div class="sp"></div><button class="btn"><i class="ph ph-microsoft-excel-logo"></i>Excel naar OneDrive</button></div>
+ <div class="kpis"><div class="kpi"><span>Omzet december</span><b class="num">${eur(142380)}</b><small>+8% t.o.v. nov</small></div><div class="kpi"><span>Marge</span><b class="num">${eur(31120)}</b><small>21,9%</small></div><div class="kpi"><span>Uren gefactureerd</span><b class="num">2.184</b><small>38 mensen</small></div><div class="kpi"><span>Bedrijfskosten</span><b class="num">${eur(9840)}</b><small>incl. bonnetjes</small></div></div>
+ <div class="box" style="height:220px;display:grid;place-items:center;color:var(--ink4)">grafiek omzet en marge per maand</div>`}
+function draw(){nav();main.innerHTML=({week,facturen,open,afspraken,cijfers})[v]()+'<p class="foot">Mockup · namen en bedragen zijn voorbeelden.</p>'}
+draw();
+</script>
+</body>
+</html>
