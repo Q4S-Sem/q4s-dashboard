@@ -1,6 +1,7 @@
 import {
   AlertTriangle,
   Handshake,
+  Files,
   ReceiptText,
   LayoutDashboard,
   Send,
@@ -117,22 +118,16 @@ const HUB_LIST: NavHub[] = [
       // Geen `exact`: de tabbalk kiest altijd de MEEST SPECIFIEKE treffer, dus
       // het dossier (/facturatie/<plaatsing>/<week>) laat hier netjes
       // "Overzicht" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
-      { href: "/facturatie", label: "Overzicht", icon: LayoutDashboard, badge: "verwerken" },
-      { href: "/facturatie/inleveren", label: "Inleveren", icon: Inbox },
-      { href: "/facturatie/uitzonderingen", label: "Uitzonderingen", icon: AlertTriangle },
-      { href: "/facturatie/versturen", label: "Versturen", icon: Send },
-      { href: "/facturatie/inkoop", label: "Betalen", icon: Wallet, badge: "ontvangen" },
+      { href: "/facturatie", label: "Deze week", icon: CalendarClock, badge: "verwerken" },
+      { href: "/facturatie/facturen", label: "Facturen", icon: Files },
       { href: "/facturatie/openstaand", label: "Openstaand", icon: Scale },
-      { href: "/facturatie/afspraken", label: "Afspraken per persoon", icon: Handshake, section: "Meer" },
-      { href: "/facturatie/verkoop", label: "Verkoopfacturen", icon: Receipt, section: "Meer", badge: "facturen" },
-      { href: "/facturatie/week-verwerken", label: "Week verwerken (oud)", icon: Wand2, section: "Meer" },
-      { href: "/facturatie/bonnetjes", label: "Bonnetjes", icon: ReceiptText, section: "Meer" },
-      { href: "/facturatie/kosten", label: "Kosten & winst", icon: Scale, section: "Meer" },
-      { href: "/facturatie/rapportage", label: "Rapportage", icon: TrendingUp, section: "Meer" },
-      { href: "/facturatie/instellingen", label: "Instellingen & regels", icon: Settings, section: "Beheer" },
-      // Oude ingang: stuurt door naar het nieuwe Overzicht. Staat hier zodat de
-      // route bij deze werkplek blijft horen (bookmarks, oude links).
-      { href: "/facturatie/deze-week", label: "Deze week", icon: CalendarClock, hidden: true },
+      { href: "/facturatie/afspraken", label: "Afspraken", icon: Handshake },
+      { href: "/facturatie/cijfers", label: "Cijfers", icon: BarChart3 },
+      // Geen menu-item, wel bij deze werkplek: detailpagina's en de instellingen
+      // (link vanaf Afspraken). Oude lijstadressen sturen door (next.config.ts).
+      { href: "/facturatie/verkoop", label: "Verkoopfactuur", icon: Receipt, hidden: true },
+      { href: "/facturatie/inkoop", label: "Inkoopfactuur", icon: Wallet, hidden: true },
+      { href: "/facturatie/instellingen", label: "Instellingen & regels", icon: Settings, hidden: true },
     ],
   },
   {

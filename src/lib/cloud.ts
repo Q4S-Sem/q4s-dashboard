@@ -58,6 +58,9 @@ export const CLOUD_FOLDERS: { category: string; description: string }[] = [
   { category: "Declaraties", description: "Bonnetjes en onkostendeclaraties." },
   { category: "Kandidaten-CV", description: "CV's uit de recruitment-/talentpool." },
   { category: "Ontvangen facturen", description: "Facturen die binnenkomen van geplaatste ZZP'ers." },
+  { category: "Verkoopfacturen", description: "Verkoopfacturen (PDF) die het dashboard maakt." },
+  { category: "Betalingen", description: "SEPA-bestanden en ingelezen bankafschriften." },
+  { category: "Exports", description: "Excel-exports, alleen via de knop \"Excel naar OneDrive\"." },
 ];
 
 /** Standaardnaam van de eigen hoofdmap in OneDrive/SharePoint. */

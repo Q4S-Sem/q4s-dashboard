@@ -229,7 +229,14 @@ export default async function AfsprakenPage({
       <PageHeader
         title="Afspraken"
         description="Alle afspraken uit het contract op één kaart, in gewone taal. Het systeem rekent hiermee elke urenstaat na. Aanpassen doe je bij de tarieven van de plaatsing."
-        actions={<BronSchakelaar basePath="/facturatie/afspraken" echt={echt} extra={{ p: sp.p }} />}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <Actie href="/facturatie/instellingen" title="Facturatieregels en bedrijfsinstellingen">
+              Regels &amp; instellingen
+            </Actie>
+            <BronSchakelaar basePath="/facturatie/afspraken" echt={echt} extra={{ p: sp.p }} />
+          </div>
+        }
       />
 
       {!echt && <TestmodusBalk />}

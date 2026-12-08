@@ -94,6 +94,23 @@ const nextConfig: NextConfig = {
   // vangt die laatste de PDF-route of de detailpagina af.
   async redirects() {
     return [
+      // --- Facturatie v2: 5 pagina's (Deze week, Facturen, Openstaand, Afspraken,
+      // Cijfers). Oude LIJST-adressen sturen door; detailroutes (/verkoop/:id,
+      // /inkoop/:id, /inkoop/declaraties/:id) blijven bestaan. Query gaat mee.
+      { source: "/facturatie/inleveren", destination: "/facturatie?stap=inleveren", permanent: false },
+      { source: "/facturatie/uitzonderingen", destination: "/facturatie?stap=uitzonderingen", permanent: false },
+      { source: "/facturatie/versturen", destination: "/facturatie?stap=versturen", permanent: false },
+      { source: "/facturatie/deze-week", destination: "/facturatie", permanent: false },
+      { source: "/facturatie/week-verwerken", destination: "/facturatie", permanent: false },
+      { source: "/facturatie/herinnering", destination: "/facturatie/openstaand", permanent: false },
+      { source: "/facturatie/verkoop/personen", destination: "/facturatie/facturen?soort=verkoop", permanent: false },
+      { source: "/facturatie/verkoop", destination: "/facturatie/facturen?soort=verkoop", permanent: false },
+      { source: "/facturatie/inkoop/personen", destination: "/facturatie/facturen?soort=inkoop", permanent: false },
+      { source: "/facturatie/inkoop", destination: "/facturatie/facturen?soort=inkoop", permanent: false },
+      { source: "/facturatie/bonnetjes", destination: "/facturatie/facturen?soort=bonnetje", permanent: false },
+      { source: "/facturatie/rapportage", destination: "/facturatie/cijfers?tab=rapportage", permanent: false },
+      { source: "/facturatie/kosten", destination: "/facturatie/cijfers?tab=kosten", permanent: false },
+
       // --- Audits (verhuisd uit Instellingen) ------------------------------
       { source: "/gebruikers/dossiercheck", destination: "/audits/nen-4400", permanent: false },
       { source: "/gebruikers/audit", destination: "/audits/nen-4400/facturen", permanent: false },
