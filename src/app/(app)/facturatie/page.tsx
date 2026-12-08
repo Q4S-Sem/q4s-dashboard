@@ -1,338 +1,218 @@
+import * as React from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { ArrowDownToLine, ArrowRight, CheckCircle2, SearchCheck, TrendingUp, Wallet } from "lucide-react";
-import { Card } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-import { StatCard } from "@/components/ui/stat-card";
+import { Upload } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
-import { AppIcon, type AppIconName } from "@/components/ui/app-icon";
-import { buttonVariants } from "@/components/ui/button";
 import { db } from "@/lib/db";
 import {
+  cadansVanKlant,
   eersteStap,
-  geldTegels,
-  groepeerOpenstaand,
   inleverStand,
-  openstaandTotaal,
+  STAP_LABEL,
   stapStatus,
   teBeslissen,
+  uitzonderingen,
   verzendStand,
-  type StapKey,
+  type InleverRij,
 } from "@/lib/facturatie-flow";
-import {
-  TEST_CONCEPTEN,
-  TEST_INLEVER_ROWS,
-  TEST_MARGE_REGELS,
-  TEST_OPEN_VERKOOP,
-  TEST_WEEK_ROWS,
-  testPayables,
-  testTeBetalen,
-  testTeOntvangen,
-} from "@/lib/facturatie-testdata";
+import { TEST_CONCEPTEN, TEST_INLEVER_ROWS, TEST_OPGEPAKT, TEST_WEEK_ROWS, testPayables } from "@/lib/facturatie-testdata";
 import { getWeekOverview, resolveWeek, verwerkDag, type WeekRow } from "@/lib/facturatie-week";
-import { payableReceivedInvoices } from "@/lib/betalingen";
+import { periodeVan } from "@/lib/factuur-periode";
+import { payableReceivedInvoices, ZZP_PAYMENT_TERM_DAYS, type PayableRow } from "@/lib/betalingen";
+import { betaalAdvies, teBetalen } from "@/lib/zzp-betalen";
 import { verzendControle } from "@/lib/verzendcontrole";
-import { formatCurrency } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 import { ymd } from "@/lib/week-nav";
 import { WeekStrip } from "./WeekStrip";
-import { BronSchakelaar, TestmodusBalk } from "./TestBron";
+import { BronSchakelaar, NogNiet, TestmodusBalk, bronHref } from "./TestBron";
 import { conceptFacturen } from "./concepten";
+import { UploadPaneel } from "./UploadPaneel";
+import { LijstBetalen, LijstBinnen, LijstControleren, LijstVersturen } from "./DezeWeekLijsten";
 
 // ---------------------------------------------------------------------------
-// DE FACTURATIE-HUB (/facturatie) — het overzicht waarmee de week begint.
+// FACTURATIE · DEZE WEEK (/facturatie) — van urenstaat tot betaling op één scherm.
 //
-// Vier cijfers boven, daaronder de vijf stappen in de volgorde waarin je ze
-// doet: Inleveren → Uitzonderingen → Versturen → Betalen → Openstaand. De balk
-// "Begin hier" wijst naar de eerste stap waar werk ligt, zodat je nooit zelf
-// hoeft te zoeken waar je moet beginnen.
+// Bovenaan de stappenbalk Binnen → Controleren → Versturen → Betalen met
+// tellers; eronder de lijst van de gekozen stap (`?stap=`). Zonder keuze opent
+// de eerste stap waar werk ligt. Alle tellingen komen uit de pure functies in
+// src/lib; dit scherm haalt alleen op en toont.
 //
-// Dit scherm KIJKT alleen: elke knop is een link naar de stap (of, in
-// Testmodus, dood). Er wordt hier niets opgeslagen, verstuurd of betaald, en
-// geen enkel bedrag zelf uitgerekend — dat doen de pure functies in
-// src/lib/facturatie-flow.ts.
-//
-// Standaard staat de pagina in TESTMODUS (voorbeeldgegevens uit
-// src/lib/facturatie-testdata.ts); `?bron=echt` laat de echte week zien.
+// Standaard TESTMODUS (src/lib/facturatie-testdata.ts); `?bron=echt` = echte week,
+// nog steeds alleen lezen (v2: ALLEEN_LEZEN in src/proxy.ts).
 // ---------------------------------------------------------------------------
 
-export const metadata = { title: "Facturatie" };
+export const metadata = { title: "Deze week" };
 export const dynamic = "force-dynamic";
 
-/** Het illustratie-icoon per stap (zie `src/components/ui/app-icon.tsx`). */
-const STAP_ICOON: Record<StapKey, AppIconName> = {
-  inleveren: "tray",
-  uitzonderingen: "search",
-  versturen: "send",
-  betalen: "coins",
-  openstaand: "rapport",
-};
+type Stap = keyof typeof STAP_LABEL;
+const STAPPEN = Object.keys(STAP_LABEL) as Stap[];
 
-/** Waar de knop van een stap naartoe gaat. */
-const STAP_HREF: Record<StapKey, string> = {
-  inleveren: "/facturatie/inleveren",
-  uitzonderingen: "/facturatie/uitzonderingen",
-  versturen: "/facturatie/versturen",
-  betalen: "/facturatie/inkoop",
-  openstaand: "/facturatie/openstaand",
-};
+/** Testmodus: één factuur met een ander IBAN dan het dossier, zodat de blokkade te zien is. */
+const TEST_IBAN_OP_FACTUUR: Record<string, string> = { "test-inkoop-2": "NL91INGB0001234567" };
 
-/** De woorden op de knop — "Betalen" is al een werkwoord, "Openstaand" niet. */
-const STAP_KNOP: Record<StapKey, string> = {
-  inleveren: "Naar Inleveren",
-  uitzonderingen: "Afhandelen",
-  versturen: "Naar Versturen",
-  betalen: "Naar Betalen",
-  openstaand: "Bekijk openstaand",
-};
-
-/**
- * Parameters die bij het OUDE weekoverzicht horen: de uitkomst van zijn acties
- * (zie `actions.ts`, dat nog naar /facturatie terugstuurt) en zijn filters (het
- * dashboard en de meldingen linken daarmee naar binnen). Komt er zo'n parameter
- * binnen, dan hoort hij op het scherm dat hem kent — niet op de hub.
- */
-const OUDE_RESULTATEN = [
-  "filter",
-  "q",
-  "verwerkt",
-  "facturen",
-  "overgeslagen",
-  "gekoppeld",
-  "verwijderd",
-  "weg",
-  "fout",
-  "allesklaar",
-  "klaar",
-  "factuur",
-  "verzameld",
-  "tab",
-] as const;
-
-/** De marge-regels van de echte week: de uren naast de tarieven van de plaatsing. */
-async function margeVanPlaatsingen(rows: WeekRow[]) {
+/** De Binnen-regels van de echte week, met het ritme van de klant erbij. */
+async function echteInleverRijen(rows: WeekRow[], monday: Date): Promise<InleverRij[]> {
   const ids = rows.flatMap((r) => (r.placementId ? [r.placementId] : []));
-  if (ids.length === 0) return [];
-  const tarieven = await db.placement.findMany({
-    where: { id: { in: ids } },
-    select: { id: true, costRate: true, chargeRate: true },
-  });
-  const perPlaatsing = new Map(tarieven.map((t) => [t.id, t]));
+  const plaatsingen = ids.length
+    ? await db.placement.findMany({
+        where: { id: { in: ids } },
+        select: { id: true, startDate: true, client: { select: { billingCycle: true } }, consultant: { select: { firstName: true } } },
+      })
+    : [];
+  const per = new Map(plaatsingen.map((p) => [p.id, p]));
   return rows.flatMap((r) => {
-    const t = r.placementId ? perPlaatsing.get(r.placementId) : undefined;
-    return t ? [{ uren: r.uren, costRate: t.costRate, chargeRate: t.chargeRate }] : [];
+    if (!r.placementId) return [];
+    const p = per.get(r.placementId);
+    const cycle = p?.client?.billingCycle ?? "WEEK";
+    return [
+      {
+        key: r.key,
+        naam: r.naam,
+        voornaam: p?.consultant.firstName ?? r.naam.split(" ")[0],
+        klantNaam: r.klantNaam,
+        cadans: cadansVanKlant(cycle, p?.startDate ?? monday),
+        periodeLabel: periodeVan(monday, cycle).label,
+        timesheetOntvangen: r.timesheetOntvangen,
+        factuurOntvangen: r.factuurOntvangen,
+        factuurNvt: r.factuurNvt,
+        isZZP: r.isZZP,
+        href: r.href,
+      },
+    ];
   });
 }
 
-/** Alles wat de hub nodig heeft, uit de database. Haalt alleen op. */
-async function echteBron(rows: WeekRow[]) {
-  const [verkoop, payables, marge, concepten] = await Promise.all([
-    db.invoice.findMany({
-      where: { status: { in: ["SENT", "OVERDUE"] } },
-      select: { total: true, status: true, dueDate: true, client: { select: { companyName: true } } },
-    }),
-    payableReceivedInvoices(),
-    margeVanPlaatsingen(rows),
-    conceptFacturen(),
-  ]);
-  return {
-    verkoop: verkoop.map((f) => ({ total: f.total, status: f.status })),
-    payables,
-    marge,
-    concepten,
-    teOntvangen: verkoop.map((f) => ({ groep: f.client.companyName, bedrag: f.total, vervalt: f.dueDate })),
-    teBetalen: payables.map((r) => ({ groep: r.consultantName, bedrag: r.total, vervalt: r.executionDate })),
-  };
-}
-
-/** Dezelfde gegevens, verzonnen — zodat Testmodus exact dezelfde som maakt. */
-function testBron(now: Date) {
-  return {
-    verkoop: [...TEST_OPEN_VERKOOP],
-    payables: testPayables(now),
-    marge: [...TEST_MARGE_REGELS],
-    concepten: TEST_CONCEPTEN,
-    teOntvangen: testTeOntvangen(now),
-    teBetalen: testTeBetalen(now),
-  };
-}
-
-export default async function FacturatieHub({
+export default async function DezeWeekPage({
   searchParams,
 }: {
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-
-  // "Week verwerken" is verhuisd, maar zijn acties, het dashboard en de
-  // meldingen sturen je nog naar /facturatie. Komt zo'n parameter binnen, dan
-  // hoort hij op het scherm dat hem kent: doorsturen, parameters en al.
-  if (OUDE_RESULTATEN.some((k) => sp[k] !== undefined)) {
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries(sp)) if (v !== undefined && k !== "bron") q.set(k, v);
-    const qs = q.toString();
-    redirect(qs ? `/facturatie/week-verwerken?${qs}` : "/facturatie/week-verwerken");
-  }
-
   const echt = sp.bron === "echt";
   const now = new Date();
 
-  // Zonder gekozen week: de verwerkweek = vorige week (net als Week verwerken).
   const overzicht = echt ? await getWeekOverview(sp.week, now) : null;
   const week = overzicht?.week ?? resolveWeek(sp.week, sp.week ? now : verwerkDag(now));
   const rows: WeekRow[] = overzicht?.rows ?? TEST_WEEK_ROWS;
 
-  const bron = echt ? await echteBron(rows) : testBron(now);
+  const [inleverRijen, concepten, payables] = echt
+    ? await Promise.all([echteInleverRijen(rows, week.monday), conceptFacturen(), payableReceivedInvoices()])
+    : [TEST_INLEVER_ROWS, TEST_CONCEPTEN, testPayables(now)];
 
-  const tegels = geldTegels({
-    verkoop: bron.verkoop,
-    inkoop: bron.payables.map((p) => ({ amount: p.total, status: p.status })),
-    marge: bron.marge,
-  });
+  // ponytail: betaalafspraak per persoon staat nog niet in de database (A3, livegang) →
+  // iedereen 30 dagen; IBAN op de factuur alleen in Testmodus. Echt: Contract.zzpBetaalSoort.
+  const ibanOpFactuur = echt ? {} : TEST_IBAN_OP_FACTUUR;
+  const betalen = teBetalen(
+    payables,
+    (p: PayableRow) =>
+      betaalAdvies(
+        { status: p.status, number: p.number, issueDate: p.issueDate, ibanFactuur: ibanOpFactuur[p.id] ?? null, ibanDossier: p.iban, klant: "nietGekoppeld" },
+        { soort: "termijn", dagen: ZZP_PAYMENT_TERM_DAYS },
+        now,
+      ),
+    (p) => p.total,
+  );
 
-  // De vijf stappen: alle getallen komen uit dezelfde pure functies die de
-  // stap-pagina's zelf gebruiken, dus de teller en de lijst kunnen niet botsen.
-  const inleverRijen = echt ? rows.filter((r) => r.placementId) : TEST_INLEVER_ROWS;
-  const standen = bron.concepten.map((c) => verzendStand(verzendControle(c.invoer)));
-  const ontvangen = openstaandTotaal(groepeerOpenstaand(bron.teOntvangen, now));
-  const betalen = openstaandTotaal(groepeerOpenstaand(bron.teBetalen, now));
-  const uitzonderingAantal = teBeslissen(rows).length;
+  const standen = new Map(concepten.map((c) => [c.id, verzendStand(verzendControle(c.invoer))]));
+  const klaar = [...standen.values()].filter((s) => s.mag).length;
+  const controle = uitzonderingen(rows);
 
   const stappen = stapStatus({
     inleveren: inleverStand(inleverRijen),
-    uitzonderingen: uitzonderingAantal,
-    versturen: {
-      klaar: standen.filter((s) => s.mag).length,
-      geblokkeerd: standen.filter((s) => !s.mag).length,
-    },
-    betalen: { open: betalen.aantal, teLaat: betalen.teLaat },
-    openstaand: { bedrag: ontvangen.bedrag, teLaat: ontvangen.teLaat },
-  });
-  const begin = eersteStap(stappen);
+    uitzonderingen: teBeslissen(rows).length,
+    versturen: { klaar, geblokkeerd: concepten.length - klaar },
+    betalen: { open: betalen.aantal, teLaat: betalen.regels.filter((r) => r.kiesbaar && r.advies.vervaldatum && r.advies.vervaldatum < now).length },
+    openstaand: { bedrag: 0, teLaat: 0 },
+  }).filter((s): s is typeof s & { key: Stap } => s.key !== "openstaand");
 
-  // Testmodus reist mee naar de nieuwe stappen; "Betalen" is de bestaande
-  // inkooplijst en kent die schakelaar niet, dus die krijgt hem ook niet.
-  const stapHref = (key: StapKey) =>
-    echt && key !== "betalen" ? `${STAP_HREF[key]}?bron=echt` : STAP_HREF[key];
+  const gekozen: Stap = STAPPEN.includes(sp.stap as Stap) ? (sp.stap as Stap) : (eersteStap(stappen)?.key as Stap) ?? "inleveren";
+  const stand = inleverStand(inleverRijen);
+  const sub: Record<Stap, string> = {
+    inleveren: stand.verwacht === 0 ? "niemand verwacht" : `van ${stand.verwacht} binnen`,
+    uitzonderingen: `${Math.max(0, rows.length - controle.length)} automatisch goed`,
+    versturen: formatCurrency(concepten.filter((c) => standen.get(c.id)?.mag).reduce((s, c) => s + c.bedrag, 0)),
+    betalen: formatCurrency(betalen.totaal),
+  };
+  const getal: Record<Stap, string> = {
+    inleveren: `${stand.binnen} / ${stand.verwacht}`,
+    uitzonderingen: String(controle.length),
+    versturen: String(klaar),
+    betalen: String(betalen.aantal),
+  };
+  const href = (stap: Stap) => bronHref("/facturatie", echt, { week: sp.week, stap });
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Facturatie"
-        description={`Week ${week.isoWeek} · ${week.bereik} — wat klopt gaat vanzelf door. Jij kijkt naar de afwijkingen en klikt op versturen of betalen.`}
-        actions={<BronSchakelaar basePath="/facturatie" echt={echt} extra={{ week: sp.week }} />}
+        title="Deze week"
+        description={`Week ${week.isoWeek} · ${week.bereik} — van urenstaat tot betaling op één scherm. Wat klopt gaat vanzelf door; jij ziet alleen wat aandacht nodig heeft.`}
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            {echt ? (
+              <Link href={bronHref("/facturatie", true, { week: sp.week, stap: gekozen, upload: "1" })} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-ink-200 bg-white px-3 text-[13px] font-semibold text-ink-800 hover:bg-ink-50">
+                <Upload className="h-3.5 w-3.5" /> Uploaden
+              </Link>
+            ) : (
+              <NogNiet title="Uploaden kan met echte gegevens.">
+                <Upload className="h-3.5 w-3.5" /> Uploaden
+              </NogNiet>
+            )}
+            <BronSchakelaar basePath="/facturatie" echt={echt} extra={{ week: sp.week, stap: sp.stap }} />
+          </div>
+        }
       />
 
       {!echt && <TestmodusBalk />}
+      {echt && sp.upload && <UploadPaneel week={week.key} />}
 
-      <WeekStrip
-        huidig={week.key}
-        vandaag={ymd(now)}
-        basePath="/facturatie"
-        extra={{ bron: echt ? "echt" : undefined }}
-      />
+      <WeekStrip huidig={week.key} vandaag={ymd(now)} basePath="/facturatie" extra={{ bron: echt ? "echt" : undefined, stap: sp.stap }} />
 
-      {/* Begin hier: de eerste stap met werk. Niets te doen = één groene regel. */}
-      {begin ? (
-        <Link
-          href={stapHref(begin.key)}
-          className="group flex flex-col gap-3 rounded-lg border border-brand-200 bg-brand-50 px-4 py-3 transition-colors hover:border-brand-600 sm:flex-row sm:items-center"
-        >
-          <AppIcon name={STAP_ICOON[begin.key]} size={34} animate />
-          <span className="min-w-0 flex-1">
-            <span className="block text-[11.5px] font-semibold uppercase tracking-[0.05em] text-brand-700">
-              Begin hier
-            </span>
-            <span className="block text-[15px] font-semibold text-ink-900">
-              {begin.titel}
-            </span>
-            <span className="block text-[13px] text-ink-600">{begin.regel}</span>
-          </span>
-          <span className={buttonVariants({ size: "sm", className: "w-full shrink-0 sm:w-auto" })}>
-            {STAP_KNOP[begin.key]} <ArrowRight className="h-3.5 w-3.5" />
-          </span>
-        </Link>
-      ) : (
-        <p className="flex items-start gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-[13px] font-medium text-emerald-800">
-          <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>Niets te doen in week {week.isoWeek}. Alles is binnen, nagekeken, verstuurd en betaald.</span>
-        </p>
-      )}
-
-      {/* De cijferstrook: vier getallen, verder niets. */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <StatCard
-          label="Te ontvangen"
-          value={formatCurrency(tegels.teOntvangen)}
-          sub="van klanten"
-          icon={<ArrowDownToLine />}
-          accent="green"
-        />
-        <StatCard
-          label="Te betalen"
-          value={formatCurrency(tegels.teBetalen)}
-          sub="aan freelancers"
-          icon={<Wallet />}
-          accent="amber"
-        />
-        <StatCard
-          label={`Marge week ${week.isoWeek}`}
-          value={formatCurrency(tegels.marge)}
-          sub="uren × (verkoop − inkoop)"
-          icon={<TrendingUp />}
-          accent="brand"
-        />
-        <StatCard
-          label="Uitzonderingen"
-          value={uitzonderingAantal}
-          sub={uitzonderingAantal === 1 ? "week te beslissen" : "weken te beslissen"}
-          icon={<SearchCheck />}
-          accent={uitzonderingAantal > 0 ? "red" : "slate"}
-        />
-      </div>
-
-      {/* De vijf stappen, in werkvolgorde. Op een telefoon onder elkaar. */}
-      <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {stappen.map((stap, i) => (
-          <Card key={stap.key} className="group flex min-w-0 flex-col gap-3 p-4">
-            <div className="flex min-w-0 items-start gap-3">
-              <AppIcon name={STAP_ICOON[stap.key]} size={34} animate />
-              <div className="min-w-0 flex-1">
-                <p className="flex items-center gap-2 text-[15px] font-semibold text-ink-900">
-                  <span className="text-ink-300 tabular-nums">{i + 1}.</span>
-                  <span className="truncate">{stap.titel}</span>
-                  {stap.werk && (
-                    <Badge color={stap.key === "uitzonderingen" ? "red" : "amber"}>{stap.aantal}</Badge>
-                  )}
-                </p>
-                <p className="mt-0.5 text-[13px] leading-relaxed text-ink-600">{stap.regel}</p>
-              </div>
-            </div>
+      {/* De stappenbalk: één rij, vier gelijke vakken; op een telefoon 2×2. */}
+      <nav className="grid grid-cols-2 overflow-hidden rounded-lg border border-ink-200 bg-white md:grid-cols-4" aria-label="Stappen">
+        {stappen.map((s, i) => {
+          const actief = s.key === gekozen;
+          const klaarStap = !s.werk;
+          return (
             <Link
-              href={stapHref(stap.key)}
-              className={buttonVariants({
-                variant: stap.werk ? "primary" : "outline",
-                size: "sm",
-                className: "mt-auto w-full",
-              })}
+              key={s.key}
+              href={href(s.key)}
+              scroll={false}
+              aria-current={actief ? "step" : undefined}
+              className={cn(
+                "relative flex flex-col gap-1 border-ink-100 px-4 py-3.5 transition-colors hover:bg-ink-50 [&:not(:last-child)]:border-r",
+                actief && "bg-brand-50 hover:bg-brand-50 after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-brand-600",
+              )}
             >
-              {STAP_KNOP[stap.key]} <ArrowRight className="h-3.5 w-3.5" />
+              <span className="flex items-center gap-2 text-[12.5px] font-semibold text-ink-500">
+                <span
+                  className={cn(
+                    "grid h-5 w-5 place-items-center rounded-full text-[11px]",
+                    actief ? "bg-brand-600 text-white" : klaarStap ? "bg-emerald-600 text-white" : "bg-ink-100 text-ink-700",
+                  )}
+                >
+                  {klaarStap && !actief ? "✓" : i + 1}
+                </span>
+                {STAP_LABEL[s.key]}
+              </span>
+              <span className="text-[22px] font-semibold tabular-nums text-ink-900">{getal[s.key]}</span>
+              <span className="text-[12.5px] text-ink-500">{sub[s.key]}</span>
+              {s.key === "inleveren" && stand.verwacht > 0 && (
+                <span className="mt-1 h-1 overflow-hidden rounded-full bg-ink-100">
+                  <span className="block h-full bg-emerald-600" style={{ width: `${Math.round((stand.binnen / stand.verwacht) * 100)}%` }} />
+                </span>
+              )}
             </Link>
-          </Card>
-        ))}
-      </div>
+          );
+        })}
+      </nav>
 
-      <p className="flex items-start gap-2 text-xs text-ink-400">
-        <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-        <span>
-          Dit overzicht kijkt alleen mee. Niets bereikt een klant, een freelancer of de bank zonder dat
-          je daar zelf op <strong className="font-semibold text-ink-600">Versturen</strong> of{" "}
-          <strong className="font-semibold text-ink-600">SEPA-batch</strong> klikt. De oude weg blijft
-          bestaan onder{" "}
-          <Link href="/facturatie/week-verwerken" className="font-semibold text-ink-600 underline underline-offset-2">
-            Week verwerken (oud)
-          </Link>
-          .
-        </span>
+      {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} echt={echt} />}
+      {gekozen === "uitzonderingen" && <LijstControleren rijen={controle} weekKey={week.key} echt={echt} opgepakt={echt ? {} : TEST_OPGEPAKT} />}
+      {gekozen === "versturen" && <LijstVersturen concepten={concepten} standen={standen} echt={echt} />}
+      {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} />}
+
+      <p className="text-xs text-ink-400">
+        Alles blijft handmatig aan te passen: elke regel openen, uren of bedrag wijzigen, toch goedkeuren met notitie. Elke
+        wijziging komt in de logregel. Niets gaat naar een klant, ZZP&apos;er of de bank zonder dat jij erop klikt.
       </p>
     </div>
   );
