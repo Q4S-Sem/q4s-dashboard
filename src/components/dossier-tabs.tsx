@@ -36,7 +36,7 @@ export function FolderTabBar({
   return (
     <nav
       aria-label={label}
-      className="flex items-end gap-1 overflow-x-auto overflow-y-hidden pb-px shadow-[inset_0_-1px_0_var(--color-ink-200)] [&>*]:py-3.5"
+      className="flex items-end gap-1 overflow-x-auto overflow-y-hidden"
     >
       {children}
     </nav>
@@ -57,13 +57,13 @@ function TabInner({
 }) {
   return (
     <>
-      <span className={active ? "text-brand-600" : "text-ink-400"}>{icon}</span>
+      <span className={active ? "text-ink-900" : "text-ink-400"}>{icon}</span>
       {label}
       {count ? (
         <span
           className={cn(
-            "rounded-sm px-1.5 py-0.5 text-[11px] font-semibold tabular-nums",
-            active ? "bg-brand-50 text-brand-700" : "bg-ink-100 text-ink-500",
+            "rounded-full bg-ink-100 px-1.5 text-[11px] font-semibold tabular-nums",
+            active ? "text-ink-900" : "text-ink-500",
           )}
         >
           {count}

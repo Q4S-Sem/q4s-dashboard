@@ -76,10 +76,10 @@ export function segmentVariants(active: boolean, className?: string) {
  */
 export function mapTabVariants(active: boolean) {
   return cn(
-    "-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-3 py-2.5 text-[13px] font-semibold transition-colors",
+    "-mb-px inline-flex shrink-0 items-center gap-2 border-b-2 px-2.5 py-2.5 text-[13px] font-semibold transition-colors",
     active
-      ? "border-brand-600 text-brand-700 [&_svg]:text-brand-600"
-      : "border-transparent text-ink-500 hover:border-ink-300 hover:text-ink-900",
+      ? "border-ink-900 text-ink-900 [&_svg]:text-ink-900"
+      : "border-transparent text-ink-500 hover:text-ink-900",
   );
 }
 
