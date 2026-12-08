@@ -39,6 +39,13 @@ verzonden → betalingsherinneringen.
 ### A6. Boekhouding (SnelStart)
 **Nu:** koppeling gebouwd maar uit (geen sleutels). Handmatige "Naar SnelStart"-knop per factuur.
 
+### Stand v2 (8 dec 2026) — Facturatie nieuw gebouwd
+Facturatie is in v2 teruggebracht naar 5 pagina's: **Deze week** (Binnen → Controleren → Versturen →
+Betalen), **Facturen** (verkoop + inkoop + bonnetjes), **Openstaand**, **Afspraken**, **Cijfers**, plus de
+controlepagina per week (urenstaat ↔ factuur ↔ contract, "wat er niet klopt" met bron). Spec:
+`docs/superpowers/specs/2026-12-08-facturatie-nieuw-design.md`. Nog terug te brengen bij livegang:
+bonnetjes-intake/toewijzen, bulk-goedkeuren en SEPA-download (acties bestaan, knoppen staan op "nog niet").
+
 ## B. Recruitment
 
 ### B1. Kandidaat komt binnen
