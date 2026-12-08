@@ -24,10 +24,11 @@ import { buttonVariants } from "./ui/button";
 import type { Notifications } from "@/lib/notifications";
 
 // ---------------------------------------------------------------------------
-// App-schil (v2): GEEN zijbalk meer. Eén strakke bovenbalk:
-//   [Q4S] / [app-kiezer ▾]  ……  [+ Nieuw] [AI] [meldingen] [account]
-// en binnen een app daaronder de pagina's van die app als tabs (horizontaal
-// scrollend op een telefoon). De inhoud krijgt zo de volle breedte.
+// App-schil (v2).
+//   Startscherm (geen app): één bovenbalk [Q4S] …… [+ Nieuw] [AI] [meldingen] [account].
+//   Binnen een app (≥900px): ZIJBALK links op het grijze canvas — logo, app-kiezer,
+//   + Nieuw, de pagina's van die app, onderaan "Alle apps" — en de inhoud in een
+//   zwevend wit paneel. Onder 900px: geen zijbalk, de pagina's als tabs bovenaan.
 // ---------------------------------------------------------------------------
 
 const MENU =
@@ -171,6 +172,44 @@ function AppTabs({ hub, badges, access }: { hub: NavHub; badges?: Record<string,
   );
 }
 
+/** De pagina's van de huidige app onder elkaar (zijbalk); groepen krijgen hun eigen kopje. */
+function AppMenu({ hub, badges, access }: { hub: NavHub; badges?: Record<string, number>; access: UserAccess | null }) {
+  const pathname = usePathname();
+  const actief = actiefItem(pathname, hub);
+  const items = visibleItems(hub, access).filter((it) => !it.hidden);
+  return (
+    <nav aria-label={`Pagina's in ${hub.label}`} className="flex flex-col gap-0.5">
+      {items.map((item, i) => {
+        const aan = item.href === actief?.href;
+        const Icon = item.icon;
+        const count = item.badge ? (badges?.[item.badge] ?? 0) : 0;
+        const kop = i === 0 ? hub.label : item.section !== items[i - 1].section ? item.section : null;
+        return (
+          <div key={item.href}>
+            {kop && (
+              <p className="px-2.5 pb-1 pt-3 text-[11px] font-semibold uppercase tracking-[0.06em] text-ink-400">{kop}</p>
+            )}
+            <Link
+              href={item.href}
+              aria-current={aan ? "page" : undefined}
+              className={cn(
+                "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[13.5px] font-medium transition-colors",
+                aan ? "bg-white text-ink-900 shadow-[0_0_0_1px_var(--color-ink-200)]" : "text-ink-600 hover:bg-ink-100 hover:text-ink-900",
+              )}
+            >
+              <Icon className={cn("h-[17px] w-[17px] shrink-0", aan ? "text-brand-600" : "text-ink-400")} />
+              <span className="min-w-0 flex-1 truncate">{item.label}</span>
+              {count > 0 && (
+                <span className="rounded-full bg-brand-50 px-1.5 text-[11px] font-semibold tabular-nums text-brand-700">{count}</span>
+              )}
+            </Link>
+          </div>
+        );
+      })}
+    </nav>
+  );
+}
+
 /**
  * De bestaande "nieuw"-routes op één plek. Bewust alleen routes die al bestaan:
  * de knop is een snelkoppeling, geen nieuwe functie. Wat een gebruiker niet mag
@@ -185,7 +224,7 @@ const NIEUW_ITEMS: { href: string; label: string; ico: AppIconName }[] = [
   { href: "/klanten/nieuw", label: "Klant", ico: "building" },
 ];
 
-function NieuwKnop({ access }: { access: UserAccess | null }) {
+function NieuwKnop({ access, breed }: { access: UserAccess | null; breed?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useSluitBuiten(open, () => setOpen(false));
   const items = NIEUW_ITEMS.filter((it) => canAccessPath(it.href, access));
@@ -198,12 +237,12 @@ function NieuwKnop({ access }: { access: UserAccess | null }) {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Nieuw"
-        className={buttonVariants({ size: "sm", className: "rounded-full px-3 sm:px-3.5" })}
+        className={buttonVariants({ size: "sm", className: breed ? "w-full" : "rounded-full px-3 sm:px-3.5" })}
       >
-        <Plus className="h-4 w-4" /> <span className="hidden sm:inline">Nieuw</span>
+        <Plus className="h-4 w-4" /> <span className={breed ? undefined : "hidden sm:inline"}>Nieuw</span>
       </button>
       {open && (
-        <div role="menu" className={cn(MENU, "right-0 w-64")}>
+        <div role="menu" className={cn(MENU, breed ? "left-0 w-64" : "right-0 w-64")}>
           {items.map((it) => (
             <Link key={it.href} href={it.href} role="menuitem" onClick={() => setOpen(false)} className={cn(MENU_ITEM, "group p-1.5")}>
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-ink-100 bg-white">
@@ -309,6 +348,63 @@ export function AppShell({
   const rawHub = hubForPath(pathname);
   // Geen toegang tot deze hub → geen tabs (de server-guard stuurt toch al weg).
   const hub = rawHub && (access === null || hubs.some((h) => h.href === rawHub.href)) ? rawHub : null;
+
+  if (hub) {
+    const actief = actiefItem(pathname, hub);
+    return (
+      <div className="q4s-werkbank min-h-screen bg-canvas min-[900px]:grid min-[900px]:grid-cols-[236px_minmax(0,1fr)]">
+        {/* Zijbalk op het canvas: alleen de pagina's van deze app. */}
+        <aside className="no-print sticky top-0 hidden h-screen flex-col gap-1 px-2.5 py-3 min-[900px]:flex">
+          <div className="px-1.5 pb-2">
+            <Merk />
+          </div>
+          <div className="rounded-lg border border-ink-200 bg-white">
+            <AppKiezer hub={hub} hubs={hubs} />
+          </div>
+          <div className="mt-2">
+            <NieuwKnop access={access} breed />
+          </div>
+          <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
+            <AppMenu hub={hub} badges={badges} access={access} />
+          </div>
+          <Link href="/" className="flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[12.5px] font-medium text-ink-500 hover:bg-ink-100 hover:text-ink-900">
+            <LayoutGrid className="h-4 w-4" /> Alle apps
+          </Link>
+        </aside>
+
+        <div className="q4s-paneel-wrap min-w-0 min-[900px]:py-2.5 min-[900px]:pr-2.5">
+          <div className="q4s-paneel min-h-screen bg-white min-[900px]:min-h-[calc(100vh-20px)] min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-ink-200">
+            <header className="no-print sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-ink-100 bg-white px-3 sm:gap-3 sm:px-5 min-[900px]:rounded-t-xl">
+              <div className="min-[900px]:hidden">
+                <AppKiezer hub={hub} hubs={hubs} />
+              </div>
+              <p className="hidden min-w-0 truncate text-[13px] text-ink-500 min-[900px]:block">
+                {hub.label}
+                {actief && (
+                  <>
+                    {" "}
+                    <span className="text-ink-300">›</span> <span className="font-semibold text-ink-900">{actief.label}</span>
+                  </>
+                )}
+              </p>
+              <div className="ml-auto flex items-center gap-1 sm:gap-2">
+                <div className="min-[900px]:hidden">
+                  <NieuwKnop access={access} />
+                </div>
+                <TopActies notifications={notifications} user={user} />
+              </div>
+            </header>
+            <div className="no-print border-b border-ink-100 min-[900px]:hidden">
+              <AppTabs hub={hub} badges={badges} access={access} />
+            </div>
+            <main className="w-full px-4 py-6 sm:px-6 lg:px-8">{children}</main>
+          </div>
+        </div>
+
+        <AskAi />
+      </div>
+    );
+  }
 
   return (
     <div className="q4s-werkbank min-h-screen bg-canvas">
