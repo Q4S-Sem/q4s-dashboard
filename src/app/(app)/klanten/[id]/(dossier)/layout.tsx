@@ -9,7 +9,7 @@ import { ConfirmSubmit } from "@/components/confirm-submit";
 import { DossierTabs } from "@/components/dossier-tabs";
 import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
 import { NogNiet } from "@/app/(app)/facturatie/TestBron";
-import { domein } from "@/lib/klanten-lijst";
+import { domein } from "@/lib/lijst";
 import { db } from "@/lib/db";
 import { deleteClient } from "../../actions";
 import { getClient, getDossierCounts } from "./data";

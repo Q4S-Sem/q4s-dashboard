@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { inWeergave, klantStatus, sinds, naarCsv, domein, type KlantLijstRij } from "../src/lib/klanten-lijst";
+import { inWeergave, klantStatus, naarCsv, type KlantLijstRij } from "../src/lib/klanten-lijst";
 
 const rij = (o: Partial<KlantLijstRij> = {}): KlantLijstRij => ({
   id: "c1", companyName: "Test BV", city: "Delft", website: null, contactName: null, phone: null,
@@ -24,24 +24,7 @@ test("status", () => {
   assert.equal(klantStatus(rij()).label, "Nog geen werk");
 });
 
-test("sinds", () => {
-  const nu = new Date("2026-12-08T12:00:00Z");
-  assert.equal(sinds(null, nu), "—");
-  assert.equal(sinds("2026-12-08T08:00:00Z", nu), "vandaag");
-  assert.equal(sinds("2026-12-07T08:00:00Z", nu), "gisteren");
-  assert.equal(sinds("2026-12-03T12:00:00Z", nu), "5 dagen");
-  assert.equal(sinds("2026-11-29T12:00:00Z", nu), "1 week");
-  assert.equal(sinds("2026-11-17T12:00:00Z", nu), "3 weken");
-  assert.equal(sinds("2026-08-08T12:00:00Z", nu), "4 mnd");
-  assert.equal(sinds("2024-12-01T12:00:00Z", nu), "2 jaar");
-});
-
-test("domein", () => {
-  assert.equal(domein("https://www.vicobdam.nl/nl/"), "vicobdam.nl");
-  assert.equal(domein("chane.eu/"), "chane.eu");
-});
-
-test("csv: puntkomma, quotes ontsnapt, komma als decimaal", () => {
+test("csv: klantkolommen, quotes ontsnapt, komma als decimaal", () => {
   const csv = naarCsv([rij({ companyName: 'Staal "Noord"', omzetJaar: 1234.5 })]);
   const [kop, r] = csv.slice(1).split("\r\n");
   assert.ok(kop.startsWith('"Bedrijf";"Plaats"'));

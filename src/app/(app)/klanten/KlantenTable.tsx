@@ -9,7 +9,8 @@ import {
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
-import { WEERGAVEN, inWeergave, klantStatus, sinds, naarCsv, domein, type KlantLijstRij, type Weergave } from "@/lib/klanten-lijst";
+import { sinds, domein, downloadCsv } from "@/lib/lijst";
+import { WEERGAVEN, inWeergave, klantStatus, naarCsv, type KlantLijstRij, type Weergave } from "@/lib/klanten-lijst";
 
 type Sleutel = "companyName" | "city" | "omzetJaar" | "openstaand" | "laatsteContact";
 const KOLOMMEN: { k: Sleutel; label: string; rechts?: boolean }[] = [
@@ -29,10 +30,7 @@ function geld(n: number) {
 }
 
 function download(rijen: KlantLijstRij[]) {
-  const url = URL.createObjectURL(new Blob([naarCsv(rijen)], { type: "text/csv;charset=utf-8" }));
-  const a = Object.assign(document.createElement("a"), { href: url, download: "klanten.csv" });
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(naarCsv(rijen), "klanten.csv");
 }
 
 /** Klantenlijst v2: weergaven, zoeken, sorteren, selecteren + export, klik = snel-paneel. */

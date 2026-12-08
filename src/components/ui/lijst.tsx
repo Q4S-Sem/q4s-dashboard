@@ -1,4 +1,7 @@
-import { cn } from "@/lib/utils";
+import Link from "next/link";
+import { ArrowRight } from "lucide-react";
+import { cn, formatDate } from "@/lib/utils";
+import { sinds, type Toon } from "@/lib/lijst";
 
 // Bouwstenen van de v2-lijsten en -dossiers (zie mockups/lijst-en-dossier.html).
 
@@ -25,13 +28,14 @@ export function Initiaal({ naam, groot, className }: { naam: string; groot?: boo
   );
 }
 
-const PIL = {
+const PIL: Record<Toon, string> = {
   groen: "bg-emerald-50 text-emerald-700",
   amber: "bg-amber-50 text-amber-700",
+  rood: "bg-red-50 text-red-700",
   grijs: "px-0 text-ink-400",
-} as const;
+};
 
-export function Pil({ toon, children }: { toon: keyof typeof PIL; children: React.ReactNode }) {
+export function Pil({ toon, children }: { toon: Toon; children: React.ReactNode }) {
   return (
     <span className={cn("inline-flex h-[22px] items-center gap-1.5 whitespace-nowrap rounded-full px-2 text-[12px] font-semibold", PIL[toon])}>
       <span className="h-1.5 w-1.5 rounded-full bg-current" />
@@ -69,6 +73,86 @@ export function Weergaven<T extends string>({
         </button>
       ))}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Bouwstenen van de dossier-overzichten: de KPI-strook, een sectie met kop en
+// doorklik, de tijdlijn en de klassen van de kleine tabellen daarin.
+// ---------------------------------------------------------------------------
+
+/** Eén cijfer in de KPI-strook. `leeg` maakt een nul lichtgrijs. */
+export function Kpi({ label, waarde, sub, leeg }: { label: string; waarde: string; sub?: string; leeg?: boolean }) {
+  return (
+    <div className="min-w-0 bg-white px-4 py-3.5">
+      <div className="text-[12px] font-semibold text-ink-500">{label}</div>
+      <div className={cn("mt-1 truncate text-[20px] font-bold tracking-[-0.02em] tabular-nums", leeg ? "text-ink-300" : "text-ink-900")}>
+        {waarde}
+      </div>
+      {sub && <div className="mt-0.5 truncate text-[12px] text-ink-400">{sub}</div>}
+    </div>
+  );
+}
+
+/** De strook om de KPI's heen — de scheidingslijntjes zijn `gap-px` op grijs. */
+export function KpiStrook({ children }: { children: React.ReactNode }) {
+  return (
+    <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-ink-200 bg-ink-200 lg:grid-cols-4">
+      {children}
+    </div>
+  );
+}
+
+/** Eén blok op een dossier-overzicht: kop met aantal en eventueel een doorklik. */
+export function Sectie({
+  titel,
+  aantal,
+  link,
+  children,
+}: {
+  titel: string;
+  aantal?: number;
+  link?: { href: string; label: string };
+  children: React.ReactNode;
+}) {
+  return (
+    <section>
+      <h3 className="mb-2.5 flex items-center gap-2 text-[14px] font-bold text-ink-900">
+        {titel}
+        {aantal !== undefined && <span className="font-semibold text-ink-400">{aantal}</span>}
+        {link && (
+          <Link href={link.href} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
+            {link.label} <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
+      </h3>
+      {children}
+    </section>
+  );
+}
+
+/** Kop-, cel- en tabelklassen van de kleine tabellen in een sectie. */
+export const SECTIE_TH = "h-9 border-b border-ink-200 px-3 text-left text-[11.5px] font-semibold whitespace-nowrap text-ink-500";
+export const SECTIE_TD = "h-[42px] border-b border-ink-100 px-3 whitespace-nowrap";
+export const SECTIE_TABEL = "w-full border-separate border-spacing-0 text-[13.5px] [&_tr:last-child>td]:border-b-0";
+
+export type TijdlijnItem = { id: string; icoon: React.ReactNode; tekst: string; wanneer: Date };
+
+/** Wat er gebeurd is, nieuwste eerst, met een lijntje tussen de stippen. */
+export function Tijdlijn({ items }: { items: TijdlijnItem[] }) {
+  return (
+    <ol>
+      {items.map((t, i) => (
+        <li key={t.id} className="relative grid grid-cols-[28px_minmax(0,1fr)_auto] gap-2.5 py-2.5">
+          {i < items.length - 1 && <span aria-hidden className="absolute top-9 -bottom-1 left-[13px] w-px bg-ink-200" />}
+          <span className="grid h-7 w-7 place-items-center rounded-full bg-ink-100 text-ink-500 [&_svg]:h-3.5 [&_svg]:w-3.5">{t.icoon}</span>
+          <p className="pt-1 text-[13px] text-ink-700 [overflow-wrap:anywhere]">{t.tekst}</p>
+          <span className="pt-1 text-[12px] whitespace-nowrap text-ink-400" title={formatDate(t.wanneer)}>
+            {sinds(t.wanneer.toISOString())}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

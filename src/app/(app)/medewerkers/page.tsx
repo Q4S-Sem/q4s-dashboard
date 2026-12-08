@@ -1,144 +1,124 @@
 import Link from "next/link";
 import { IdCard, Plus } from "lucide-react";
 import { db } from "@/lib/db";
-import { Avatar } from "@/components/ui/avatar";
-import { round2, formatCurrency } from "@/lib/utils";
-import { PageHeader } from "@/components/ui/page-header";
+import { round2 } from "@/lib/utils";
+import { certStatus } from "@/lib/evaluaties";
 import { EmptyState } from "@/components/ui/empty-state";
 import { buttonVariants } from "@/components/ui/button";
-import { StatusBadge } from "@/components/ui/badge";
-import { Card } from "@/components/ui/card";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { EMPLOYEE_DEPARTMENTS, EMPLOYEE_EMPLOYMENT_TYPES } from "@/lib/domain";
+import type { MedewerkerLijstRij } from "@/lib/medewerkers-lijst";
+import { MedewerkersTable } from "./MedewerkersTable";
 
 export const metadata = { title: "Medewerkers" };
 export const dynamic = "force-dynamic";
+
+const max = (...d: (Date | null | undefined)[]) =>
+  d.reduce<Date | null>((m, x) => (x && (!m || x > m) ? x : m), null);
 
 export default async function MedewerkersPage({
   searchParams,
 }: {
   searchParams: Promise<{ error?: string }>;
 }) {
-  const sp = await searchParams;
-  const year = new Date().getFullYear();
-  const yearStart = new Date(year, 0, 1);
-  const yearEnd = new Date(year + 1, 0, 1);
+  const { error } = await searchParams;
+  const nu = new Date();
+  const jaar = nu.getFullYear();
+  const jaarStart = new Date(jaar, 0, 1);
+  const jaarEind = new Date(jaar + 1, 0, 1);
 
-  const employees = await db.employee.findMany({
-    orderBy: [{ active: "desc" }, { firstName: "asc" }],
-    include: {
-      leaves: { where: { startDate: { gte: yearStart, lt: yearEnd } } },
-      bonuses: { where: { date: { gte: yearStart, lt: yearEnd } } },
-      reviews: { where: { year } },
-    },
-  });
+  const [employees, laatsteNotitie] = await Promise.all([
+    db.employee.findMany({
+      orderBy: [{ active: "desc" }, { firstName: "asc" }],
+      select: {
+        id: true, firstName: true, lastName: true, jobTitle: true, department: true,
+        employmentType: true, email: true, phone: true, active: true, startDate: true,
+        endDate: true, hoursPerWeek: true, vacationDaysPerYear: true,
+        leaves: { where: { startDate: { gte: jaarStart, lt: jaarEind } }, select: { type: true, days: true } },
+        bonuses: { where: { date: { gte: jaarStart, lt: jaarEind } }, select: { amount: true } },
+        reviews: { where: { year: jaar }, select: { scorePct: true } },
+        documents: { orderBy: { createdAt: "desc" }, select: { category: true, expiryDate: true, createdAt: true } },
+        worklogs: { orderBy: { weekStart: "desc" }, take: 1, select: { weekStart: true } },
+        detachering: {
+          select: {
+            placements: {
+              orderBy: { startDate: "desc" },
+              select: { id: true, title: true, status: true, startDate: true, client: { select: { companyName: true } } },
+            },
+          },
+        },
+      },
+    }),
+    db.activity.groupBy({ by: ["entityId"], _max: { createdAt: true }, where: { entityType: "employee" } }),
+  ]);
 
-  const rows = employees.map((m) => {
-    const vakantieTaken = round2(
-      m.leaves.filter((l) => l.type === "VAKANTIE").reduce((s, l) => s + l.days, 0),
-    );
-    const bonusYear = round2(m.bonuses.reduce((s, b) => s + b.amount, 0));
-    const reviewPct = m.reviews[0]?.scorePct ?? null;
-    return { m, vakantieTaken, bonusYear, reviewPct };
+  const notitieMap = new Map(laatsteNotitie.map((r) => [r.entityId, r._max.createdAt]));
+
+  const rijen: MedewerkerLijstRij[] = employees.map((m) => {
+    const plaatsingen = m.detachering?.placements ?? [];
+    const lopend = plaatsingen.filter((p) => p.status === "ACTIVE");
+    // Alleen diploma's/certificaten hebben een geldigheid; de rest telt mee in het totaal.
+    const certs = m.documents.filter((d) => d.category === "DIPLOMA");
+    const status = certs.map((d) => certStatus(d.expiryDate, nu));
+    return {
+      id: m.id,
+      naam: `${m.firstName} ${m.lastName}`.trim(),
+      jobTitle: m.jobTitle,
+      department: m.department,
+      employmentType: m.employmentType,
+      email: m.email,
+      phone: m.phone,
+      actief: m.active,
+      inDienst: m.startDate?.toISOString() ?? null,
+      uitDienst: m.endDate?.toISOString() ?? null,
+      urenPerWeek: round2(m.hoursPerWeek),
+      lopend: lopend.map((p) => ({
+        id: p.id,
+        klant: p.client?.companyName ?? null,
+        functie: p.title,
+        sinds: p.startDate.toISOString(),
+      })),
+      detacheringen: plaatsingen.length,
+      docs: {
+        totaal: m.documents.length,
+        geldig: status.filter((s) => s === "valid").length,
+        bijna: status.filter((s) => s === "expiring").length,
+        verlopen: status.filter((s) => s === "expired").length,
+      },
+      vakantieTaken: round2(m.leaves.filter((l) => l.type === "VAKANTIE").reduce((s, l) => s + l.days, 0)),
+      vakantieRecht: round2(m.vacationDaysPerYear),
+      bonusJaar: round2(m.bonuses.reduce((s, b) => s + b.amount, 0)),
+      beoordeling: m.reviews[0]?.scorePct ?? null,
+      laatsteActiviteit:
+        max(
+          notitieMap.get(m.id),
+          m.worklogs[0]?.weekStart,
+          m.documents[0]?.createdAt,
+          lopend[0]?.startDate,
+        )?.toISOString() ?? null,
+    };
   });
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Medewerkers"
-        description="Het eigen Q4S-team: personeelsdossier, opgenomen verlof, bonussen en de eindejaarsbeoordeling."
-        actions={
-          <Link href="/medewerkers/nieuw" className={buttonVariants()}>
-            <Plus className="h-4 w-4" /> Nieuwe medewerker
-          </Link>
-        }
-      />
-
-      {sp.error === "in-use" && (
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
+      {error === "in-use" && (
+        <p className="mx-6 mt-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">
           Deze medewerker kan op dit moment niet verwijderd worden.
         </p>
       )}
-
-      {employees.length === 0 ? (
-        <EmptyState
-          icon={<IdCard className="h-6 w-6" />}
-          title="Nog geen medewerkers"
-          description="Voeg het eigen Q4S-team toe om verlof, bonussen en beoordelingen bij te houden."
-          action={
-            <Link href="/medewerkers/nieuw" className={buttonVariants()}>
-              <Plus className="h-4 w-4" /> Nieuwe medewerker
-            </Link>
-          }
-        />
+      {rijen.length === 0 ? (
+        <div className="p-6">
+          <EmptyState
+            icon={<IdCard className="h-6 w-6" />}
+            title="Nog geen medewerkers"
+            description="Voeg het eigen Q4S-team toe om verlof, bonussen en beoordelingen bij te houden."
+            action={
+              <Link href="/medewerkers/nieuw" className={buttonVariants()}>
+                <Plus className="h-4 w-4" /> Nieuwe medewerker
+              </Link>
+            }
+          />
+        </div>
       ) : (
-        <Card>
-          <Table>
-            <THead>
-              <TR className="hover:bg-transparent">
-                <TH>Medewerker</TH>
-                <TH>Afdeling</TH>
-                <TH>Dienstverband</TH>
-                <TH>Vakantie {year}</TH>
-                <TH className="text-right">Bonus {year}</TH>
-                <TH className="text-right">Beoordeling</TH>
-              </TR>
-            </THead>
-            <TBody>
-              {rows.map(({ m, vakantieTaken, bonusYear, reviewPct }) => {
-                const pct =
-                  m.vacationDaysPerYear > 0
-                    ? Math.min(100, (vakantieTaken / m.vacationDaysPerYear) * 100)
-                    : 0;
-                return (
-                  <TR
-                    key={m.id}
-                    className={`relative cursor-pointer ${m.active ? "" : "opacity-60"}`}
-                  >
-                    <TD>
-                      <div className="flex items-center gap-3">
-                        <Avatar name={`${m.firstName} ${m.lastName}`} size="sm" />
-                        <div className="min-w-0">
-                          <Link
-                            href={`/medewerkers/${m.id}`}
-                            className="font-medium text-ink-900 after:absolute after:inset-0 hover:text-emerald-700"
-                          >
-                            {m.firstName} {m.lastName}
-                          </Link>
-                          {m.jobTitle && (
-                            <div className="truncate text-xs text-ink-400">{m.jobTitle}</div>
-                          )}
-                        </div>
-                      </div>
-                    </TD>
-                    <TD>
-                      <StatusBadge options={EMPLOYEE_DEPARTMENTS} value={m.department} />
-                    </TD>
-                    <TD>
-                      <StatusBadge options={EMPLOYEE_EMPLOYMENT_TYPES} value={m.employmentType} />
-                    </TD>
-                    <TD>
-                      <div className="flex items-center gap-2">
-                        <div className="h-1.5 w-20 overflow-hidden rounded-full bg-ink-100">
-                          <div className="h-full rounded-full bg-emerald-500" style={{ width: `${pct}%` }} />
-                        </div>
-                        <span className="whitespace-nowrap text-xs tabular-nums text-ink-500">
-                          {vakantieTaken}/{round2(m.vacationDaysPerYear)} dgn
-                        </span>
-                      </div>
-                    </TD>
-                    <TD className="text-right tabular-nums text-ink-700">
-                      {bonusYear > 0 ? formatCurrency(bonusYear) : "—"}
-                    </TD>
-                    <TD className="text-right tabular-nums font-medium text-ink-900">
-                      {reviewPct != null ? `${Math.round(reviewPct)}%` : <span className="text-ink-300">—</span>}
-                    </TD>
-                  </TR>
-                );
-              })}
-            </TBody>
-          </Table>
-        </Card>
+        <MedewerkersTable medewerkers={rijen} jaar={jaar} />
       )}
     </div>
   );
