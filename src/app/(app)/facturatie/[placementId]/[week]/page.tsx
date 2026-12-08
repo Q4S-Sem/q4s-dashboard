@@ -13,6 +13,8 @@ import { db } from "@/lib/db";
 import { weekSlotVanDatum } from "@/lib/week-koppeling";
 import { StapUpload } from "./StapUpload";
 import type { Check as Controle, CheckGroup } from "@/lib/facturatie-checks";
+import { bronVanCheck } from "@/lib/facturatie-flow";
+import { Textarea } from "@/components/ui/field";
 import { cn, formatCurrency, formatHours } from "@/lib/utils";
 import { CorrectieFormulier } from "./CorrectieFormulier";
 import { DossierDocument } from "./DossierDocument";
@@ -136,6 +138,15 @@ export default async function DossierPage({
             <p className="truncate text-xs text-ink-400">
               {[row.klantNaam ?? "geen klant", `${dossier.week.label} · ${dossier.week.bereik}`].join(" · ")}
             </p>
+            {fase === "controle" && (
+              <p className="text-xs font-semibold tabular-nums">
+                <span className={fouten.length ? "text-red-600" : "text-ink-400"}>{fouten.length === 1 ? "1 fout" : `${fouten.length} fouten`}</span>
+                <span className="text-ink-300"> · </span>
+                <span className={letOp.length ? "text-amber-600" : "text-ink-400"}>{letOp.length} let op</span>
+                <span className="text-ink-300"> · </span>
+                <span className="text-emerald-700">{checks.length - nietOk.length} in orde</span>
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-1.5">
             <Badge color={row.isZZP ? "slate" : "blue"}>{row.isZZP ? "ZZP" : "In dienst"}</Badge>
@@ -146,32 +157,7 @@ export default async function DossierPage({
           <FaseBalk fase={fase} basis={`/facturatie/${placementId}/${wk}`} controleKan={documentenBinnen || row.vastgelegd} />
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {fase === "controle" && !row.vastgelegd && voorFreelancer.length > 0 && (
-              <Link
-                href={`/facturatie/${placementId}/${wk}/mail`}
-                className={buttonVariants({ variant: "danger", size: "sm" })}
-                title="Mail de freelancer wat er niet klopt en vraag om een correctie of uitleg"
-              >
-                <Mail className="h-3.5 w-3.5" /> Mail {row.naam.split(" ")[0]}
-              </Link>
-            )}
             <div className={ICOON_GROEP}>
-              {row.inboxId && !row.vastgelegd && (
-                <form action={row.wachtkamerSinds ? uitWachtkamer : naarWachtkamer}>
-                  <input type="hidden" name="placementId" value={placementId} />
-                  <input type="hidden" name="week" value={wk} />
-                  <input type="hidden" name="inboxId" value={row.inboxId} />
-                  <input type="hidden" name="reden" value={fouten[0]?.title ?? letOp[0]?.title ?? "wacht op een reactie van de freelancer"} />
-                  <button
-                    type="submit"
-                    className={cn(ICOON_KNOP, row.wachtkamerSinds && "text-amber-600")}
-                    title={row.wachtkamerSinds ? "Uit de wachtkamer halen" : "In de wachtkamer zetten"}
-                    aria-label={row.wachtkamerSinds ? "Uit wachtkamer" : "Wachtkamer"}
-                  >
-                    {row.wachtkamerSinds ? <PlayCircle /> : <PauseCircle />}
-                  </button>
-                </form>
-              )}
               <ConfirmSubmit
                 action={verwijderEnOpnieuw}
                 trigger="icon"
@@ -194,23 +180,61 @@ export default async function DossierPage({
               </Link>
             )}
             {fase === "controle" && !row.vastgelegd && (
-              <form action={akkoordNaarVerkoopfactuur} className="flex items-center gap-2">
-                <input type="hidden" name="placementId" value={placementId} />
-                <input type="hidden" name="week" value={wk} />
-                {/* Eén klik: de openstaande controles worden geaccepteerd en vastgelegd (wie + welke). */}
-                {openFouten && !blokkade && (
-                  <input type="hidden" name="reden" value={`Controles geaccepteerd: ${fouten.map((c) => c.title).join(", ")}`} />
+              /* Vier vaste knoppen, even breed en altijd op dezelfde plek (uitlijnregel). */
+              <div className="grid w-full grid-cols-2 gap-2 sm:w-auto sm:grid-cols-4 [&>*]:w-full [&_button]:w-full [&>*]:justify-center">
+                {voorFreelancer.length > 0 ? (
+                  <Link
+                    href={`/facturatie/${placementId}/${wk}/mail`}
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                    title="Mail de freelancer wat er niet klopt en vraag om een correctie of uitleg"
+                  >
+                    <Mail className="h-3.5 w-3.5" /> Mail {row.naam.split(" ")[0]}
+                  </Link>
+                ) : (
+                  <span aria-disabled="true" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-40")} title="Niets dat de freelancer moet rechtzetten">
+                    <Mail className="h-3.5 w-3.5" /> Mailen
+                  </span>
                 )}
-                <SubmitButton
-                  size="sm"
-                  variant="success"
-                  disabled={Boolean(blokkade)}
-                  pendingLabel="Verwerken…"
-                  title={blokkade ?? "Inkoop goedkeuren, verkoopfactuur maken en terug naar Week verwerken"}
-                >
-                  <Check className="h-3.5 w-3.5" /> {openFouten ? "Controles accepteren & akkoord" : "Akkoord"}
-                </SubmitButton>
-              </form>
+                {row.inboxId ? (
+                  <form action={row.wachtkamerSinds ? uitWachtkamer : naarWachtkamer}>
+                    <input type="hidden" name="placementId" value={placementId} />
+                    <input type="hidden" name="week" value={wk} />
+                    <input type="hidden" name="inboxId" value={row.inboxId} />
+                    <input type="hidden" name="reden" value={fouten[0]?.title ?? letOp[0]?.title ?? "wacht op een reactie van de freelancer"} />
+                    <button type="submit" className={buttonVariants({ variant: "outline", size: "sm", className: "w-full" })}>
+                      {row.wachtkamerSinds ? <PlayCircle className="h-3.5 w-3.5" /> : <PauseCircle className="h-3.5 w-3.5" />}
+                      {row.wachtkamerSinds ? "Uit wacht" : "Op wacht"}
+                    </button>
+                  </form>
+                ) : (
+                  <span aria-disabled="true" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-40")}>
+                    <PauseCircle className="h-3.5 w-3.5" /> Op wacht
+                  </span>
+                )}
+                <a href="#waarden" className={buttonVariants({ variant: "outline", size: "sm" })}>
+                  <PencilLine className="h-3.5 w-3.5" /> Waarden aanpassen
+                </a>
+                {openFouten ? (
+                  <a href="#goedkeuren" className={cn(buttonVariants({ variant: "primary", size: "sm" }), blokkade && "pointer-events-none opacity-40")} title={blokkade ?? "Toch goedkeuren met een verplichte notitie"}>
+                    <Check className="h-3.5 w-3.5" /> Toch goedkeuren
+                  </a>
+                ) : (
+                  <form action={akkoordNaarVerkoopfactuur}>
+                    <input type="hidden" name="placementId" value={placementId} />
+                    <input type="hidden" name="week" value={wk} />
+                    <SubmitButton
+                      size="sm"
+                      variant="success"
+                      className="w-full"
+                      disabled={Boolean(blokkade)}
+                      pendingLabel="Verwerken…"
+                      title={blokkade ?? "Inkoop goedkeuren en verkoopfactuur maken"}
+                    >
+                      <Check className="h-3.5 w-3.5" /> Akkoord
+                    </SubmitButton>
+                  </form>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -325,27 +349,29 @@ export default async function DossierPage({
               )}
             </Card>
 
-            {afwijkend.length > 0 && (
+            {comparison.length > 0 && (
               <Card className="overflow-hidden">
                 <CardHeader className="py-3">
-                  <CardTitle className="text-sm">Wat wijkt af</CardTitle>
-                  <span className="text-xs text-ink-400">urenstaat ↔ factuur ↔ contract</span>
+                  <CardTitle className="text-sm">Vergelijking</CardTitle>
+                  <span className="text-xs text-ink-400">urenstaat ↔ factuur ↔ contract · rood = klopt niet</span>
                 </CardHeader>
                 <table className="w-full border-collapse text-[13px]">
                   <thead className={TABEL_KOP}>
                     <tr>
-                      <th className="px-4 py-1.5 font-semibold">Onderdeel</th>
+                      <th className="w-8 py-1.5 pl-4" aria-label="Status" />
+                      <th className="px-4 py-1.5 font-semibold">Punt</th>
                       <th className="px-4 py-1.5 text-right font-semibold">Urenstaat</th>
                       <th className="px-4 py-1.5 text-right font-semibold">Factuur</th>
                       <th className="px-4 py-1.5 text-right font-semibold">Contract</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-ink-100">
-                    {afwijkend.map((rij) => (
+                    {comparison.map((rij) => (
                       <tr key={rij.key}>
+                        <td className="py-1.5 pl-4"><ControleIcoon level={rij.ok ? "ok" : "error"} akkoord={false} /></td>
                         <td className="px-4 py-1.5 text-ink-700">{rij.label}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-ink-700">{rij.timesheet ?? <span className="text-ink-300">—</span>}</td>
-                        <td className="bg-red-50 px-4 py-1.5 text-right font-semibold tabular-nums text-red-700">{rij.invoice ?? <span className="text-ink-300">—</span>}</td>
+                        <td className={cn("px-4 py-1.5 text-right tabular-nums", rij.ok ? "text-ink-700" : "bg-red-50 font-semibold text-red-700")}>{rij.invoice ?? <span className="text-ink-300">—</span>}</td>
                         <td className="px-4 py-1.5 text-right tabular-nums text-ink-500">{rij.contract ?? <span className="text-ink-300">—</span>}</td>
                       </tr>
                     ))}
@@ -357,7 +383,7 @@ export default async function DossierPage({
             {/* Controles: alleen wat niet groen is. Geen knop per regel — één Akkoord bovenin. */}
             <Card className="overflow-hidden">
               <CardHeader className="py-3">
-                <CardTitle className="text-sm">Controles</CardTitle>
+                <CardTitle className="text-sm">Wat er niet klopt</CardTitle>
                 <span className={cn("text-xs font-semibold tabular-nums", openFouten ? "text-red-600" : letOp.length ? "text-amber-600" : "text-emerald-600")}>
                   {checks.length - nietOk.length}/{checks.length} in orde
                 </span>
@@ -368,7 +394,7 @@ export default async function DossierPage({
                 </p>
               ) : (
                 <ul className="space-y-3 px-4 pt-4 pb-4">
-                  {nietOk.map((c) => (
+                  {[...nietOk].sort((a, b) => (a.level === "error" ? 0 : 1) - (b.level === "error" ? 0 : 1)).map((c) => (
                     <li key={c.id} className="flex items-start gap-2.5">
                       <ControleIcoon level={c.level} akkoord={false} />
                       <span className="min-w-0 flex-1">
@@ -378,9 +404,25 @@ export default async function DossierPage({
                         </span>
                         <span className="block text-xs leading-snug text-ink-500">{c.detail}</span>
                       </span>
+                      <span className="shrink-0 whitespace-nowrap text-[11px] text-ink-400">bron: {bronVanCheck(c)}</span>
                     </li>
                   ))}
                 </ul>
+              )}
+              {openFouten && !blokkade && !row.vastgelegd && (
+                <form id="goedkeuren" action={akkoordNaarVerkoopfactuur} className="space-y-2 border-t border-ink-100 p-4">
+                  <input type="hidden" name="placementId" value={placementId} />
+                  <input type="hidden" name="week" value={wk} />
+                  <label className="block text-[13px] font-semibold text-ink-900" htmlFor="reden">
+                    Toch goedkeuren <span className="font-normal text-ink-400">· notitie verplicht, komt in de logregel</span>
+                  </label>
+                  <Textarea id="reden" name="reden" rows={2} required minLength={5} placeholder="Bijv. overuren telefonisch bevestigd door de klant (J. Smit)" />
+                  <div className="flex justify-end">
+                    <SubmitButton size="sm" pendingLabel="Verwerken…">
+                      <Check className="h-3.5 w-3.5" /> Toch goedkeuren
+                    </SubmitButton>
+                  </div>
+                </form>
               )}
               {accepteerReden && (
                 <p className="border-t border-amber-200 bg-amber-50/60 px-4 py-2 text-xs text-amber-900">
@@ -389,7 +431,7 @@ export default async function DossierPage({
               )}
             </Card>
 
-            <details className="group rounded-lg border border-ink-200 bg-white" open={afwijkend.length > 0 && !row.vastgelegd}>
+            <details id="waarden" className="group scroll-mt-40 rounded-lg border border-ink-200 bg-white" open={afwijkend.length > 0 && !row.vastgelegd}>
               <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-ink-900 [&::-webkit-details-marker]:hidden">
                 <PencilLine className="h-4 w-4 text-ink-400" /> Uitgelezen waarden
                 <span className="ml-auto text-xs font-normal text-ink-400">
