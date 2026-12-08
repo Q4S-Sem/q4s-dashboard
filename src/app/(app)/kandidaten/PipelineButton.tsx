@@ -7,6 +7,7 @@ import { Field, Select } from "@/components/ui/field";
 import { TextCombobox } from "@/components/ui/text-combobox";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { buttonVariants } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { emptyFormState, type FormState } from "@/lib/form";
 
 export type PipelineClient = { id: string; name: string };
@@ -25,6 +26,7 @@ export function PipelineButton({
   clients,
   vacancies,
   alleenIcoon = false,
+  className,
 }: {
   /** Alleen het pipeline-icoon (rustige lijst). */
   alleenIcoon?: boolean;
@@ -33,6 +35,8 @@ export function PipelineButton({
   candidateName: string;
   clients: PipelineClient[];
   vacancies: PipelineVacancy[];
+  /** Maat/kleur van de icoonknop bijstellen, bv. om in een rij-actiecel te passen. */
+  className?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [mounted, setMounted] = useState(false);
@@ -76,8 +80,11 @@ export function PipelineButton({
         aria-label={`${candidateName} in de pipeline zetten`}
         className={
           alleenIcoon
-            ? "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-ink-200 bg-white text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900"
-            : buttonVariants({ variant: "outline", size: "sm", className: "shrink-0" })
+            ? cn(
+                "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-ink-200 bg-white text-ink-500 transition-colors hover:bg-ink-50 hover:text-ink-900",
+                className,
+              )
+            : buttonVariants({ variant: "outline", size: "sm", className: cn("shrink-0", className) })
         }
       >
         <Kanban className="h-4 w-4" />

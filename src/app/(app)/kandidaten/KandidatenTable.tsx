@@ -31,7 +31,7 @@ type Sleutel = "naam" | "discipline" | "locatie" | "rating" | "availability" | "
 const TH = "sticky top-0 z-[1] h-9 border-b border-ink-200 bg-white px-3 text-left text-[11.5px] font-semibold whitespace-nowrap text-ink-500";
 const TD = "h-[46px] border-b border-ink-100 px-3 whitespace-nowrap";
 const ICOON = "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
-/** De telefoonknop in de rij-acties: zelfde maat en kleur als de andere iconen. */
+/** Telefoon- en pipelineknop in de rij-acties: zelfde maat en kleur als de andere iconen. */
 const TELEFOON = "h-7 w-7 border-transparent bg-transparent text-ink-500 hover:bg-ink-100 hover:text-ink-900";
 
 function waarde(r: KandidaatLijstRij, k: Sleutel): string | number {
@@ -288,6 +288,7 @@ export function KandidatenTable({
                           clients={clients}
                           vacancies={vacancies}
                           alleenIcoon
+                          className={TELEFOON}
                         />
                       )}
                       <Link href={`/kandidaten/${c.id}`} title="Dossier openen" className={ICOON}><ArrowRight /></Link>
