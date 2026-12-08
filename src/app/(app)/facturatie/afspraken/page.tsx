@@ -7,10 +7,13 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { AppIcon } from "@/components/ui/app-icon";
 import { PersoonVierkant } from "@/components/ui/persoon-vierkant";
 import { Table, TBody, TD, TH, THead, TR, RowLink } from "@/components/ui/table";
+import { ActieCel, ActieKop } from "@/components/ui/acties";
+import { ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
 import { db } from "@/lib/db";
 import {
   afspraakRegels,
   afspraakVinkjes,
+  afspraakVoorstellen,
   cadansVanKlant,
   type AfspraakGroep,
   type AfspraakPlaatsing,
@@ -20,7 +23,7 @@ import { TEST_AFSPRAKEN, type TestUrenstaat } from "@/lib/facturatie-testdata";
 import { cadansLabel, type Cadans } from "@/lib/inleverritme";
 import { computeTimesheetMoney, tariefSuffix, type TimesheetMoney } from "@/lib/toeslag";
 import { cn, formatCurrency, formatHours, formatWeekLabel } from "@/lib/utils";
-import { Actie, BronSchakelaar, TestmodusBalk } from "../TestBron";
+import { Actie, BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
 
 // ---------------------------------------------------------------------------
 // AFSPRAKEN PER PERSOON (proces A1, mockup `mockups/a1-afspraken.html`).
@@ -159,6 +162,29 @@ async function echteKaarten(gekozenId: string | undefined): Promise<Kaart[]> {
   });
 }
 
+/** Leesbare naam van een gecorrigeerd veld (TimesheetCorrection.changedJson). */
+const VELD: Record<string, string> = { dagUren: "de uren per dag", overuren: "de overuren", kilometers: "de kilometers" };
+
+/** Correcties per plaatsing (echt) → voorstellen; in Testmodus één voorbeeld. */
+async function echteVoorstellen() {
+  const rows = await db.timesheetCorrection.findMany({
+    where: { createdAt: { gte: new Date(Date.now() - 90 * 86_400_000) } },
+    select: { placementId: true, changedJson: true },
+  });
+  return afspraakVoorstellen(
+    rows.map((r) => {
+      let velden: string[] = [];
+      try {
+        const v = JSON.parse(r.changedJson ?? "[]");
+        if (Array.isArray(v)) velden = v.map(String);
+      } catch {
+        // kapotte JSON = geen velden; nooit de pagina laten vallen
+      }
+      return { placementId: r.placementId, velden };
+    }),
+  );
+}
+
 export default async function AfsprakenPage({
   searchParams,
 }: {
@@ -169,6 +195,12 @@ export default async function AfsprakenPage({
 
   const kaarten: Kaart[] = echt ? await echteKaarten(sp.p) : TEST_AFSPRAKEN;
   const gekozen = kaarten.find((k) => k.placementId === sp.p) ?? kaarten[0] ?? null;
+  const voorstellen = echt
+    ? await echteVoorstellen()
+    : kaarten[0]
+      ? [{ placementId: kaarten[0].placementId, veld: "overuren", aantal: 3 }]
+      : [];
+  const naamVan = new Map(kaarten.map((k) => [k.placementId, k.naam]));
 
   const regels = gekozen ? afspraakRegels(gekozen.plaatsing) : [];
   const vinkjes = gekozen
@@ -195,12 +227,42 @@ export default async function AfsprakenPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Afspraken per persoon"
+        title="Afspraken"
         description="Alle afspraken uit het contract op één kaart, in gewone taal. Het systeem rekent hiermee elke urenstaat na. Aanpassen doe je bij de tarieven van de plaatsing."
         actions={<BronSchakelaar basePath="/facturatie/afspraken" echt={echt} extra={{ p: sp.p }} />}
       />
 
       {!echt && <TestmodusBalk />}
+
+      {voorstellen.length > 0 && (
+        <Card className="overflow-hidden">
+          <div className="flex items-center gap-2 border-b border-ink-100 p-4">
+            <AppIcon name="cert" size={20} />
+            <h2 className="min-w-0 flex-1 text-[15px] font-semibold text-ink-900">Voorstellen</h2>
+            <Badge color="amber">{voorstellen.length}</Badge>
+          </div>
+          <Table>
+            <TBody>
+              {voorstellen.map((v) => (
+                <TR key={`${v.placementId}-${v.veld}`}>
+                  <TD className="text-[13px] text-ink-700">
+                    Bij <strong className="font-semibold text-ink-900">{naamVan.get(v.placementId) ?? "deze plaatsing"}</strong> is{" "}
+                    {VELD[v.veld] ?? v.veld} {v.aantal}× met de hand aangepast. Afspraak bijwerken zodat dit niet meer fout gaat?
+                  </TD>
+                  <ActieCel>
+                    <NogNiet title="Negeren wordt bewaard bij livegang.">Negeren</NogNiet>
+                  </ActieCel>
+                  <ActieCel>
+                    <Actie href={echt ? `/plaatsingen/${v.placementId}/tarieven` : null} variant="primary" title="De afspraak aanpassen">
+                      Afspraak maken
+                    </Actie>
+                  </ActieCel>
+                </TR>
+              ))}
+            </TBody>
+          </Table>
+        </Card>
+      )}
 
       {kaarten.length === 0 ? (
         <EmptyState
@@ -224,6 +286,8 @@ export default async function AfsprakenPage({
                 <TR>
                   <TH>Persoon</TH>
                   <TH className="hidden sm:table-cell">Ritme</TH>
+                  <TH className="hidden md:table-cell text-right">Inkoop / verkoop</TH>
+                  <TH className="hidden lg:table-cell">Betalen</TH>
                   <TH className="text-right">Marge</TH>
                 </TR>
               </THead>
@@ -248,6 +312,10 @@ export default async function AfsprakenPage({
                         </span>
                       </TD>
                       <TD className="hidden sm:table-cell">{cadansLabel(k.cadans)}</TD>
+                      <TD className="hidden md:table-cell text-right">
+                        {formatCurrency(k.plaatsing.costRate)} / {formatCurrency(k.plaatsing.chargeRate)}
+                      </TD>
+                      <TD className="hidden lg:table-cell">{k.isZZP ? `${ZZP_PAYMENT_TERM_DAYS} dagen` : "—"}</TD>
                       <TD className="text-right">
                         <Badge color={marge > 0 ? "green" : "amber"}>
                           {formatCurrency(marge)}
