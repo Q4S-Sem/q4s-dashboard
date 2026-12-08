@@ -11,7 +11,6 @@ export default async function VcuEvaluatiesPage({
   return (
     <EvaluatiesList
       type="VCU"
-      basePath="/evaluaties/vcu"
       title="VG Evaluatie"
       description="VG-evaluatieformulier (VCU): de inlener beoordeelt de uitzendkracht. Gesorteerd op kwartaal."
       sp={sp}

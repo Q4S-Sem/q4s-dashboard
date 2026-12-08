@@ -11,7 +11,6 @@ export default async function InlenerEvaluatiesPage({
   return (
     <EvaluatiesList
       type="UITZENDKRACHT"
-      basePath="/evaluaties/inlener"
       title="Inlener Evaluatie"
       description="De uitzendkracht beoordeelt de inlener en de werkplek. Gesorteerd op kwartaal."
       sp={sp}
