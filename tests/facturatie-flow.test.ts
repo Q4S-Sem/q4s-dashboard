@@ -1,6 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  afspraakVoorstellen,
+  bronVanCheck,
   afspraakRegels,
   afspraakVinkjes,
   cadansVanKlant,
@@ -473,4 +475,27 @@ test("landCode: landnamen uit de klantkaart worden een landcode", () => {
   assert.equal(landCode(null), "NL");
   // Onbekend land: laten staan, zodat de btw-controle er wél iets van zegt.
   assert.equal(landCode("Verweggistan"), "VERWEGGISTAN");
+});
+
+test("bronVanCheck: groep en bekende ids", () => {
+  assert.equal(bronVanCheck({ id: "factuur-tarief", group: "factuur" }), "contract");
+  assert.equal(bronVanCheck({ id: "factuur-overuren", group: "factuur" }), "contract");
+  assert.equal(bronVanCheck({ id: "contract-marge", group: "contract" }), "contract");
+  assert.equal(bronVanCheck({ id: "timesheet-handtekening", group: "timesheet" }), "klantprofiel");
+  assert.equal(bronVanCheck({ id: "timesheet-uren", group: "timesheet" }), "urenstaat");
+  assert.equal(bronVanCheck({ id: "factuur-po", group: "factuur" }), "factuur");
+  assert.equal(bronVanCheck({ id: "iets-nieuws", group: "match" }), "dossier");
+});
+
+test("stapStatus: lege week geeft nergens werk", () => {
+  const s = stapStatus({ inleveren: { verwacht: 0, binnen: 0 }, uitzonderingen: 0, versturen: { klaar: 0, geblokkeerd: 0 }, betalen: { open: 0, teLaat: 0 }, openstaand: { bedrag: 0, teLaat: 0 } });
+  assert.equal(eersteStap(s), null);
+});
+
+test("afspraakVoorstellen: pas vanaf 2x hetzelfde veld", () => {
+  assert.deepEqual(afspraakVoorstellen([{ placementId: "p1", velden: ["overuren"] }]), []);
+  assert.deepEqual(
+    afspraakVoorstellen([{ placementId: "p1", velden: ["overuren", "kilometers"] }, { placementId: "p1", velden: ["overuren"] }]),
+    [{ placementId: "p1", veld: "overuren", aantal: 2 }],
+  );
 });

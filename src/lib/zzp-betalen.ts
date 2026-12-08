@@ -7,6 +7,7 @@
 // ---------------------------------------------------------------------------
 
 import type { VrijgaveBucket } from "./betaalmatching";
+import { round2 } from "./utils";
 
 export type Betaalafspraak =
   | { soort: "termijn"; dagen: number; tegenhoudenBijKlantTeLaat?: boolean }
@@ -65,4 +66,18 @@ export function betaalAdvies(f: ZzpFactuur, a: Betaalafspraak, vandaag: Date): B
     return r("betalen", dag(v) < dag(vandaag) ? "Vervaldatum is verstreken." : "Vervalt binnen een week.");
   }
   return r("later", "Nog niet aan de beurt.");
+}
+
+/** De lijst "Betalen": advies per regel; alleen stap "betalen" is aan te vinken en telt mee. */
+export function teBetalen<T>(
+  rijen: readonly T[],
+  advies: (r: T) => BetaalAdvies,
+  bedrag: (r: T) => number,
+): { regels: (T & { advies: BetaalAdvies; kiesbaar: boolean })[]; aantal: number; totaal: number } {
+  const regels = rijen.map((r) => {
+    const a = advies(r);
+    return { ...r, advies: a, kiesbaar: a.stap === "betalen" };
+  });
+  const kies = regels.filter((r) => r.kiesbaar);
+  return { regels, aantal: kies.length, totaal: round2(kies.reduce((s, r) => s + bedrag(r), 0)) };
 }

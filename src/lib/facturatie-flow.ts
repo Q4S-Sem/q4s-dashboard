@@ -1,5 +1,6 @@
 import type { Cadans } from "./inleverritme";
 import type { WeekRow } from "./facturatie-week";
+import type { CheckGroup } from "./facturatie-checks";
 import type { ControlePunt, ControleStatus, VerzendInvoer } from "./verzendcontrole";
 import { isDagtarief, sideSurcharges, tariefSuffix, type SurchargeConfig } from "./toeslag";
 import { formatCurrency, formatHours, round2 } from "./utils";
@@ -673,4 +674,46 @@ export function landCode(land: string | null | undefined): string {
   if (!raw) return "NL";
   if (/^[a-z]{2}$/i.test(raw)) return raw.toUpperCase();
   return LANDEN[raw.toLowerCase()] ?? raw.toUpperCase();
+}
+
+// ===========================================================================
+// Nieuwe facturatie (v2): labels, bron per controle, voorstellen
+// ===========================================================================
+
+/** Wat er op de stappenbalk van "Deze week" staat (openstaand is een eigen pagina). */
+export const STAP_LABEL = {
+  inleveren: "Binnen",
+  uitzonderingen: "Controleren",
+  versturen: "Versturen",
+  betalen: "Betalen",
+} as const satisfies Partial<Record<StapKey, string>>;
+
+export type CheckBron = "urenstaat" | "factuur" | "contract" | "klantprofiel" | "dossier";
+
+/** Waar een controle zijn "zo hoort het" vandaan haalt — getoond naast elke fout. */
+export function bronVanCheck(c: { id: string; group: CheckGroup }): CheckBron {
+  if (c.group === "contract" || /tarief|overuren|toeslagen|marge/.test(c.id)) return "contract";
+  if (c.id === "timesheet-handtekening" || c.id === "factuur-geadresseerde") return "klantprofiel";
+  if (c.group === "timesheet") return "urenstaat";
+  if (c.group === "factuur" || c.group === "fraude") return "factuur";
+  return "dossier";
+}
+
+/**
+ * "Leren": hetzelfde veld bij dezelfde plaatsing ≥2× met de hand gecorrigeerd →
+ * voorstel om de afspraak bij te werken. Nooit stil automatisch.
+ */
+export function afspraakVoorstellen(
+  correcties: readonly { placementId: string; velden: readonly string[] }[],
+): { placementId: string; veld: string; aantal: number }[] {
+  const tel = new Map<string, { placementId: string; veld: string; aantal: number }>();
+  for (const c of correcties) {
+    for (const veld of new Set(c.velden)) {
+      const k = `${c.placementId}\u0000${veld}`;
+      const t = tel.get(k) ?? { placementId: c.placementId, veld, aantal: 0 };
+      t.aantal += 1;
+      tel.set(k, t);
+    }
+  }
+  return [...tel.values()].filter((t) => t.aantal >= 2).sort((a, b) => b.aantal - a.aantal);
 }

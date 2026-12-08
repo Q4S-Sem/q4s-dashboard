@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { betaalAdvies, type ZzpFactuur } from "../src/lib/zzp-betalen";
+import { betaalAdvies, teBetalen, type ZzpFactuur } from "../src/lib/zzp-betalen";
 
 const d = (s: string) => new Date(`${s}T12:00:00`);
 const vandaag = d("2026-12-08");
@@ -43,4 +43,19 @@ test("status: niet goedgekeurd wacht, betaald is klaar, geen nummer blokkeert", 
   assert.equal(betaalAdvies({ ...basis, status: "NEW" }, termijn30, vandaag).stap, "wacht");
   assert.equal(betaalAdvies({ ...basis, status: "PAID" }, termijn30, vandaag).stap, "betaald");
   assert.equal(betaalAdvies({ ...basis, number: " " }, termijn30, vandaag).stap, "blokkade");
+});
+
+test("teBetalen: alleen stap betalen is kiesbaar en telt mee", () => {
+  const r = teBetalen(
+    [{ id: "a", e: 100 }, { id: "b", e: 50 }],
+    (x) => ({ stap: x.id === "a" ? "betalen" : "blokkade", vervaldatum: null, reden: "" }),
+    (x) => x.e,
+  );
+  assert.deepEqual(r.regels.map((x) => x.kiesbaar), [true, false]);
+  assert.equal(r.aantal, 1);
+  assert.equal(r.totaal, 100);
+});
+
+test("teBetalen: factuur zonder datum is blokkade", () => {
+  assert.equal(betaalAdvies({ ...basis, issueDate: null }, termijn30, vandaag).stap, "blokkade");
 });
