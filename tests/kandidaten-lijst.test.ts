@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   WEERGAVEN, weergaveVan, inWeergave, ratingPil, beschikbaarPil, interviewPil, ratingRang,
-  beschikbaarRang, zoekTekst, naarCsv, type KandidaatLijstRij,
+  beschikbaarRang, zoekTekst, type KandidaatLijstRij,
 } from "../src/lib/kandidaten-lijst";
 
 const rij = (o: Partial<KandidaatLijstRij> = {}): KandidaatLijstRij => ({
@@ -69,14 +69,9 @@ test("zoeken kijkt naar naam, functie, locatie, discipline en eerdere bedrijven"
   assert.ok(t.includes("hollandia staalbouw"));
 });
 
-test("csv: labels in het Nederlands en géén telefoonnummer", () => {
-  const csv = naarCsv([rij({ rating: "GOED", availability: "BINNENKORT", availableFrom: "2027-01-05T00:00:00.000Z", sollicitaties: 2 })]);
-  const [kop, r] = csv.slice(1).split("\r\n");
-  assert.ok(kop.startsWith('"Naam";"Functie";"Discipline"'));
-  assert.ok(!kop.toLowerCase().includes("telefoon"));
-  assert.ok(!r.includes("12345678"));
-  assert.ok(r.includes('"Goed"'));
-  assert.ok(r.includes('"Binnenkort beschikbaar"'));
-  assert.ok(r.includes('"2027-01-05"'));
-  assert.ok(r.includes('"nee"'));
+// Privacy-besluit van de eigenaar: kandidaten kennen géén Excel/CSV-export, dus
+// ook geen exportfunctie in `kandidaten-lijst.ts`. Deze test houdt dat vast.
+test("geen export van kandidaten (privacy)", async () => {
+  const mod = await import("../src/lib/kandidaten-lijst");
+  assert.deepEqual(Object.keys(mod).filter((k) => /csv/i.test(k)), []);
 });

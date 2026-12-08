@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, Download, Mail, ArrowRight, Maximize2, X, ArrowDown, ArrowUp, MapPin, FileText,
+  Search, Plus, Mail, ArrowRight, Maximize2, X, ArrowDown, ArrowUp, MapPin, FileText,
   Briefcase, ClipboardList, ExternalLink, Kanban, CalendarDays,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
@@ -15,10 +15,10 @@ import { Select } from "@/components/ui/field";
 import { Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
 import { CvPreviewButton } from "@/components/cv-preview-button";
 import { CANDIDATE_SOURCES, DISCIPLINES, labelFor } from "@/lib/domain";
-import { sinds, downloadCsv } from "@/lib/lijst";
+import { sinds } from "@/lib/lijst";
 import {
   WEERGAVEN, inWeergave, ratingPil, beschikbaarPil, interviewPil, ratingRang, beschikbaarRang,
-  zoekTekst, naarCsv, type KandidaatLijstRij, type Weergave,
+  zoekTekst, type KandidaatLijstRij, type Weergave,
 } from "@/lib/kandidaten-lijst";
 import { RatingSelect } from "./RatingSelect";
 import { AvailabilitySelect } from "./AvailabilitySelect";
@@ -42,10 +42,12 @@ function waarde(r: KandidaatLijstRij, k: Sleutel): string | number {
 }
 
 /**
- * Talentpool-lijst v2: weergaven (de oude mappen), zoeken, sorteren, selecteren
- * + export, klik = snel-paneel, dubbelklik = dossier. De beoordeling,
- * beschikbaarheid en het interview staan als pil in de lijst en zijn in het
- * snel-paneel te wijzigen; de pipeline-knop staat in de rij én in het paneel.
+ * Talentpool-lijst v2: weergaven (de oude mappen), zoeken, sorteren,
+ * klik = snel-paneel, dubbelklik = dossier. De beoordeling, beschikbaarheid en
+ * het interview staan als pil in de lijst en zijn in het snel-paneel te
+ * wijzigen; de pipeline-knop staat in de rij én in het paneel. Bewust géén
+ * Excel-export: een lijst met persoonsgegevens hoort niet los van de app rond
+ * te gaan (privacy-besluit van de eigenaar).
  */
 export function KandidatenTable({
   kandidaten,
@@ -74,7 +76,6 @@ export function KandidatenTable({
   const [q, setQ] = useState(beginZoek);
   const [disc, setDisc] = useState(beginDiscipline);
   const [sort, setSort] = useState<{ k: Sleutel; op: boolean }>({ k: "rating", op: true });
-  const [gekozen, setGekozen] = useState<Set<string>>(new Set());
   const [peekId, setPeekId] = useState<string | null>(null);
   const zoekRef = useRef<HTMLInputElement>(null);
 
@@ -108,16 +109,7 @@ export function KandidatenTable({
   }, [kandidaten, weergave, disc, term, sort]);
 
   const peek = kandidaten.find((c) => c.id === peekId) ?? null;
-  const alles = zichtbaar.length > 0 && zichtbaar.every((c) => gekozen.has(c.id));
   const buiten = useMemo(() => kandidaten.filter((c) => c.herkomst === "BUITEN_EU").length, [kandidaten]);
-  const kies = (id: string) =>
-    setGekozen((s) => {
-      const n = new Set(s);
-      if (n.has(id)) n.delete(id);
-      else n.add(id);
-      return n;
-    });
-  const download = (rijen: KandidaatLijstRij[]) => downloadCsv(naarCsv(rijen), "kandidaten.csv");
 
   return (
     <div className="relative">
@@ -132,9 +124,6 @@ export function KandidatenTable({
           </p>
         </div>
         <div className="ml-auto flex gap-2">
-          <button type="button" onClick={() => download(zichtbaar)} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Download className="h-4 w-4" /> Excel
-          </button>
           <Link href={nieuwHref} className={buttonVariants({ size: "sm" })}>
             <Plus className="h-4 w-4" /> Kandidaat
           </Link>
@@ -190,16 +179,7 @@ export function KandidatenTable({
         <table className="w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
-              <th className={cn(TH, "w-7 pl-6")}>
-                <input
-                  type="checkbox"
-                  aria-label="Alles selecteren"
-                  checked={alles}
-                  onChange={() => setGekozen(alles ? new Set() : new Set(zichtbaar.map((c) => c.id)))}
-                  className="h-[15px] w-[15px] accent-brand-600"
-                />
-              </th>
-              <SortKop k="naam" label="Kandidaat" sort={sort} setSort={setSort} />
+              <SortKop k="naam" label="Kandidaat" pl6 sort={sort} setSort={setSort} />
               <SortKop k="discipline" label="Discipline" sort={sort} setSort={setSort} />
               <SortKop k="locatie" label="Plaats" sort={sort} setSort={setSort} />
               <SortKop k="rating" label="Beoordeling" sort={sort} setSort={setSort} />
@@ -222,16 +202,7 @@ export function KandidatenTable({
                   onDoubleClick={() => router.push(`/kandidaten/${c.id}`)}
                   className={cn("group cursor-pointer", peekId === c.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
                 >
-                  <td className={cn(TD, "w-7 pl-6")} onClick={(e) => e.stopPropagation()}>
-                    <input
-                      type="checkbox"
-                      aria-label={`${c.naam} selecteren`}
-                      checked={gekozen.has(c.id)}
-                      onChange={() => kies(c.id)}
-                      className="h-[15px] w-[15px] accent-brand-600"
-                    />
-                  </td>
-                  <td className={TD}>
+                  <td className={cn(TD, "pl-6")}>
                     <div className="flex items-center gap-2.5">
                       <Avatar name={c.naam} src={c.foto} size="sm" plain />
                       <div className="min-w-0">
@@ -311,18 +282,6 @@ export function KandidatenTable({
         {weergave !== "buiten" && buiten > 0 && ` · ${buiten} buiten de EU niet getoond`}
       </div>
 
-      {gekozen.size > 0 && (
-        <div className="fixed bottom-6 left-1/2 z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-[10px] bg-ink-900 py-1.5 pr-1.5 pl-3.5 text-[13px] font-semibold text-white shadow-[0_10px_30px_rgb(0_0_0/0.25)]">
-          {gekozen.size} geselecteerd
-          <button type="button" onClick={() => download(kandidaten.filter((c) => gekozen.has(c.id)))} className="flex h-7 items-center gap-1.5 rounded-md bg-white/10 px-2.5 hover:bg-white/20">
-            <Download className="h-3.5 w-3.5" /> Excel
-          </button>
-          <button type="button" onClick={() => setGekozen(new Set())} aria-label="Selectie wissen" className="grid h-7 w-7 place-items-center rounded-md bg-white/10 hover:bg-white/20">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
       {peek && (
         <SnelPaneel c={peek} clients={clients} vacancies={vacancies} sluit={() => setPeekId(null)} />
       )}
@@ -331,14 +290,14 @@ export function KandidatenTable({
 }
 
 function SortKop({
-  k, label, rechts, sort, setSort,
+  k, label, rechts, pl6, sort, setSort,
 }: {
-  k: Sleutel; label: string; rechts?: boolean; sort: { k: Sleutel; op: boolean }; setSort: (s: { k: Sleutel; op: boolean }) => void;
+  k: Sleutel; label: string; rechts?: boolean; pl6?: boolean; sort: { k: Sleutel; op: boolean }; setSort: (s: { k: Sleutel; op: boolean }) => void;
 }) {
   const aan = sort.k === k;
   const Pijl = sort.op ? ArrowUp : ArrowDown;
   return (
-    <th className={cn(TH, rechts && "text-right")} aria-sort={aan ? (sort.op ? "ascending" : "descending") : undefined}>
+    <th className={cn(TH, rechts && "text-right", pl6 && "pl-6")} aria-sort={aan ? (sort.op ? "ascending" : "descending") : undefined}>
       <button
         type="button"
         onClick={() => setSort(aan ? { k, op: !sort.op } : { k, op: k !== "sollicitaties" && k !== "aangemaakt" })}

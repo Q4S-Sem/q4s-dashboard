@@ -1,14 +1,15 @@
 // Pure logica achter de kandidatenlijst (v2): de mappen van de talentpool als
-// weergaven, de pillen voor beoordeling/beschikbaarheid/interview, de sortering
-// en de Excel/CSV-export. Geen database, dus client-importeerbaar en testbaar.
+// weergaven, de pillen voor beoordeling/beschikbaarheid/interview en de
+// sortering. Geen database, dus client-importeerbaar en testbaar.
 //
-// Telefoonnummers staan bewust NIET in de export: die zitten in de app achter
-// een knop (PhoneButton/PhoneReveal) omdat het persoonsgegevens zijn.
+// Er is bewust GEEN Excel/CSV-export van kandidaten: een bestand met
+// persoonsgegevens hoort niet los van de app rond te gaan. Contactgegevens
+// blijven in de app, het telefoonnummer achter een knop (PhoneButton).
 
-import { csvGetal, naarCsv as csv, type Toon } from "./lijst";
+import { type Toon } from "./lijst";
 import {
   CANDIDATE_AVAILABILITY, CANDIDATE_AVAILABILITY_ORDER, CANDIDATE_INTERVIEW_STATUSES,
-  CANDIDATE_RATINGS, CANDIDATE_RATING_ORDER, CANDIDATE_SOURCES, DISCIPLINES, labelFor,
+  CANDIDATE_RATINGS, CANDIDATE_RATING_ORDER, DISCIPLINES, labelFor,
 } from "./domain";
 import type { Herkomst } from "./eu-herkomst";
 
@@ -102,30 +103,4 @@ export function zoekTekst(r: KandidaatLijstRij): string {
     .filter(Boolean)
     .join(" ")
     .toLowerCase();
-}
-
-/** Excel-export van de zichtbare (of geselecteerde) kandidaten. Zonder telefoon. */
-export function naarCsv(rijen: KandidaatLijstRij[]): string {
-  return csv(
-    [
-      "Naam", "Functie", "Discipline", "Locatie", "E-mail", "Beoordeling", "Beschikbaarheid",
-      "Beschikbaar vanaf", "Interview", "Bron", "Sollicitaties", "Eerder bij", "In pipeline", "Toegevoegd",
-    ],
-    rijen.map((r) => [
-      r.naam,
-      r.headline,
-      r.discipline ? labelFor(DISCIPLINES, r.discipline) : "",
-      r.locatie,
-      r.email,
-      labelFor(CANDIDATE_RATINGS, r.rating),
-      labelFor(CANDIDATE_AVAILABILITY, r.availability),
-      r.availableFrom?.slice(0, 10) ?? "",
-      labelFor(CANDIDATE_INTERVIEW_STATUSES, r.interviewStatus),
-      labelFor(CANDIDATE_SOURCES, r.bron),
-      csvGetal(r.sollicitaties),
-      r.eerderBij.join(", "),
-      r.inPipeline ? "ja" : "nee",
-      r.aangemaakt.slice(0, 10),
-    ]),
-  );
 }
