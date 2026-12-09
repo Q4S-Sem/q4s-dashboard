@@ -5,7 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, CalendarCheck, Clock, Coins, Handshake } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
-import { Leeg, Lijst, PaneelActies, PaneelBody, PaneelKop, RAILKOP, type Kolom } from "@/components/ui/lijst-shell";
+import { Leeg, Lijst, RAILKOP, type Kolom, type PaneelInhoud } from "@/components/ui/lijst-shell";
 import {
   AFSPRAAK_WEERGAVEN,
   afspraakMarge,
@@ -156,30 +156,28 @@ export function AfsprakenTable({
       dossierHref={(r) => r.href}
       leegTekst="Geen personen in deze weergave"
       voet={echt ? "dubbelklik op een rij opent alle afspraken" : "Testmodus: voorbeeldafspraken"}
-      paneel={(r) => <Paneel r={r} />}
+      paneel={paneelInhoud}
     />
   );
 }
 
 const ICOON = "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
 
-function Paneel({ r }: { r: AfspraakRegel }) {
+function paneelInhoud(r: AfspraakRegel): PaneelInhoud {
   const m = afspraakMarge(r);
-  return (
-    <>
-      <PaneelKop
-        vierkant={<Initiaal naam={r.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
-        titel={r.naam}
-        sub={[r.functie, r.klantNaam].filter(Boolean).join(" · ")}
-      />
-      <PaneelActies>
-        <Link href={r.href} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          Alle afspraken <ArrowRight className="h-4 w-4" />
-        </Link>
-      </PaneelActies>
-      <PaneelBody>
+  return {
+    titel: r.naam,
+    sub: [r.functie, r.klantNaam].filter(Boolean).join(" · "),
+    icoon: <Initiaal naam={r.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />,
+    acties: (
+      <Link href={r.href} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+        Alle afspraken <ArrowRight className="h-4 w-4" />
+      </Link>
+    ),
+    body: (
+      <>
         {r.ontbreekt.length > 0 && (
-          <p className="flex items-start gap-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700">
+          <p className="flex items-start gap-2 rounded-[10px] border border-red-200 bg-red-50 px-3 py-2.5 text-[13px] text-red-700 @3xl:col-span-2">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>
               Deze afspraak is nog niet rond: <strong className="font-semibold">{r.ontbreekt.join(", ")}</strong> ontbreekt nog.
@@ -211,7 +209,7 @@ function Paneel({ r }: { r: AfspraakRegel }) {
           <Eigenschap icoon={<Clock />} label="Betaaltermijn">{r.betaaltermijn ? `${r.betaaltermijn} dagen` : null}</Eigenschap>
           <Eigenschap icoon={<CalendarCheck />} label="Inleveren">{r.inleverritme}</Eigenschap>
         </div>
-      </PaneelBody>
-    </>
-  );
+      </>
+    ),
+  };
 }

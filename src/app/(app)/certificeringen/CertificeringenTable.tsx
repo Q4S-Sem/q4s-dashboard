@@ -4,11 +4,12 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Phone, Mail, ArrowRight, Maximize2, X, ArrowDown, ArrowUp, Award, FileText, BellRing, Plus,
+  Search, Phone, Mail, ArrowRight, ArrowDown, ArrowUp, Award, FileText, BellRing, Plus,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Weergaven } from "@/components/ui/lijst";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import { sinds } from "@/lib/lijst";
 import {
@@ -47,7 +48,7 @@ export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij
   // De peildatum komt van de server, zodat server en client dezelfde pillen tonen.
   const nu = useMemo(() => new Date(nuIso), [nuIso]);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -55,7 +56,6 @@ export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeekId(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -243,118 +243,112 @@ function SnelPaneel({ m, nu, sluit }: { m: CertMapRij; nu: Date; sluit: () => vo
   // Het meest urgente certificaat bovenaan; zonder einddatum onderaan.
   const certs = [...m.certificaten].sort((a, b) => (a.vervalt ?? "9999").localeCompare(b.vervalt ?? "9999"));
   return (
-    <aside
-      aria-label={`Snel-paneel ${m.naam}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[440px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
-    >
-      <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
-        <Initiaal naam={m.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{m.naam}</h2>
-          <p className="truncate text-[13px] text-ink-500">
-            {[m.functie, m.eigen ? "Eigen medewerker" : null].filter(Boolean).join(" · ") || "—"}
-          </p>
-        </div>
-        <Link href={m.href} title="Volledig openen" className={ICOON}><Maximize2 /></Link>
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={ICOON}><X /></button>
-      </div>
-      <div className="flex items-center gap-1.5 border-b border-ink-100 px-5 py-3">
-        {m.telefoon && (
-          <a href={`tel:${m.telefoon}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Phone className="h-4 w-4" /> Bellen
-          </a>
-        )}
-        {m.email && (
-          <a href={`mailto:${m.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Mail className="h-4 w-4" /> Mailen
-          </a>
-        )}
-        <Link href={m.href} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          {m.eigen ? "Open dossier" : "Open map"} <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        <div className="grid grid-cols-3 rounded-[10px] border border-ink-200">
-          {(
-            [
-              { l: "Geldig", v: String(t.geldig), leeg: t.geldig === 0 },
-              { l: "Verloopt", v: String(t.binnenkort), leeg: t.binnenkort === 0 },
-              { l: "Verlopen", v: String(t.verlopen), leeg: t.verlopen === 0 },
-            ] as const
-          ).map((k, i) => (
-            <div key={k.l} className={cn("min-w-0 px-3.5 py-3", i > 0 && "border-l border-ink-200")}>
-              <div className="text-[12px] font-semibold text-ink-500">{k.l}</div>
-              <div className={cn("mt-1 truncate text-[17px] font-bold tracking-[-0.02em] tabular-nums", k.leeg ? "text-ink-300" : "text-ink-900")}>
-                {k.v}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
-            Certificaten <span className="font-semibold text-ink-400">{t.totaal}</span>
-            {t.zonderDatum > 0 && (
-              <span className="text-[12px] font-medium text-ink-400">{t.zonderDatum} zonder einddatum</span>
-            )}
-          </p>
-          {certs.length === 0 ? (
-            <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
-              Nog geen certificaten in dit dossier.
-            </p>
-          ) : (
-            <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
-              {certs.map((c) => {
-                const pil = vervalPil(c.vervalt, nu);
-                const st = statusVan(c.vervalt, nu);
-                // Herinneren kan alleen bij gedetacheerd personeel: eigen medewerkers
-                // hebben hun diploma's in het personeelsdossier, daar zit geen mailactie.
-                const herinneren = !m.eigen && (st === "expiring" || st === "expired");
-                return (
-                  <li key={c.id} className="flex items-center gap-2.5 px-3 py-2.5 text-[13px]">
-                    <Award className="h-4 w-4 shrink-0 text-ink-400" />
-                    <div className="min-w-0 flex-1">
-                      <p className="truncate font-semibold text-ink-900">{c.naam}</p>
-                      <p className="truncate text-[12px] text-ink-400">
-                        {[c.uitgever, c.nummer && `nr. ${c.nummer}`, c.vervalt && formatDate(c.vervalt)]
-                          .filter(Boolean)
-                          .join(" · ") || "—"}
-                      </p>
-                    </div>
-                    {c.herinnerd && (
-                      <span title={`Herinnerd op ${formatDate(c.herinnerd)}`} className="text-ink-300">
-                        <BellRing className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                    {c.bestand && (
-                      <span title="Er hangt een scan of PDF aan" className="text-ink-300">
-                        <FileText className="h-3.5 w-3.5" />
-                      </span>
-                    )}
-                    <Pil toon={pil.toon}>{pil.label}</Pil>
-                    {/* Vaste plek voor de herinnering; is die er niet, dan blijft de plek leeg. */}
-                    <span className="w-7 shrink-0 text-right">
-                      {herinneren &&
-                        (m.email ? (
-                          <form action={sendCertificateReminder}>
-                            <input type="hidden" name="id" value={c.id} />
-                            <button type="submit" title="Herinnering mailen" className={ICOON}>
-                              <Mail />
-                            </button>
-                          </form>
-                        ) : (
-                          <span title="Geen e-mailadres bekend" className="text-amber-600">
-                            <Mail className="h-[15px] w-[15px]" />
-                          </span>
-                        ))}
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
+    <ZijPaneel
+      titel={m.naam}
+      sub={[m.functie, m.eigen ? "Eigen medewerker" : null].filter(Boolean).join(" · ")}
+      icoon={<Initiaal naam={m.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
+      volledigHref={m.href}
+      sluit={sluit}
+      acties={
+        <>
+          {m.telefoon && (
+            <a href={`tel:${m.telefoon}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Phone className="h-4 w-4" /> Bellen
+            </a>
           )}
-        </div>
+          {m.email && (
+            <a href={`mailto:${m.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Mail className="h-4 w-4" /> Mailen
+            </a>
+          )}
+          <Link href={m.href} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            {m.eigen ? "Open dossier" : "Open map"} <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      }
+    >
+      {/* De cijferstrook en de certificatenlijst lopen in breed formaat over
+          beide kolommen: de lijst heeft de breedte nodig, niet de helft. */}
+      <div className="grid grid-cols-3 rounded-[10px] border border-ink-200 @3xl:col-span-2">
+        {(
+          [
+            { l: "Geldig", v: String(t.geldig), leeg: t.geldig === 0 },
+            { l: "Verloopt", v: String(t.binnenkort), leeg: t.binnenkort === 0 },
+            { l: "Verlopen", v: String(t.verlopen), leeg: t.verlopen === 0 },
+          ] as const
+        ).map((k, i) => (
+          <div key={k.l} className={cn("min-w-0 px-3.5 py-3", i > 0 && "border-l border-ink-200")}>
+            <div className="text-[12px] font-semibold text-ink-500">{k.l}</div>
+            <div className={cn("mt-1 truncate text-[17px] font-bold tracking-[-0.02em] tabular-nums", k.leeg ? "text-ink-300" : "text-ink-900")}>
+              {k.v}
+            </div>
+          </div>
+        ))}
       </div>
-    </aside>
+
+      <div className="@3xl:col-span-2">
+        <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
+          Certificaten <span className="font-semibold text-ink-400">{t.totaal}</span>
+          {t.zonderDatum > 0 && (
+            <span className="text-[12px] font-medium text-ink-400">{t.zonderDatum} zonder einddatum</span>
+          )}
+        </p>
+        {certs.length === 0 ? (
+          <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
+            Nog geen certificaten in dit dossier.
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
+            {certs.map((c) => {
+              const pil = vervalPil(c.vervalt, nu);
+              const st = statusVan(c.vervalt, nu);
+              // Herinneren kan alleen bij gedetacheerd personeel: eigen medewerkers
+              // hebben hun diploma's in het personeelsdossier, daar zit geen mailactie.
+              const herinneren = !m.eigen && (st === "expiring" || st === "expired");
+              return (
+                <li key={c.id} className="flex items-center gap-2.5 px-3 py-2.5 text-[13px]">
+                  <Award className="h-4 w-4 shrink-0 text-ink-400" />
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate font-semibold text-ink-900">{c.naam}</p>
+                    <p className="truncate text-[12px] text-ink-400">
+                      {[c.uitgever, c.nummer && `nr. ${c.nummer}`, c.vervalt && formatDate(c.vervalt)]
+                        .filter(Boolean)
+                        .join(" · ") || "—"}
+                    </p>
+                  </div>
+                  {c.herinnerd && (
+                    <span title={`Herinnerd op ${formatDate(c.herinnerd)}`} className="text-ink-300">
+                      <BellRing className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                  {c.bestand && (
+                    <span title="Er hangt een scan of PDF aan" className="text-ink-300">
+                      <FileText className="h-3.5 w-3.5" />
+                    </span>
+                  )}
+                  <Pil toon={pil.toon}>{pil.label}</Pil>
+                  {/* Vaste plek voor de herinnering; is die er niet, dan blijft de plek leeg. */}
+                  <span className="w-7 shrink-0 text-right">
+                    {herinneren &&
+                      (m.email ? (
+                        <form action={sendCertificateReminder}>
+                          <input type="hidden" name="id" value={c.id} />
+                          <button type="submit" title="Herinnering mailen" className={ICOON}>
+                            <Mail />
+                          </button>
+                        </form>
+                      ) : (
+                        <span title="Geen e-mailadres bekend" className="text-amber-600">
+                          <Mail className="h-[15px] w-[15px]" />
+                        </span>
+                      ))}
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </ZijPaneel>
   );
 }

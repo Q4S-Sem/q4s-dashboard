@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, Download, Phone, Mail, ArrowRight, Maximize2, X, ArrowDown, ArrowUp, Archive,
+  Search, Plus, Download, Phone, Mail, ArrowRight, X, ArrowDown, ArrowUp, Archive,
   FileSpreadsheet, Building2, MapPin, CalendarRange, Clock, Coins, HardHat, AlertTriangle, Pencil,
 } from "lucide-react";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import { DISCIPLINES, EMPLOYMENT_TYPES, labelFor } from "@/lib/domain";
 import { sinds, downloadCsv } from "@/lib/lijst";
@@ -62,7 +63,7 @@ export function PlaatsingenTable({
   const [peekId, setPeekId] = useState<string | null>(null);
   const zoekRef = useRef<HTMLInputElement>(null);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -70,7 +71,6 @@ export function PlaatsingenTable({
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeekId(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -395,113 +395,108 @@ function SnelPaneel({ p, sluit }: { p: PlaatsingLijstRij; sluit: () => void }) {
   const st = plaatsingStatus(p);
   const eind = eindeSignaal(p);
   return (
-    <aside
-      aria-label={`Snel-paneel ${p.naam}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[440px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
+    <ZijPaneel
+      titel={p.naam}
+      sub={[p.functie, p.klant].filter(Boolean).join(" · ")}
+      icoon={<Initiaal naam={p.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
+      volledigHref={`/plaatsingen/${p.id}`}
+      sluit={sluit}
+      acties={
+        <>
+          {p.telefoon && <a href={`tel:${p.telefoon}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Phone className="h-4 w-4" />Bellen</a>}
+          {p.email && <a href={`mailto:${p.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Mail className="h-4 w-4" />Mailen</a>}
+          <Link href={`/plaatsingen/${p.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            Open dossier <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      }
     >
-      <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
-        <Initiaal naam={p.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{p.naam}</h2>
-          <p className="truncate text-[13px] text-ink-500">{[p.functie, p.klant].filter(Boolean).join(" · ")}</p>
-        </div>
-        <Link href={`/plaatsingen/${p.id}`} title="Volledig openen" className={ICOON}><Maximize2 /></Link>
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={ICOON}><X /></button>
-      </div>
-      <div className="flex items-center gap-1.5 border-b border-ink-100 px-5 py-3">
-        {p.telefoon && <a href={`tel:${p.telefoon}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Phone className="h-4 w-4" />Bellen</a>}
-        {p.email && <a href={`mailto:${p.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Mail className="h-4 w-4" />Mailen</a>}
-        <Link href={`/plaatsingen/${p.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          Open dossier <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        <div className="grid grid-cols-3 rounded-[10px] border border-ink-200">
-          {(
-            [
-              { l: "Inkoop", v: p.inkoop > 0 ? formatCurrency(p.inkoop) : "—", leeg: p.inkoop <= 0 },
-              { l: "Verkoop", v: p.verkoop > 0 ? formatCurrency(p.verkoop) : "—", leeg: p.verkoop <= 0 },
-              { l: `Marge${eenheid(p)}`, v: formatCurrency(marge(p)), leeg: marge(p) <= 0 },
-            ] as const
-          ).map((k, i) => (
-            <div key={k.l} className={cn("min-w-0 px-3.5 py-3", i > 0 && "border-l border-ink-200")}>
-              <div className="text-[12px] font-semibold text-ink-500">{k.l}</div>
-              <div className={cn("mt-1 truncate text-[17px] font-bold tracking-[-0.02em] tabular-nums", k.leeg ? "text-ink-300" : "text-ink-900")}>
-                {k.v}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <Pil toon={st.toon}>{st.label}</Pil>
-          {p.handmatigActief && <Pil toon="amber">Handmatig op actief</Pil>}
-          {eind && <Pil toon={eind.toon}>{eind.titel}</Pil>}
-        </div>
-
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Contract</p>
-          <Eigenschap icoon={<CalendarRange />} label="Periode">
-            {`${formatDate(p.start)} – ${p.eind ? formatDate(p.eind) : "heden"}`}
-          </Eigenschap>
-          <Eigenschap icoon={<Building2 />} label="Klant">
-            {p.klantId ? <Link href={`/klanten/${p.klantId}`} className="text-brand-700 hover:underline">{p.klant}</Link> : null}
-          </Eigenschap>
-          <Eigenschap icoon={<MapPin />} label="Werklocatie">{p.werklocatie}</Eigenschap>
-          <Eigenschap icoon={<Coins />} label="Tarief per">{p.dagtarief ? "dag" : "uur"}</Eigenschap>
-          <Eigenschap icoon={<Coins />} label="Toeslagen">
-            {p.toeslagen > 0 ? `${p.toeslagen} ingesteld` : null}
-          </Eigenschap>
-          {afwijkendeOveruren(p) && (
-            <Eigenschap icoon={<Clock />} label="Overuren-marge">{`${formatCurrency(overurenMarge(p))}/u`}</Eigenschap>
-          )}
-        </div>
-
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Werknemer</p>
-          <Eigenschap icoon={<HardHat />} label="Dossier">
-            <Link href={`/werknemers/${p.consultantId}`} className="text-brand-700 hover:underline">{p.naam}</Link>
-          </Eigenschap>
-          <Eigenschap icoon={<HardHat />} label="Discipline">{labelFor(DISCIPLINES, p.discipline)}</Eigenschap>
-          <Eigenschap icoon={<Pencil />} label="Dienstverband">{labelFor(EMPLOYMENT_TYPES, p.dienstverband)}</Eigenschap>
-        </div>
-
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
-            Uren <span className="font-semibold text-ink-400">{p.urenstaten}</span>
-            <Link href={`/plaatsingen/${p.id}/uren`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
-              Urenstaten <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </p>
-          <div className="flex items-center gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3 text-[13px]">
-            <Clock className="h-4 w-4 shrink-0 text-ink-400" />
-            {p.urenstaten === 0 ? (
-              <span className="text-ink-500">Nog geen urenstaat ingeleverd.</span>
-            ) : (
-              <span className="text-ink-700">
-                Laatste week <span className="font-semibold">{formatDate(p.laatsteWeek)}</span>
-                <span className="text-ink-400"> · {sinds(p.laatsteWeek)}</span>
-              </span>
-            )}
-          </div>
-        </div>
-
-        {p.ontbreekt.length > 0 && (
-          <div>
-            <p className="mb-2 text-[14px] font-bold text-ink-900">
-              Nog invullen <span className="font-semibold text-ink-400">{p.ontbreekt.length}</span>
-            </p>
-            <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] border border-amber-200 bg-amber-50/60 px-3.5 py-3">
-              <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
-              {p.ontbreekt.map((k) => (
-                <span key={k} className="rounded-sm bg-white px-1.5 py-0.5 text-[12px] font-medium text-amber-900 ring-1 ring-amber-200">
-                  {k}
-                </span>
-              ))}
+      {/* De tarieven en de pillen lopen in breed formaat over beide kolommen. */}
+      <div className="grid grid-cols-3 rounded-[10px] border border-ink-200 @3xl:col-span-2">
+        {(
+          [
+            { l: "Inkoop", v: p.inkoop > 0 ? formatCurrency(p.inkoop) : "—", leeg: p.inkoop <= 0 },
+            { l: "Verkoop", v: p.verkoop > 0 ? formatCurrency(p.verkoop) : "—", leeg: p.verkoop <= 0 },
+            { l: `Marge${eenheid(p)}`, v: formatCurrency(marge(p)), leeg: marge(p) <= 0 },
+          ] as const
+        ).map((k, i) => (
+          <div key={k.l} className={cn("min-w-0 px-3.5 py-3", i > 0 && "border-l border-ink-200")}>
+            <div className="text-[12px] font-semibold text-ink-500">{k.l}</div>
+            <div className={cn("mt-1 truncate text-[17px] font-bold tracking-[-0.02em] tabular-nums", k.leeg ? "text-ink-300" : "text-ink-900")}>
+              {k.v}
             </div>
           </div>
+        ))}
+      </div>
+
+      <div className="flex flex-wrap items-center gap-2 @3xl:col-span-2">
+        <Pil toon={st.toon}>{st.label}</Pil>
+        {p.handmatigActief && <Pil toon="amber">Handmatig op actief</Pil>}
+        {eind && <Pil toon={eind.toon}>{eind.titel}</Pil>}
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Contract</p>
+        <Eigenschap icoon={<CalendarRange />} label="Periode">
+          {`${formatDate(p.start)} – ${p.eind ? formatDate(p.eind) : "heden"}`}
+        </Eigenschap>
+        <Eigenschap icoon={<Building2 />} label="Klant">
+          {p.klantId ? <Link href={`/klanten/${p.klantId}`} className="text-brand-700 hover:underline">{p.klant}</Link> : null}
+        </Eigenschap>
+        <Eigenschap icoon={<MapPin />} label="Werklocatie">{p.werklocatie}</Eigenschap>
+        <Eigenschap icoon={<Coins />} label="Tarief per">{p.dagtarief ? "dag" : "uur"}</Eigenschap>
+        <Eigenschap icoon={<Coins />} label="Toeslagen">
+          {p.toeslagen > 0 ? `${p.toeslagen} ingesteld` : null}
+        </Eigenschap>
+        {afwijkendeOveruren(p) && (
+          <Eigenschap icoon={<Clock />} label="Overuren-marge">{`${formatCurrency(overurenMarge(p))}/u`}</Eigenschap>
         )}
       </div>
-    </aside>
+
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Werknemer</p>
+        <Eigenschap icoon={<HardHat />} label="Dossier">
+          <Link href={`/werknemers/${p.consultantId}`} className="text-brand-700 hover:underline">{p.naam}</Link>
+        </Eigenschap>
+        <Eigenschap icoon={<HardHat />} label="Discipline">{labelFor(DISCIPLINES, p.discipline)}</Eigenschap>
+        <Eigenschap icoon={<Pencil />} label="Dienstverband">{labelFor(EMPLOYMENT_TYPES, p.dienstverband)}</Eigenschap>
+      </div>
+
+      <div>
+        <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
+          Uren <span className="font-semibold text-ink-400">{p.urenstaten}</span>
+          <Link href={`/plaatsingen/${p.id}/uren`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
+            Urenstaten <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </p>
+        <div className="flex items-center gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3 text-[13px]">
+          <Clock className="h-4 w-4 shrink-0 text-ink-400" />
+          {p.urenstaten === 0 ? (
+            <span className="text-ink-500">Nog geen urenstaat ingeleverd.</span>
+          ) : (
+            <span className="text-ink-700">
+              Laatste week <span className="font-semibold">{formatDate(p.laatsteWeek)}</span>
+              <span className="text-ink-400"> · {sinds(p.laatsteWeek)}</span>
+            </span>
+          )}
+        </div>
+      </div>
+
+      {p.ontbreekt.length > 0 && (
+        <div>
+          <p className="mb-2 text-[14px] font-bold text-ink-900">
+            Nog invullen <span className="font-semibold text-ink-400">{p.ontbreekt.length}</span>
+          </p>
+          <div className="flex flex-wrap items-center gap-1.5 rounded-[10px] border border-amber-200 bg-amber-50/60 px-3.5 py-3">
+            <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600" />
+            {p.ontbreekt.map((k) => (
+              <span key={k} className="rounded-sm bg-white px-1.5 py-0.5 text-[12px] font-medium text-amber-900 ring-1 ring-amber-200">
+                {k}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
+    </ZijPaneel>
   );
 }

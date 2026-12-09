@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, ArrowRight, Maximize2, X, ArrowDown, ArrowUp, FileText, ExternalLink, Printer,
+  Search, Plus, ArrowRight, ArrowDown, ArrowUp, FileText, ExternalLink, Printer,
   Upload, Hash, Building2, CalendarDays, Wallet, Briefcase, FilePlus2, Landmark, Percent,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { sinds } from "@/lib/lijst";
 import {
   WEERGAVEN, SOORT_LABEL, inWeergave, statusPil, periodePil, dossierSignaal, ontbreekt, zoekTekst,
@@ -55,7 +56,7 @@ export function ContractenTable({
   const zoekRef = useRef<HTMLInputElement>(null);
   const nu = useMemo(() => new Date(nuIso), [nuIso]);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -63,7 +64,6 @@ export function ContractenTable({
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeek(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -284,110 +284,103 @@ function SnelPaneel({
   const mist = ontbreekt(r);
   const tarief = r.soort === "personeel" && salarisVerborgen ? "••••" : r.tarief;
   return (
-    <aside
-      aria-label={`Snel-paneel ${r.naam}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[440px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
-    >
-      <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
-        <Initiaal naam={r.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{r.naam}</h2>
-          <p className="truncate text-[13px] text-ink-500">
-            {[r.sub, SOORT_LABEL[r.soort]].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <Link href={r.href} title="Volledig openen" className={ICOON}><Maximize2 /></Link>
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={ICOON}><X /></button>
-      </div>
-      <div className="flex items-center gap-1.5 border-b border-ink-100 px-5 py-3">
-        {r.contractId && (
-          <Link href={`/contracten/${r.contractId}/print`} target="_blank" className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Printer className="h-4 w-4" /> Printen
-          </Link>
-        )}
-        {r.nieuwHref && (
-          <Link href={r.nieuwHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <FilePlus2 className="h-4 w-4" /> Nieuw contract
-          </Link>
-        )}
-        <Link href={r.href} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          {r.contractId ? "Open contract" : "Open dossier"} <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Pil toon={st.toon}>{st.label}</Pil>
-          <Pil toon={per.toon}>{per.label}</Pil>
-        </div>
-
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Contract</p>
-          <Eigenschap icoon={<Hash />} label="Nummer">{r.nummer}</Eigenschap>
-          <Eigenschap icoon={<Briefcase />} label="Klant / project">{r.klant}</Eigenschap>
-          <Eigenschap icoon={<Wallet />} label={r.soort === "personeel" ? "Salaris p/m" : "Dagtarief"}>{tarief}</Eigenschap>
-          <Eigenschap icoon={<CalendarDays />} label="Start">{r.start ? formatDate(r.start) : null}</Eigenschap>
-          <Eigenschap icoon={<CalendarDays />} label="Einde">
-            {r.eind ? formatDate(r.eind) : r.duur?.trim() || null}
-          </Eigenschap>
-        </div>
-
-        {r.soort !== "personeel" && (
-          <div>
-            <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Opdrachtnemer</p>
-            <Eigenschap icoon={<Building2 />} label="Bedrijf">{r.sub}</Eigenschap>
-            <Eigenschap icoon={<Landmark />} label="KvK">{r.kvk}</Eigenschap>
-            <Eigenschap icoon={<Percent />} label="Soort">{SOORT_LABEL[r.soort]}</Eigenschap>
-          </div>
-        )}
-
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
-            Dossierstukken
-            {mist.length > 0 ? (
-              <span className="font-semibold text-amber-700">{mist.length} ontbreekt</span>
-            ) : (
-              <span className="font-semibold text-emerald-700">compleet</span>
-            )}
-          </p>
-          {mist.length > 0 && (
-            <p className="mb-2 rounded-[10px] border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-[13px] text-ink-700">
-              Nog nodig: {mist.join(" · ")}
-            </p>
-          )}
-          {r.bestanden.length === 0 ? (
-            <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
-              Nog niets geüpload.
-            </p>
-          ) : (
-            <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
-              {r.bestanden.map((b) => (
-                <li key={b.id}>
-                  <a
-                    href={b.href}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex h-[42px] items-center gap-3 px-3 text-[13px] hover:bg-ink-50"
-                  >
-                    <FileText className="h-4 w-4 shrink-0 text-ink-400" />
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-900">{b.titel}</span>
-                    <span className="text-[11.5px] text-ink-400">{b.soort}</span>
-                    <span className="text-ink-400 tabular-nums">{formatDate(b.wanneer)}</span>
-                    <ExternalLink className="h-3.5 w-3.5 shrink-0 text-ink-400" />
-                  </a>
-                </li>
-              ))}
-            </ul>
-          )}
-          {r.uploadHref && (
-            <Link
-              href={r.uploadHref}
-              className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2" })}
-            >
-              <Upload className="h-4 w-4" /> Bestand uploaden
+    <ZijPaneel
+      titel={r.naam}
+      sub={[r.sub, SOORT_LABEL[r.soort]].filter(Boolean).join(" · ")}
+      icoon={<Initiaal naam={r.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
+      volledigHref={r.href}
+      sluit={sluit}
+      acties={
+        <>
+          {r.contractId && (
+            <Link href={`/contracten/${r.contractId}/print`} target="_blank" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Printer className="h-4 w-4" /> Printen
             </Link>
           )}
-        </div>
+          {r.nieuwHref && (
+            <Link href={r.nieuwHref} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <FilePlus2 className="h-4 w-4" /> Nieuw contract
+            </Link>
+          )}
+          <Link href={r.href} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            {r.contractId ? "Open contract" : "Open dossier"} <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      }
+    >
+      <div className="flex flex-wrap items-center gap-2 @3xl:col-span-2">
+        <Pil toon={st.toon}>{st.label}</Pil>
+        <Pil toon={per.toon}>{per.label}</Pil>
       </div>
-    </aside>
+
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Contract</p>
+        <Eigenschap icoon={<Hash />} label="Nummer">{r.nummer}</Eigenschap>
+        <Eigenschap icoon={<Briefcase />} label="Klant / project">{r.klant}</Eigenschap>
+        <Eigenschap icoon={<Wallet />} label={r.soort === "personeel" ? "Salaris p/m" : "Dagtarief"}>{tarief}</Eigenschap>
+        <Eigenschap icoon={<CalendarDays />} label="Start">{r.start ? formatDate(r.start) : null}</Eigenschap>
+        <Eigenschap icoon={<CalendarDays />} label="Einde">
+          {r.eind ? formatDate(r.eind) : r.duur?.trim() || null}
+        </Eigenschap>
+      </div>
+
+      {r.soort !== "personeel" && (
+        <div>
+          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Opdrachtnemer</p>
+          <Eigenschap icoon={<Building2 />} label="Bedrijf">{r.sub}</Eigenschap>
+          <Eigenschap icoon={<Landmark />} label="KvK">{r.kvk}</Eigenschap>
+          <Eigenschap icoon={<Percent />} label="Soort">{SOORT_LABEL[r.soort]}</Eigenschap>
+        </div>
+      )}
+
+      {/* De stukken van het dossier krijgen in breed formaat de volle breedte. */}
+      <div className="@3xl:col-span-2">
+        <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
+          Dossierstukken
+          {mist.length > 0 ? (
+            <span className="font-semibold text-amber-700">{mist.length} ontbreekt</span>
+          ) : (
+            <span className="font-semibold text-emerald-700">compleet</span>
+          )}
+        </p>
+        {mist.length > 0 && (
+          <p className="mb-2 rounded-[10px] border border-amber-200 bg-amber-50/60 px-3.5 py-2.5 text-[13px] text-ink-700">
+            Nog nodig: {mist.join(" · ")}
+          </p>
+        )}
+        {r.bestanden.length === 0 ? (
+          <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
+            Nog niets geüpload.
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
+            {r.bestanden.map((b) => (
+              <li key={b.id}>
+                <a
+                  href={b.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-[42px] items-center gap-3 px-3 text-[13px] hover:bg-ink-50"
+                >
+                  <FileText className="h-4 w-4 shrink-0 text-ink-400" />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-ink-900">{b.titel}</span>
+                  <span className="text-[11.5px] text-ink-400">{b.soort}</span>
+                  <span className="text-ink-400 tabular-nums">{formatDate(b.wanneer)}</span>
+                  <ExternalLink className="h-3.5 w-3.5 shrink-0 text-ink-400" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        )}
+        {r.uploadHref && (
+          <Link
+            href={r.uploadHref}
+            className={buttonVariants({ variant: "outline", size: "sm", className: "mt-2" })}
+          >
+            <Upload className="h-4 w-4" /> Bestand uploaden
+          </Link>
+        )}
+      </div>
+    </ZijPaneel>
   );
 }

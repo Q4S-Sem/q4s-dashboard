@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, Mail, ArrowRight, Maximize2, X, MapPin, ClipboardList, FileText, Kanban,
+  Search, Plus, Mail, ArrowRight, MapPin, ClipboardList, FileText, Kanban,
   CalendarDays, Clock, Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { PhoneButton } from "@/components/ui/phone-button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { CANDIDATE_SOURCES, DISCIPLINES, labelFor } from "@/lib/domain";
 import {
   WEERGAVEN, inWeergave, soortLabel, soortToon, binnenTijd, zoekTekst, opTijd,
@@ -61,7 +62,7 @@ export function BinnenTable({
   const zoekRef = useRef<HTMLInputElement>(null);
   const nu = useMemo(() => new Date(nuIso), [nuIso]);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -69,7 +70,6 @@ export function BinnenTable({
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeek(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -278,67 +278,59 @@ function Lead({ r, terug, groot }: { r: BinnenRij; terug: string; groot?: boolea
 
 function SnelPaneel({ r, terug, nu, sluit }: { r: BinnenRij; terug: string; nu: Date; sluit: () => void }) {
   return (
-    <aside
-      aria-label={`Snel-paneel ${r.naam}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[440px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
+    <ZijPaneel
+      titel={r.naam}
+      sub={[r.headline, r.discipline ? labelFor(DISCIPLINES, r.discipline) : null].filter(Boolean).join(" · ")}
+      icoon={<Avatar name={r.naam} src={r.foto} size="md" plain />}
+      volledigHref={`/kandidaten/${r.kandidaatId}`}
+      sluit={sluit}
+      acties={
+        <>
+          <PhoneButton phone={r.telefoon} name={r.naam} />
+          {r.email && (
+            <a href={`mailto:${r.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Mail className="h-4 w-4" /> Mailen
+            </a>
+          )}
+          <Lead r={r} terug={terug} groot />
+          <Link href={`/kandidaten/${r.kandidaatId}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            Open <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      }
     >
-      <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
-        <Avatar name={r.naam} src={r.foto} size="md" plain />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{r.naam}</h2>
-          <p className="truncate text-[13px] text-ink-500">
-            {[r.headline, r.discipline ? labelFor(DISCIPLINES, r.discipline) : null].filter(Boolean).join(" · ") || "—"}
-          </p>
-        </div>
-        <Link href={`/kandidaten/${r.kandidaatId}`} title="Volledig openen" className={ICOON}><Maximize2 /></Link>
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={ICOON}><X /></button>
-      </div>
-      <div className="flex items-center gap-1.5 border-b border-ink-100 px-5 py-3">
-        <PhoneButton phone={r.telefoon} name={r.naam} />
-        {r.email && (
-          <a href={`mailto:${r.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Mail className="h-4 w-4" /> Mailen
-          </a>
-        )}
-        <Lead r={r} terug={terug} groot />
-        <Link href={`/kandidaten/${r.kandidaatId}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          Open <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        {r.buitenEu && (
-          <p className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800">
-            Herkend als buiten de EU/EER (op land of telefoonnummer) — valt in de talentpool automatisch af.
-          </p>
-        )}
+      {r.buitenEu && (
+        <p className="rounded-lg border border-red-200 bg-red-50 px-3.5 py-2.5 text-[13px] text-red-800 @3xl:col-span-2">
+          Herkend als buiten de EU/EER (op land of telefoonnummer) — valt in de talentpool automatisch af.
+        </p>
+      )}
 
-        {r.rating !== null && (
-          <div className="space-y-2">
-            <p className="text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Beoordeling</p>
-            <RatingSelect id={r.kandidaatId} value={r.rating} className="w-full" />
-          </div>
-        )}
-
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Binnengekomen</p>
-          <Eigenschap icoon={r.soort === "cv" ? <FileText /> : <ClipboardList />} label="Als">{soortLabel(r)}</Eigenschap>
-          <Eigenschap icoon={<Clock />} label="Tijd">{binnenTijd(r.wanneer, nu)}</Eigenschap>
-          <Eigenschap icoon={<CalendarDays />} label="Datum">
-            {new Date(r.wanneer).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam" })}
-          </Eigenschap>
-          <Eigenschap icoon={<ClipboardList />} label="Bron">
-            {r.bron ? labelFor(CANDIDATE_SOURCES, r.bron) : null}
-          </Eigenschap>
+      {r.rating !== null && (
+        <div className="space-y-2">
+          <p className="text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Beoordeling</p>
+          <RatingSelect id={r.kandidaatId} value={r.rating} className="w-full" />
         </div>
+      )}
 
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Gegevens</p>
-          <Eigenschap icoon={<MapPin />} label="Plaats">{r.locatie}</Eigenschap>
-          <Eigenschap icoon={<Mail />} label="E-mail">
-            {r.email ? <a href={`mailto:${r.email}`} title={r.email} className="text-brand-700 hover:underline">{r.email}</a> : null}
-          </Eigenschap>
-        </div>
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Binnengekomen</p>
+        <Eigenschap icoon={r.soort === "cv" ? <FileText /> : <ClipboardList />} label="Als">{soortLabel(r)}</Eigenschap>
+        <Eigenschap icoon={<Clock />} label="Tijd">{binnenTijd(r.wanneer, nu)}</Eigenschap>
+        <Eigenschap icoon={<CalendarDays />} label="Datum">
+          {new Date(r.wanneer).toLocaleDateString("nl-NL", { timeZone: "Europe/Amsterdam" })}
+        </Eigenschap>
+        <Eigenschap icoon={<ClipboardList />} label="Bron">
+          {r.bron ? labelFor(CANDIDATE_SOURCES, r.bron) : null}
+        </Eigenschap>
       </div>
-    </aside>
+
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Gegevens</p>
+        <Eigenschap icoon={<MapPin />} label="Plaats">{r.locatie}</Eigenschap>
+        <Eigenschap icoon={<Mail />} label="E-mail">
+          {r.email ? <a href={`mailto:${r.email}`} title={r.email} className="text-brand-700 hover:underline">{r.email}</a> : null}
+        </Eigenschap>
+      </div>
+    </ZijPaneel>
   );
 }

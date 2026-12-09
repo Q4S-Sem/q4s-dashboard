@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, Mail, ArrowRight, Maximize2, X, ArrowDown, ArrowUp, MapPin, FileText,
+  Search, Plus, Mail, ArrowRight, ArrowDown, ArrowUp, MapPin, FileText,
   Briefcase, ClipboardList, ExternalLink, Kanban, CalendarDays,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
@@ -13,6 +13,7 @@ import { Avatar } from "@/components/ui/avatar";
 import { PhoneButton } from "@/components/ui/phone-button";
 import { Select } from "@/components/ui/field";
 import { Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { CvPreviewButton } from "@/components/cv-preview-button";
 import { CANDIDATE_SOURCES, DISCIPLINES, labelFor } from "@/lib/domain";
 import { sinds } from "@/lib/lijst";
@@ -85,7 +86,7 @@ export function KandidatenTable({
   const [peekId, setPeekId] = useState<string | null>(null);
   const zoekRef = useRef<HTMLInputElement>(null);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -93,7 +94,6 @@ export function KandidatenTable({
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeekId(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -326,115 +326,107 @@ function SnelPaneel({
   sluit: () => void;
 }) {
   return (
-    <aside
-      aria-label={`Snel-paneel ${c.naam}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[440px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
-    >
-      <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
-        <Avatar name={c.naam} src={c.foto} size="md" plain />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{c.naam}</h2>
-          <p className="truncate text-[13px] text-ink-500">
-            {[c.headline, c.discipline ? labelFor(DISCIPLINES, c.discipline) : null].filter(Boolean).join(" · ") || "—"}
-          </p>
-        </div>
-        <Link href={`/kandidaten/${c.id}`} title="Volledig openen" className={ICOON}><Maximize2 /></Link>
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={ICOON}><X /></button>
-      </div>
-      <div className="flex items-center gap-1.5 border-b border-ink-100 px-5 py-3">
-        <PhoneButton phone={c.telefoon} name={c.naam} />
-        {c.email && (
-          <a href={`mailto:${c.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-            <Mail className="h-4 w-4" /> Mailen
-          </a>
-        )}
-        {c.inPipeline ? (
-          <span className="flex h-8 items-center gap-1.5 rounded-md bg-violet-50 px-2.5 text-[12.5px] font-semibold text-violet-700">
-            <Kanban className="h-4 w-4" /> In pipeline
-          </span>
-        ) : (
-          <PipelineButton
-            action={createDealFromCandidate}
-            candidateId={c.id}
-            candidateName={c.naam}
-            clients={clients}
-            vacancies={vacancies}
-          />
-        )}
-        <Link href={`/kandidaten/${c.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          Open <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        {/* De drie statussen zijn hier direct te wijzigen (slaat zelf op). */}
-        <div className="space-y-2">
-          <p className="text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Status</p>
-          <RatingSelect id={c.id} value={c.rating} className="w-full" />
-          <AvailabilitySelect id={c.id} value={c.availability} className="w-full" />
-          <InterviewSelect id={c.id} value={c.interviewStatus} className="w-full" />
-          {c.availability === "BINNENKORT" && c.availableFrom && (
-            <p className="text-[12.5px] text-ink-500">Beschikbaar vanaf {formatDate(c.availableFrom)}</p>
+    <ZijPaneel
+      titel={c.naam}
+      sub={[c.headline, c.discipline ? labelFor(DISCIPLINES, c.discipline) : null].filter(Boolean).join(" · ")}
+      icoon={<Avatar name={c.naam} src={c.foto} size="md" plain />}
+      volledigHref={`/kandidaten/${c.id}`}
+      sluit={sluit}
+      acties={
+        <>
+          <PhoneButton phone={c.telefoon} name={c.naam} />
+          {c.email && (
+            <a href={`mailto:${c.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <Mail className="h-4 w-4" /> Mailen
+            </a>
           )}
-        </div>
-
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Gegevens</p>
-          <Eigenschap icoon={<MapPin />} label="Plaats">{c.locatie}</Eigenschap>
-          <Eigenschap icoon={<Mail />} label="E-mail">
-            {c.email ? <a href={`mailto:${c.email}`} title={c.email} className="text-brand-700 hover:underline">{c.email}</a> : null}
-          </Eigenschap>
-          <Eigenschap icoon={<ExternalLink />} label="LinkedIn">
-            {c.linkedin ? (
-              <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">Profiel</a>
-            ) : null}
-          </Eigenschap>
-          <Eigenschap icoon={<ClipboardList />} label="Bron">{labelFor(CANDIDATE_SOURCES, c.bron)}</Eigenschap>
-          <Eigenschap icoon={<CalendarDays />} label="Toegevoegd">{formatDate(c.aangemaakt)}</Eigenschap>
-        </div>
-
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
-            Cv
-            <Link href={`/kandidaten/${c.id}/cv`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
-              Cv-mapje <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </p>
-          <div className="flex items-center gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3 text-[13px]">
-            <FileText className="h-4 w-4 shrink-0 text-ink-400" />
-            {c.cv ? (
-              <CvPreviewButton
-                src={`/api/cv/${c.id}`}
-                name={`CV ${c.naam}`}
-                mime=""
-                label="Cv bekijken"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              />
-            ) : (
-              <span className="text-ink-500">Nog geen cv toegevoegd.</span>
-            )}
-          </div>
-        </div>
-
-        <div>
-          <p className="mb-2 text-[14px] font-bold text-ink-900">
-            Eerder bij <span className="font-semibold text-ink-400">{c.eerderBij.length}</span>
-          </p>
-          {c.eerderBij.length === 0 ? (
-            <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
-              Nog geen plaatsingen bekend.
-            </p>
+          {c.inPipeline ? (
+            <span className="flex h-8 items-center gap-1.5 rounded-md bg-violet-50 px-2.5 text-[12.5px] font-semibold text-violet-700">
+              <Kanban className="h-4 w-4" /> In pipeline
+            </span>
           ) : (
-            <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
-              {c.eerderBij.slice(0, 5).map((bedrijf) => (
-                <li key={bedrijf} className="flex h-[38px] items-center gap-3 px-3 text-[13px]">
-                  <Briefcase className="h-4 w-4 shrink-0 text-ink-400" />
-                  <span className="min-w-0 flex-1 truncate font-semibold text-ink-900">{bedrijf}</span>
-                </li>
-              ))}
-            </ul>
+            <PipelineButton
+              action={createDealFromCandidate}
+              candidateId={c.id}
+              candidateName={c.naam}
+              clients={clients}
+              vacancies={vacancies}
+            />
+          )}
+          <Link href={`/kandidaten/${c.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            Open <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      }
+    >
+      {/* De drie statussen zijn hier direct te wijzigen (slaat zelf op). */}
+      <div className="space-y-2">
+        <p className="text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Status</p>
+        <RatingSelect id={c.id} value={c.rating} className="w-full" />
+        <AvailabilitySelect id={c.id} value={c.availability} className="w-full" />
+        <InterviewSelect id={c.id} value={c.interviewStatus} className="w-full" />
+        {c.availability === "BINNENKORT" && c.availableFrom && (
+          <p className="text-[12.5px] text-ink-500">Beschikbaar vanaf {formatDate(c.availableFrom)}</p>
+        )}
+      </div>
+
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Gegevens</p>
+        <Eigenschap icoon={<MapPin />} label="Plaats">{c.locatie}</Eigenschap>
+        <Eigenschap icoon={<Mail />} label="E-mail">
+          {c.email ? <a href={`mailto:${c.email}`} title={c.email} className="text-brand-700 hover:underline">{c.email}</a> : null}
+        </Eigenschap>
+        <Eigenschap icoon={<ExternalLink />} label="LinkedIn">
+          {c.linkedin ? (
+            <a href={c.linkedin} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">Profiel</a>
+          ) : null}
+        </Eigenschap>
+        <Eigenschap icoon={<ClipboardList />} label="Bron">{labelFor(CANDIDATE_SOURCES, c.bron)}</Eigenschap>
+        <Eigenschap icoon={<CalendarDays />} label="Toegevoegd">{formatDate(c.aangemaakt)}</Eigenschap>
+      </div>
+
+      <div>
+        <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
+          Cv
+          <Link href={`/kandidaten/${c.id}/cv`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
+            Cv-mapje <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </p>
+        <div className="flex items-center gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3 text-[13px]">
+          <FileText className="h-4 w-4 shrink-0 text-ink-400" />
+          {c.cv ? (
+            <CvPreviewButton
+              src={`/api/cv/${c.id}`}
+              name={`CV ${c.naam}`}
+              mime=""
+              label="Cv bekijken"
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            />
+          ) : (
+            <span className="text-ink-500">Nog geen cv toegevoegd.</span>
           )}
         </div>
       </div>
-    </aside>
+
+      <div>
+        <p className="mb-2 text-[14px] font-bold text-ink-900">
+          Eerder bij <span className="font-semibold text-ink-400">{c.eerderBij.length}</span>
+        </p>
+        {c.eerderBij.length === 0 ? (
+          <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
+            Nog geen plaatsingen bekend.
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
+            {c.eerderBij.slice(0, 5).map((bedrijf) => (
+              <li key={bedrijf} className="flex h-[38px] items-center gap-3 px-3 text-[13px]">
+                <Briefcase className="h-4 w-4 shrink-0 text-ink-400" />
+                <span className="min-w-0 flex-1 truncate font-semibold text-ink-900">{bedrijf}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </ZijPaneel>
   );
 }

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Clock, FileText, Hash, Receipt, Wallet } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
-import { Leeg, Lijst, PaneelActies, PaneelBody, PaneelKop, RAILKOP, type Kolom } from "@/components/ui/lijst-shell";
+import { Leeg, Lijst, RAILKOP, type Kolom, type PaneelInhoud } from "@/components/ui/lijst-shell";
 import {
   VERKOOP_WEERGAVEN,
   inVerkoopWeergave,
@@ -166,7 +166,7 @@ export function VerkoopTable({
       dossierHref={(r) => r.detailHref}
       leegTekst="Geen verkoopfacturen in deze weergave"
       voet={echt ? "dubbelklik op een rij opent de factuur" : "Testmodus: de knoppen doen niets"}
-      paneel={(r) => <Paneel r={r} nu={now} />}
+      paneel={(r) => paneelInhoud(r, now)}
     />
   );
 }
@@ -215,16 +215,14 @@ function Kant({
   );
 }
 
-function Paneel({ r, nu }: { r: VerkoopRegel; nu: Date }) {
+function paneelInhoud(r: VerkoopRegel, nu: Date): PaneelInhoud {
   const st = verkoopLijstStatus(r, nu);
-  return (
-    <>
-      <PaneelKop
-        vierkant={<Initiaal naam={r.klantNaam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
-        titel={r.klantNaam}
-        sub={[r.persoonNaam, r.periodeLabel].filter(Boolean).join(" · ")}
-      />
-      <PaneelActies>
+  return {
+    titel: r.klantNaam,
+    sub: [r.persoonNaam, r.periodeLabel].filter(Boolean).join(" · "),
+    icoon: <Initiaal naam={r.klantNaam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />,
+    acties: (
+      <>
         {r.pdfHref ? (
           <a href={r.pdfHref} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <FileText className="h-4 w-4" /> PDF
@@ -248,9 +246,13 @@ function Paneel({ r, nu }: { r: VerkoopRegel; nu: Date }) {
             Open factuur <ArrowRight className="h-4 w-4" />
           </Link>
         )}
-      </PaneelActies>
-      <PaneelBody>
-        <div>
+      </>
+    ),
+    body: (
+      <>
+        {/* De kern van dit paneel: in breed formaat over de volle breedte, zodat
+            beide facturen naast elkaar echt te lezen zijn. */}
+        <div className="@3xl:col-span-2">
           <p className={RAILKOP}>Inkoop tegenover verkoop</p>
           <div className="grid grid-cols-2 rounded-[10px] border border-ink-200">
             <Kant
@@ -285,7 +287,7 @@ function Paneel({ r, nu }: { r: VerkoopRegel; nu: Date }) {
             <Pil toon={st.toon}>{st.label}</Pil>
           </Eigenschap>
         </div>
-      </PaneelBody>
-    </>
-  );
+      </>
+    ),
+  };
 }

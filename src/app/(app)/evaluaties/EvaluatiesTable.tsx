@@ -4,13 +4,14 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, Printer, ArrowRight, Maximize2, X, ArrowDown, ArrowUp, Download, Building2,
+  Search, Plus, Printer, ArrowRight, ArrowDown, ArrowUp, Download, Building2,
   CalendarDays, User, Briefcase, MapPin, Star, Clock,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { QUARTERS } from "@/lib/domain";
 import { sinds } from "@/lib/lijst";
 import {
@@ -64,7 +65,7 @@ export function EvaluatiesTable({
   const [peek, setPeek] = useState<string | null>(null);
   const zoekRef = useRef<HTMLInputElement>(null);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -72,7 +73,6 @@ export function EvaluatiesTable({
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeek(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -283,59 +283,53 @@ function SnelPaneel({ r, sluit }: { r: EvaluatieRij; sluit: () => void }) {
   const score = scorePil(r.gemiddelde);
   const st = statusPil(r.status);
   return (
-    <aside
-      aria-label={`Snel-paneel evaluatie ${r.naam}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[440px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
+    <ZijPaneel
+      titel={r.naam}
+      sub={[periodeLabel(r), r.inlener].filter(Boolean).join(" · ")}
+      icoon={<Initiaal naam={r.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
+      volledigHref={`/evaluaties/${r.id}`}
+      sluit={sluit}
+      acties={
+        <>
+          <Link href={`/evaluaties/${r.id}/print`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <Printer className="h-4 w-4" /> Printen
+          </Link>
+          <a
+            href={`/evaluaties/${r.id}/pdf`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: "outline", size: "sm" })}
+          >
+            <Download className="h-4 w-4" /> PDF
+          </a>
+          <Link href={`/evaluaties/${r.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            Openen <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      }
     >
-      <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
-        <Initiaal naam={r.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{r.naam}</h2>
-          <p className="truncate text-[13px] text-ink-500">{[periodeLabel(r), r.inlener].filter(Boolean).join(" · ")}</p>
-        </div>
-        <Link href={`/evaluaties/${r.id}`} title="Volledig openen" className={ICOON}><Maximize2 /></Link>
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={ICOON}><X /></button>
+      <div className="flex flex-wrap items-center gap-2 @3xl:col-span-2">
+        <Pil toon={score.toon}>{score.label}</Pil>
+        <Pil toon={st.toon}>{st.label}</Pil>
       </div>
-      <div className="flex items-center gap-1.5 border-b border-ink-100 px-5 py-3">
-        <Link href={`/evaluaties/${r.id}/print`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          <Printer className="h-4 w-4" /> Printen
-        </Link>
-        <a
-          href={`/evaluaties/${r.id}/pdf`}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={buttonVariants({ variant: "outline", size: "sm" })}
-        >
-          <Download className="h-4 w-4" /> PDF
-        </a>
-        <Link href={`/evaluaties/${r.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          Openen <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        <div className="flex flex-wrap items-center gap-2">
-          <Pil toon={score.toon}>{score.label}</Pil>
-          <Pil toon={st.toon}>{st.label}</Pil>
-        </div>
 
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Evaluatie</p>
-          <Eigenschap icoon={<CalendarDays />} label="Periode">{periodeLabel(r)}</Eigenschap>
-          <Eigenschap icoon={<Clock />} label="Over">{r.periode}</Eigenschap>
-          <Eigenschap icoon={<Star />} label="Gemiddelde">
-            {r.gemiddelde === null ? null : `${r.gemiddelde.toLocaleString("nl-NL")} / 4`}
-          </Eigenschap>
-          <Eigenschap icoon={<User />} label="Ingevuld door">{r.evaluator}</Eigenschap>
-          <Eigenschap icoon={<CalendarDays />} label="Datum">{r.datum ? formatDate(r.datum) : null}</Eigenschap>
-        </div>
-
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Werkplek</p>
-          <Eigenschap icoon={<Building2 />} label="Inlener">{r.inlener}</Eigenschap>
-          <Eigenschap icoon={<Briefcase />} label="Functie">{r.functie}</Eigenschap>
-          <Eigenschap icoon={<MapPin />} label="Locatie">{r.werkplek}</Eigenschap>
-        </div>
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Evaluatie</p>
+        <Eigenschap icoon={<CalendarDays />} label="Periode">{periodeLabel(r)}</Eigenschap>
+        <Eigenschap icoon={<Clock />} label="Over">{r.periode}</Eigenschap>
+        <Eigenschap icoon={<Star />} label="Gemiddelde">
+          {r.gemiddelde === null ? null : `${r.gemiddelde.toLocaleString("nl-NL")} / 4`}
+        </Eigenschap>
+        <Eigenschap icoon={<User />} label="Ingevuld door">{r.evaluator}</Eigenschap>
+        <Eigenschap icoon={<CalendarDays />} label="Datum">{r.datum ? formatDate(r.datum) : null}</Eigenschap>
       </div>
-    </aside>
+
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Werkplek</p>
+        <Eigenschap icoon={<Building2 />} label="Inlener">{r.inlener}</Eigenschap>
+        <Eigenschap icoon={<Briefcase />} label="Functie">{r.functie}</Eigenschap>
+        <Eigenschap icoon={<MapPin />} label="Locatie">{r.werkplek}</Eigenschap>
+      </div>
+    </ZijPaneel>
   );
 }

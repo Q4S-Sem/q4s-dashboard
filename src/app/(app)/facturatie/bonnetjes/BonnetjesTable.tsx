@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ArrowRight, Building2, Calendar, FileText, Receipt, Tag, User } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
-import { Leeg, Lijst, PaneelActies, PaneelBody, PaneelKop, RAILKOP, type Kolom } from "@/components/ui/lijst-shell";
+import { Leeg, Lijst, RAILKOP, type Kolom, type PaneelInhoud } from "@/components/ui/lijst-shell";
 import { BON_WEERGAVEN, bonStatus, inBonWeergave, type BonLijstRij, type BonWeergave } from "@/lib/facturatie-lijsten";
 import { labelFor, EXPENSE_CATEGORIES } from "@/lib/domain";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
@@ -158,21 +158,19 @@ export function BonnetjesTable({
       dossierHref={(r) => r.detailHref}
       leegTekst="Geen bonnetjes in deze weergave"
       voet={echt ? "dubbelklik op een rij opent de declaratie" : "Testmodus: de knoppen doen niets"}
-      paneel={(r) => <Paneel r={r} />}
+      paneel={paneelInhoud}
     />
   );
 }
 
-function Paneel({ r }: { r: BonRegel }) {
+function paneelInhoud(r: BonRegel): PaneelInhoud {
   const st = bonStatus(r);
-  return (
-    <>
-      <PaneelKop
-        vierkant={<Initiaal naam={r.leverancier} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
-        titel={r.leverancier}
-        sub={[r.omschrijving, r.datum ? formatDate(r.datum) : null].filter(Boolean).join(" · ")}
-      />
-      <PaneelActies>
+  return {
+    titel: r.leverancier,
+    sub: [r.omschrijving, r.datum ? formatDate(r.datum) : null].filter(Boolean).join(" · "),
+    icoon: <Initiaal naam={r.leverancier} className="h-[38px] w-[38px] rounded-[10px] text-sm" />,
+    acties: (
+      <>
         {r.docHref ? (
           <a href={r.docHref} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <FileText className="h-4 w-4" /> Bonnetje
@@ -190,16 +188,20 @@ function Paneel({ r }: { r: BonRegel }) {
             Open declaratie <ArrowRight className="h-4 w-4" />
           </Link>
         )}
-      </PaneelActies>
-      <PaneelBody>
-        <div>
+      </>
+    ),
+    body: (
+      <>
+        {/* Het bonnetje zelf over de volle breedte; vergroot je het paneel, dan
+            mag de foto hoger worden — dat is precies waarvoor je vergroot. */}
+        <div className="@3xl:col-span-2">
           <p className={RAILKOP}>De bon</p>
           {r.docHref && r.afbeelding ? (
-            // Geen DocumentViewer: het snel-paneel is smal, een vaste preview die
-            // doorklikt naar het bestand is hier rustiger dan een eigen werkbalk.
+            // Geen DocumentViewer: een vaste preview die doorklikt naar het
+            // bestand is hier rustiger dan een eigen werkbalk.
             <a href={r.docHref} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[10px] border border-ink-200 bg-ink-50">
               {/* eslint-disable-next-line @next/next/no-img-element -- auth-gated route, niet via de Next-image-optimalisatie */}
-              <img src={r.docHref} alt={`Bonnetje ${r.leverancier}`} className="max-h-[320px] w-full object-contain" />
+              <img src={r.docHref} alt={`Bonnetje ${r.leverancier}`} className="max-h-[320px] w-full object-contain @3xl:max-h-[560px]" />
             </a>
           ) : r.docHref ? (
             <a
@@ -231,7 +233,7 @@ function Paneel({ r }: { r: BonRegel }) {
             <Pil toon={st.toon}>{st.label}</Pil>
           </Eigenschap>
         </div>
-      </PaneelBody>
-    </>
-  );
+      </>
+    ),
+  };
 }

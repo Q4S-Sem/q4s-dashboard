@@ -1,11 +1,11 @@
 "use client";
 
 import * as React from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDown, ArrowUp, Maximize2, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Weergaven } from "./lijst";
+import { ZijPaneel } from "./zij-paneel";
 
 // ---------------------------------------------------------------------------
 // DE LIJST-SCHIL van de nieuwe stijl: kop met aantal en knoppen, weergaven met
@@ -19,13 +19,13 @@ import { Weergaven } from "./lijst";
 //
 // Wat hier NIET gebeurt: filteren, status bepalen of rekenen. Dat doet per lijst
 // de pure laag in src/lib (`inWeergave`, `*-lijst.ts`, `factuur-koppel.ts`).
+// Het paneel zelf — vergroten/verkleinen, "open als pagina", Esc — staat in
+// `ui/zij-paneel`; hier komt alleen de inhoud ervan vandaan (`PaneelInhoud`).
 // ---------------------------------------------------------------------------
 
 export const LIJST_TH =
   "sticky top-0 z-[1] h-9 border-b border-ink-200 bg-white px-3 text-left text-[11.5px] font-semibold whitespace-nowrap text-ink-500";
 export const LIJST_TD = "h-[46px] border-b border-ink-100 px-3 whitespace-nowrap";
-export const LIJST_ICOON =
-  "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
 export const RAILKOP = "mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase";
 
 /** Een lege waarde lichtgrijs, zoals de huisregel wil. */
@@ -48,6 +48,18 @@ export type Kolom<T> = {
 };
 
 type Sort = { k: string; op: boolean };
+
+/** Wat een lijst in het snel-paneel zet; de schil eromheen is `ZijPaneel`. */
+export type PaneelInhoud = {
+  titel: string;
+  sub?: string;
+  /** Het vierkantje links in de kop (Initiaal of Avatar), al op maat. */
+  icoon: React.ReactNode;
+  /** De knoppenrij onder de kop. */
+  acties?: React.ReactNode;
+  /** De blokken eronder; in breed formaat verdeeld over twee kolommen. */
+  body: React.ReactNode;
+};
 
 /**
  * De lijst. `rijen` komt al compleet binnen (server), `inWeergave` en de
@@ -82,9 +94,9 @@ export function Lijst<T extends { id: string }, W extends string>({
   zoekPlaatshouder: string;
   zoekVelden: (r: T) => (string | null | undefined)[];
   standaardSort: Sort;
-  /** Het snel-paneel van de aangeklikte rij. */
-  paneel?: (r: T, sluit: () => void) => React.ReactNode;
-  /** Dubbelklik + "volledig openen" in het paneel; null = geen detailpagina. */
+  /** De inhoud van het snel-paneel van de aangeklikte rij. */
+  paneel?: (r: T) => PaneelInhoud;
+  /** Dubbelklik + "open als pagina" in het paneel; null = geen detailpagina. */
   dossierHref?: (r: T) => string | null;
   leegTekst: string;
   /** Eén regel onder de tabel, naast "n van m". */
@@ -97,7 +109,7 @@ export function Lijst<T extends { id: string }, W extends string>({
   const [peekId, setPeekId] = React.useState<string | null>(null);
   const zoekRef = React.useRef<HTMLInputElement>(null);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   React.useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -105,7 +117,6 @@ export function Lijst<T extends { id: string }, W extends string>({
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeekId(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -130,7 +141,7 @@ export function Lijst<T extends { id: string }, W extends string>({
   }, [rijen, weergave, term, sort, kolomVan]);
 
   const peek = zichtbaar.find((r) => r.id === peekId) ?? null;
-  const peekHref = peek && dossierHref ? dossierHref(peek) : null;
+  const inhoud = peek && paneel ? paneel(peek) : null;
 
   return (
     <div className="relative">
@@ -234,10 +245,17 @@ export function Lijst<T extends { id: string }, W extends string>({
         {voet && <span className="text-ink-400">· {voet}</span>}
       </div>
 
-      {peek && paneel && (
-        <SnelPaneelFrame label={titel} sluit={() => setPeekId(null)} href={peekHref}>
-          {paneel(peek, () => setPeekId(null))}
-        </SnelPaneelFrame>
+      {peek && inhoud && (
+        <ZijPaneel
+          titel={inhoud.titel}
+          sub={inhoud.sub}
+          icoon={inhoud.icoon}
+          volledigHref={dossierHref?.(peek) ?? null}
+          acties={inhoud.acties}
+          sluit={() => setPeekId(null)}
+        >
+          {inhoud.body}
+        </ZijPaneel>
       )}
     </div>
   );
@@ -272,67 +290,4 @@ function SortKop<T>({
       </button>
     </th>
   );
-}
-
-/** Het paneel rechts: kop met "volledig openen" en sluiten, daaronder de inhoud. */
-function SnelPaneelFrame({
-  label,
-  href,
-  sluit,
-  children,
-}: {
-  label: string;
-  href: string | null;
-  sluit: () => void;
-  children: React.ReactNode;
-}) {
-  return (
-    <aside
-      aria-label={`Snel-paneel ${label.toLowerCase()}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[460px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
-    >
-      <div className="absolute top-3 right-3 z-10 flex items-center gap-1">
-        {href && (
-          <Link href={href} title="Volledig openen" className={LIJST_ICOON}>
-            <Maximize2 />
-          </Link>
-        )}
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={LIJST_ICOON}>
-          <X />
-        </button>
-      </div>
-      {children}
-    </aside>
-  );
-}
-
-/** De kop ín een snel-paneel: vierkantje, naam, ondertitel. */
-export function PaneelKop({
-  vierkant,
-  titel,
-  sub,
-}: {
-  vierkant: React.ReactNode;
-  titel: string;
-  sub: string;
-}) {
-  return (
-    <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4 pr-20">
-      {vierkant}
-      <div className="min-w-0 flex-1">
-        <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{titel}</h2>
-        <p className="truncate text-[13px] text-ink-500">{sub || "—"}</p>
-      </div>
-    </div>
-  );
-}
-
-/** De knoppenrij onder de paneelkop. */
-export function PaneelActies({ children }: { children: React.ReactNode }) {
-  return <div className="flex flex-wrap items-center gap-1.5 border-b border-ink-100 px-5 py-3">{children}</div>;
-}
-
-/** Het scrollende deel van een snel-paneel. */
-export function PaneelBody({ children }: { children: React.ReactNode }) {
-  return <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">{children}</div>;
 }

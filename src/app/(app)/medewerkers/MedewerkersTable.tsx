@@ -4,12 +4,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
-  Search, Plus, Download, Phone, Mail, ArrowRight, Maximize2, X, ArrowDown, ArrowUp,
+  Search, Plus, Download, Phone, Mail, ArrowRight, X, ArrowDown, ArrowUp,
   Briefcase, Clock, CalendarDays, FileText, Building2,
 } from "lucide-react";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { EMPLOYEE_DEPARTMENTS, EMPLOYEE_EMPLOYMENT_TYPES, labelFor } from "@/lib/domain";
 import { sinds, downloadCsv } from "@/lib/lijst";
 import {
@@ -44,7 +45,7 @@ export function MedewerkersTable({ medewerkers, jaar }: { medewerkers: Medewerke
   const [peekId, setPeekId] = useState<string | null>(null);
   const zoekRef = useRef<HTMLInputElement>(null);
 
-  // "/" springt naar zoeken, Esc sluit het snel-paneel.
+  // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
     const toets = (e: KeyboardEvent) => {
       const inVeld = (e.target as HTMLElement).closest("input,textarea,select");
@@ -52,7 +53,6 @@ export function MedewerkersTable({ medewerkers, jaar }: { medewerkers: Medewerke
         e.preventDefault();
         zoekRef.current?.focus();
       }
-      if (e.key === "Escape") setPeekId(null);
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
@@ -280,101 +280,94 @@ function SortKop({
 function SnelPaneel({ m, jaar, sluit }: { m: MedewerkerLijstRij; jaar: number; sluit: () => void }) {
   const doc = docSignaal(m.docs);
   return (
-    <aside
-      aria-label={`Snel-paneel ${m.naam}`}
-      className="animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full max-w-[440px] flex-col border-l border-ink-200 bg-white shadow-[-16px_0_40px_rgb(0_0_0/0.08)] min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border"
+    <ZijPaneel
+      titel={m.naam}
+      sub={[m.jobTitle, labelFor(EMPLOYEE_DEPARTMENTS, m.department)].filter(Boolean).join(" · ")}
+      icoon={<Initiaal naam={m.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
+      volledigHref={`/medewerkers/${m.id}`}
+      sluit={sluit}
+      acties={
+        <>
+          {m.phone && <a href={`tel:${m.phone}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Phone className="h-4 w-4" />Bellen</a>}
+          {m.email && <a href={`mailto:${m.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Mail className="h-4 w-4" />Mailen</a>}
+          <Link href={`/medewerkers/${m.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            Open dossier <ArrowRight className="h-4 w-4" />
+          </Link>
+        </>
+      }
     >
-      <div className="flex items-start gap-3 border-b border-ink-100 px-5 py-4">
-        <Initiaal naam={m.naam} className="h-[38px] w-[38px] rounded-[10px] text-sm" />
-        <div className="min-w-0 flex-1">
-          <h2 className="truncate text-[17px] font-bold tracking-[-0.02em] text-ink-900">{m.naam}</h2>
-          <p className="truncate text-[13px] text-ink-500">
-            {[m.jobTitle, labelFor(EMPLOYEE_DEPARTMENTS, m.department)].filter(Boolean).join(" · ")}
-          </p>
-        </div>
-        <Link href={`/medewerkers/${m.id}`} title="Volledig openen" className={ICOON}><Maximize2 /></Link>
-        <button type="button" onClick={sluit} title="Sluiten (Esc)" className={ICOON}><X /></button>
-      </div>
-      <div className="flex items-center gap-1.5 border-b border-ink-100 px-5 py-3">
-        {m.phone && <a href={`tel:${m.phone}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Phone className="h-4 w-4" />Bellen</a>}
-        {m.email && <a href={`mailto:${m.email}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Mail className="h-4 w-4" />Mailen</a>}
-        <Link href={`/medewerkers/${m.id}`} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-          Open dossier <ArrowRight className="h-4 w-4" />
-        </Link>
-      </div>
-      <div className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
-        <div className="grid grid-cols-3 rounded-[10px] border border-ink-200">
-          {(
-            [
-              { l: "Vakantie", v: `${m.vakantieTaken}/${m.vakantieRecht}`, leeg: m.vakantieTaken === 0 },
-              { l: `Bonus ${jaar}`, v: m.bonusJaar > 0 ? formatCurrency(m.bonusJaar) : "€ 0", leeg: m.bonusJaar <= 0 },
-              { l: "Beoordeling", v: m.beoordeling === null ? "—" : `${Math.round(m.beoordeling)}%`, leeg: m.beoordeling === null },
-            ] as const
-          ).map((k, i) => (
-            <div key={k.l} className={cn("min-w-0 px-3.5 py-3", i > 0 && "border-l border-ink-200")}>
-              <div className="text-[12px] font-semibold text-ink-500">{k.l}</div>
-              <div className={cn("mt-1 truncate text-[17px] font-bold tracking-[-0.02em] tabular-nums", k.leeg ? "text-ink-300" : "text-ink-900")}>{k.v}</div>
-            </div>
-          ))}
-        </div>
-        <div>
-          <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Kerngegevens</p>
-          <Eigenschap icoon={<Mail />} label="E-mail">{m.email}</Eigenschap>
-          <Eigenschap icoon={<Phone />} label="Telefoon">{m.phone}</Eigenschap>
-          <Eigenschap icoon={<Briefcase />} label="Dienstverband">
-            {labelFor(EMPLOYEE_EMPLOYMENT_TYPES, m.employmentType)}
-          </Eigenschap>
-          <Eigenschap icoon={<CalendarDays />} label="In dienst">
-            {m.inDienst ? formatDate(m.inDienst) : null}
-          </Eigenschap>
-          {m.uitDienst && (
-            <Eigenschap icoon={<CalendarDays />} label="Uit dienst">{formatDate(m.uitDienst)}</Eigenschap>
-          )}
-          <Eigenschap icoon={<Clock />} label="Uren per week">{`${m.urenPerWeek} u`}</Eigenschap>
-        </div>
-        <div>
-          <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
-            Documenten <span className="font-semibold text-ink-400">{m.docs.totaal}</span>
-            <Link href={`/medewerkers/${m.id}/documenten`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
-              Openen <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </p>
-          <div className="flex items-center gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3">
-            <FileText className="h-4 w-4 shrink-0 text-ink-400" />
-            <Pil toon={doc.toon}>{doc.label}</Pil>
-            <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-500">
-              {m.docs.verlopen + m.docs.bijna > 0
-                ? "certificaat verloopt of is verlopen"
-                : m.docs.totaal === 0
-                  ? "nog niets in het dossier"
-                  : "dossier is bij"}
-            </span>
+      {/* De cijferstrook loopt in breed formaat over beide kolommen. */}
+      <div className="grid grid-cols-3 rounded-[10px] border border-ink-200 @3xl:col-span-2">
+        {(
+          [
+            { l: "Vakantie", v: `${m.vakantieTaken}/${m.vakantieRecht}`, leeg: m.vakantieTaken === 0 },
+            { l: `Bonus ${jaar}`, v: m.bonusJaar > 0 ? formatCurrency(m.bonusJaar) : "€ 0", leeg: m.bonusJaar <= 0 },
+            { l: "Beoordeling", v: m.beoordeling === null ? "—" : `${Math.round(m.beoordeling)}%`, leeg: m.beoordeling === null },
+          ] as const
+        ).map((k, i) => (
+          <div key={k.l} className={cn("min-w-0 px-3.5 py-3", i > 0 && "border-l border-ink-200")}>
+            <div className="text-[12px] font-semibold text-ink-500">{k.l}</div>
+            <div className={cn("mt-1 truncate text-[17px] font-bold tracking-[-0.02em] tabular-nums", k.leeg ? "text-ink-300" : "text-ink-900")}>{k.v}</div>
           </div>
-        </div>
-        <div>
-          <p className="mb-2 text-[14px] font-bold text-ink-900">
-            Lopende detachering <span className="font-semibold text-ink-400">{m.lopend.length}</span>
-          </p>
-          {m.lopend.length === 0 ? (
-            <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
-              {m.actief ? "Werkt nu intern — niet gedetacheerd." : "Niet meer in dienst."}
-            </p>
-          ) : (
-            <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
-              {m.lopend.map((p) => (
-                <li key={p.id}>
-                  <Link href={`/plaatsingen/${p.id}`} className="flex h-[42px] items-center gap-3 px-3 text-[13px] hover:bg-ink-50">
-                    <Building2 className="h-4 w-4 shrink-0 text-ink-400" />
-                    <span className="min-w-0 flex-1 truncate font-semibold text-ink-900">{p.klant ?? "Geen klant"}</span>
-                    <span className="truncate text-ink-500">{p.functie}</span>
-                    <span className="text-ink-400 tabular-nums">{formatDate(p.sinds)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
+        ))}
+      </div>
+      <div>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Kerngegevens</p>
+        <Eigenschap icoon={<Mail />} label="E-mail">{m.email}</Eigenschap>
+        <Eigenschap icoon={<Phone />} label="Telefoon">{m.phone}</Eigenschap>
+        <Eigenschap icoon={<Briefcase />} label="Dienstverband">
+          {labelFor(EMPLOYEE_EMPLOYMENT_TYPES, m.employmentType)}
+        </Eigenschap>
+        <Eigenschap icoon={<CalendarDays />} label="In dienst">
+          {m.inDienst ? formatDate(m.inDienst) : null}
+        </Eigenschap>
+        {m.uitDienst && (
+          <Eigenschap icoon={<CalendarDays />} label="Uit dienst">{formatDate(m.uitDienst)}</Eigenschap>
+        )}
+        <Eigenschap icoon={<Clock />} label="Uren per week">{`${m.urenPerWeek} u`}</Eigenschap>
+      </div>
+      <div>
+        <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
+          Documenten <span className="font-semibold text-ink-400">{m.docs.totaal}</span>
+          <Link href={`/medewerkers/${m.id}/documenten`} className="ml-auto flex items-center gap-1 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
+            Openen <ArrowRight className="h-3.5 w-3.5" />
+          </Link>
+        </p>
+        <div className="flex items-center gap-2.5 rounded-[10px] border border-ink-200 px-3.5 py-3">
+          <FileText className="h-4 w-4 shrink-0 text-ink-400" />
+          <Pil toon={doc.toon}>{doc.label}</Pil>
+          <span className="min-w-0 flex-1 truncate text-[12.5px] text-ink-500">
+            {m.docs.verlopen + m.docs.bijna > 0
+              ? "certificaat verloopt of is verlopen"
+              : m.docs.totaal === 0
+                ? "nog niets in het dossier"
+                : "dossier is bij"}
+          </span>
         </div>
       </div>
-    </aside>
+      <div>
+        <p className="mb-2 text-[14px] font-bold text-ink-900">
+          Lopende detachering <span className="font-semibold text-ink-400">{m.lopend.length}</span>
+        </p>
+        {m.lopend.length === 0 ? (
+          <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-5 text-center text-[13px] text-ink-500">
+            {m.actief ? "Werkt nu intern — niet gedetacheerd." : "Niet meer in dienst."}
+          </p>
+        ) : (
+          <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
+            {m.lopend.map((p) => (
+              <li key={p.id}>
+                <Link href={`/plaatsingen/${p.id}`} className="flex h-[42px] items-center gap-3 px-3 text-[13px] hover:bg-ink-50">
+                  <Building2 className="h-4 w-4 shrink-0 text-ink-400" />
+                  <span className="min-w-0 flex-1 truncate font-semibold text-ink-900">{p.klant ?? "Geen klant"}</span>
+                  <span className="truncate text-ink-500">{p.functie}</span>
+                  <span className="text-ink-400 tabular-nums">{formatDate(p.sinds)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </ZijPaneel>
   );
 }
