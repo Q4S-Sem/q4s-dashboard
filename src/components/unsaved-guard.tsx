@@ -235,7 +235,7 @@ export function UnsavedGuard() {
       }}
     >
       <div className={DIALOOG.paneel}>
-        <div>
+        <div className="col-span-2 flex gap-4">
           <span className={dialoogIcoon("amber")}>
             <TriangleAlert />
           </span>
@@ -272,10 +272,8 @@ export function UnsavedGuard() {
           </Button>
           <Button
             type="button"
-            variant="secondary"
             disabled={bezig}
             onClick={() => opslaanEnWeg(pending)}
-            autoFocus
           >
             <Save className="h-4 w-4" />{" "}
             {bezig ? "Opslaan…" : "Opslaan en weggaan"}

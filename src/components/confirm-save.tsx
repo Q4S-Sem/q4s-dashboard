@@ -43,7 +43,8 @@ export function ConfirmSave({
 
   useEffect(() => {
     if (!open) return;
-    cancelRef.current?.focus({ preventScroll: true });
+    // Focus voor Esc/Tab, maar zonder zichtbare focusrand bij openen.
+    cancelRef.current?.focus({ preventScroll: true, focusVisible: false } as FocusOptions);
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") setOpen(false);
     };
