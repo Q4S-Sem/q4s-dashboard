@@ -2,10 +2,11 @@ import Link from "next/link";
 import { ArrowUpRight, Link2 } from "lucide-react";
 import { Pil, SECTIE_TABEL, SECTIE_TD, SECTIE_TH } from "@/components/ui/lijst";
 import { Leeg, RAILKOP } from "@/components/ui/lijst-shell";
-import { Vergelijking } from "@/components/ui/vergelijking";
+import { OkIcoon, Vergelijking } from "@/components/ui/vergelijking";
 import {
   dektLabel,
   KOPPEL_BRON_LABEL,
+  timesheetAfwijkingen,
   timesheetSamenvatting,
   timesheetStatusPil,
   timesheetVergelijking,
@@ -13,7 +14,7 @@ import {
   type TimesheetFactuurInvoer,
   type TimesheetKoppeling,
 } from "@/lib/inkoop-timesheet";
-import { formatCurrency, formatHours } from "@/lib/utils";
+import { cn, formatCurrency, formatHours } from "@/lib/utils";
 import { NogNiet } from "./TestBron";
 
 // ---------------------------------------------------------------------------
@@ -44,6 +45,10 @@ export function TimesheetsBlok({
 }) {
   const stand = timesheetSamenvatting(koppeling);
   const vergelijking = timesheetVergelijking(koppeling, factuur);
+  // De verschillen in getallen staan al in de tabel eronder (✓/✗ met beide
+  // waarden); deze lijst vertelt in mensentaal wat die tabel NIET zegt — een
+  // week zonder urenstaat, of een week die al op een eigen inkoopfactuur staat.
+  const meldingen = timesheetAfwijkingen(koppeling, factuur).filter((a) => !a.id.startsWith("vergelijking-"));
 
   return (
     <div>
@@ -131,6 +136,20 @@ export function TimesheetsBlok({
             <div className="mt-2">
               <Vergelijking rijen={vergelijking} />
             </div>
+          )}
+
+          {meldingen.length > 0 && (
+            <ul className="mt-2 divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200 bg-white">
+              {meldingen.map((a) => (
+                <li key={a.id} className={cn("flex items-start gap-2.5 px-3 py-2.5", a.ernst === "fout" && "bg-red-50/40")}>
+                  <OkIcoon ok={false} klein />
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[13px] font-semibold text-ink-900">{a.tekst}</span>
+                    {a.uitleg && <span className="block text-[12.5px] leading-snug text-ink-500">{a.uitleg}</span>}
+                  </span>
+                </li>
+              ))}
+            </ul>
           )}
 
           <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-ink-400">
