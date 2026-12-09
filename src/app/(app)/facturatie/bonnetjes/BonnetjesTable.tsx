@@ -1,0 +1,237 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { ArrowRight, Building2, Calendar, FileText, Receipt, Tag, User } from "lucide-react";
+import { buttonVariants } from "@/components/ui/button";
+import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
+import { Leeg, Lijst, PaneelActies, PaneelBody, PaneelKop, RAILKOP, type Kolom } from "@/components/ui/lijst-shell";
+import { BON_WEERGAVEN, bonStatus, inBonWeergave, type BonLijstRij, type BonWeergave } from "@/lib/facturatie-lijsten";
+import { labelFor, EXPENSE_CATEGORIES } from "@/lib/domain";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
+import { NogNiet } from "../TestBron";
+
+// ---------------------------------------------------------------------------
+// BONNETJES (/facturatie/bonnetjes) — de declaraties die binnenkomen: van wie is
+// de bon, hoort hij bij een plaatsing, en gaat hij door naar de klant?
+//
+// Toewijzen en inlezen SCHRIJVEN, dus die zijn in v2 `NogNiet` (ALLEEN_LEZEN in
+// src/proxy.ts). Bewerken gaat via de bestaande declaratiepagina.
+// ---------------------------------------------------------------------------
+
+export type BonRegel = BonLijstRij & {
+  /** Het bonnetje zelf; null = er hangt geen bestand aan (of Testmodus). */
+  docHref: string | null;
+  /** Is het bestand een foto/scan? Dan kan het paneel hem direct tonen. */
+  afbeelding: boolean;
+  /** De bestaande declaratiepagina; null = Testmodus. */
+  detailHref: string | null;
+};
+
+const ICOON = "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
+
+export function BonnetjesTable({
+  rijen,
+  echt,
+  acties,
+  balk,
+}: {
+  rijen: BonRegel[];
+  echt: boolean;
+  acties: React.ReactNode;
+  balk: React.ReactNode;
+}) {
+  const kolommen: Kolom<BonRegel>[] = [
+    {
+      k: "leverancier",
+      label: "Leverancier",
+      oplopend: true,
+      waarde: (r) => r.leverancier,
+      cel: (r) => (
+        <div className="flex items-center gap-2.5">
+          <Initiaal naam={r.leverancier} />
+          <div className="min-w-0">
+            <div className="truncate font-semibold text-ink-900">{r.leverancier}</div>
+            <div className="truncate text-[12px] font-medium text-ink-400">{r.omschrijving ?? "geen omschrijving"}</div>
+          </div>
+        </div>
+      ),
+    },
+    {
+      k: "naam",
+      label: "Persoon · plaatsing",
+      oplopend: true,
+      waarde: (r) => r.naam,
+      cel: (r) =>
+        r.naam ? (
+          <span className="flex flex-col leading-tight">
+            <span className="font-medium text-ink-900">{r.naam}</span>
+            <span className="truncate text-[12px] text-ink-400">{r.plaatsingLabel ?? "geen plaatsing"}</span>
+          </span>
+        ) : r.voorQ4S ? (
+          <span className="text-ink-700">Q4S zelf</span>
+        ) : (
+          <Leeg>nog niemand gekozen</Leeg>
+        ),
+    },
+    {
+      k: "categorie",
+      label: "Soort",
+      klasse: "hidden lg:table-cell",
+      oplopend: true,
+      waarde: (r) => r.categorie,
+      cel: (r) => <span className="text-ink-700">{labelFor(EXPENSE_CATEGORIES, r.categorie)}</span>,
+    },
+    {
+      k: "datum",
+      label: "Datum",
+      klasse: "hidden md:table-cell",
+      waarde: (r) => r.datum?.getTime() ?? null,
+      cel: (r) => (r.datum ? <span className="text-ink-700 tabular-nums">{formatDate(r.datum)}</span> : <Leeg />),
+    },
+    {
+      k: "bedrag",
+      label: "Bedrag",
+      rechts: true,
+      waarde: (r) => r.bedrag,
+      cel: (r) => <span className="font-medium text-ink-900 tabular-nums">{formatCurrency(r.bedrag)}</span>,
+    },
+    {
+      k: "doorbelasten",
+      label: "Doorbelasten",
+      klasse: "hidden sm:table-cell",
+      waarde: (r) => (r.doorbelasten ? 1 : 0),
+      cel: (r) =>
+        r.doorbelasten ? (
+          <span className="text-ink-900">{r.doorbelast ? "Ja · al doorbelast" : "Ja"}</span>
+        ) : (
+          <Leeg>Nee</Leeg>
+        ),
+    },
+    {
+      k: "status",
+      label: "Status",
+      cel: (r) => {
+        const st = bonStatus(r);
+        return <Pil toon={st.toon}>{st.label}</Pil>;
+      },
+    },
+    {
+      k: "acties",
+      label: "",
+      rechts: true,
+      cel: (r) => (
+        // Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets.
+        <span className="inline-grid grid-cols-2 gap-0.5" onClick={(e) => e.stopPropagation()}>
+          {r.docHref ? (
+            <a href={r.docHref} target="_blank" rel="noreferrer" title="Bonnetje openen" className={ICOON}>
+              <FileText />
+            </a>
+          ) : (
+            <span />
+          )}
+          {r.detailHref ? (
+            <Link href={r.detailHref} title="Declaratie openen" className={ICOON}>
+              <ArrowRight />
+            </Link>
+          ) : (
+            <span />
+          )}
+        </span>
+      ),
+    },
+  ];
+
+  return (
+    <Lijst<BonRegel, BonWeergave>
+      titel="Bonnetjes"
+      uitleg="Alle declaraties die binnenkomen. Klik op een rij voor de bon zelf en wat ermee moet gebeuren."
+      acties={acties}
+      balk={balk}
+      rijen={rijen}
+      kolommen={kolommen}
+      weergaven={BON_WEERGAVEN}
+      inWeergave={inBonWeergave}
+      zoekPlaatshouder="Zoek leverancier, persoon of omschrijving…"
+      zoekVelden={(r) => [r.leverancier, r.omschrijving, r.naam, r.plaatsingLabel]}
+      standaardSort={{ k: "datum", op: false }}
+      dossierHref={(r) => r.detailHref}
+      leegTekst="Geen bonnetjes in deze weergave"
+      voet={echt ? "dubbelklik op een rij opent de declaratie" : "Testmodus: de knoppen doen niets"}
+      paneel={(r) => <Paneel r={r} />}
+    />
+  );
+}
+
+function Paneel({ r }: { r: BonRegel }) {
+  const st = bonStatus(r);
+  return (
+    <>
+      <PaneelKop
+        vierkant={<Initiaal naam={r.leverancier} className="h-[38px] w-[38px] rounded-[10px] text-sm" />}
+        titel={r.leverancier}
+        sub={[r.omschrijving, r.datum ? formatDate(r.datum) : null].filter(Boolean).join(" · ")}
+      />
+      <PaneelActies>
+        {r.docHref ? (
+          <a href={r.docHref} target="_blank" rel="noreferrer" className={buttonVariants({ variant: "outline", size: "sm" })}>
+            <FileText className="h-4 w-4" /> Bonnetje
+          </a>
+        ) : (
+          <span aria-disabled="true" title="Er hangt geen bestand aan deze bon" className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-40")}>
+            <FileText className="h-4 w-4" /> Bonnetje
+          </span>
+        )}
+        <NogNiet title="Een bon aan een persoon toewijzen kan bij livegang (v2 is alleen lezen).">
+          <User className="h-4 w-4" /> Toewijzen
+        </NogNiet>
+        {r.detailHref && (
+          <Link href={r.detailHref} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
+            Open declaratie <ArrowRight className="h-4 w-4" />
+          </Link>
+        )}
+      </PaneelActies>
+      <PaneelBody>
+        <div>
+          <p className={RAILKOP}>De bon</p>
+          {r.docHref && r.afbeelding ? (
+            // Geen DocumentViewer: het snel-paneel is smal, een vaste preview die
+            // doorklikt naar het bestand is hier rustiger dan een eigen werkbalk.
+            <a href={r.docHref} target="_blank" rel="noreferrer" className="block overflow-hidden rounded-[10px] border border-ink-200 bg-ink-50">
+              {/* eslint-disable-next-line @next/next/no-img-element -- auth-gated route, niet via de Next-image-optimalisatie */}
+              <img src={r.docHref} alt={`Bonnetje ${r.leverancier}`} className="max-h-[320px] w-full object-contain" />
+            </a>
+          ) : r.docHref ? (
+            <a
+              href={r.docHref}
+              target="_blank"
+              rel="noreferrer"
+              className="flex items-center gap-2 rounded-[10px] border border-ink-200 px-4 py-4 text-[13px] font-semibold text-ink-700 hover:bg-ink-50"
+            >
+              <FileText className="h-4 w-4 text-ink-400" /> Open het bestand (geen foto)
+            </a>
+          ) : (
+            <p className="rounded-[10px] border border-dashed border-ink-200 px-4 py-6 text-center text-[13px] text-ink-500">
+              Er hangt geen bestand aan deze bon — hij is met de hand ingevoerd.
+            </p>
+          )}
+        </div>
+
+        <div>
+          <p className={RAILKOP}>Gegevens</p>
+          <Eigenschap icoon={<Receipt />} label="Bedrag">{formatCurrency(r.bedrag)}</Eigenschap>
+          <Eigenschap icoon={<Tag />} label="Soort">{labelFor(EXPENSE_CATEGORIES, r.categorie)}</Eigenschap>
+          <Eigenschap icoon={<Calendar />} label="Datum">{r.datum ? formatDate(r.datum) : null}</Eigenschap>
+          <Eigenschap icoon={<User />} label="Persoon">{r.naam ?? (r.voorQ4S ? "Q4S zelf" : null)}</Eigenschap>
+          <Eigenschap icoon={<Building2 />} label="Plaatsing">{r.plaatsingLabel}</Eigenschap>
+          <Eigenschap icoon={<Receipt />} label="Doorbelasten">
+            {r.doorbelasten ? (r.doorbelast ? "Ja — staat al op een verkoopfactuur" : "Ja — gaat mee op de volgende factuur") : "Nee"}
+          </Eigenschap>
+          <Eigenschap icoon={<FileText />} label="Status">
+            <Pil toon={st.toon}>{st.label}</Pil>
+          </Eigenschap>
+        </div>
+      </PaneelBody>
+    </>
+  );
+}

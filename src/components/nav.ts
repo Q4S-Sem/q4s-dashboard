@@ -106,10 +106,10 @@ const HUB_LIST: NavHub[] = [
     ],
   },
   {
-    // DE VOLGORDE IS HET WERK: overzicht, dan de vijf stappen van de week —
-    // inleveren → uitzonderingen → versturen → betalen → openstaand. Alles wat
-    // je niet elke week nodig hebt staat achter het streepje onder "Meer", het
-    // beheer helemaal achteraan. Alles leeft onder /facturatie.
+    // DE VOLGORDE IS HET WERK: eerst de week (wat is binnen, wat klopt niet),
+    // dan het geld in twee richtingen — Inkoop (wat de freelancers ons sturen)
+    // en daar tegenover Verkoop (wat wij de klant sturen) — dan de bonnetjes die
+    // ook binnenkomen, wat er nog open staat, de afspraken en de cijfers.
     label: "Facturatie",
     href: "/facturatie",
     icon: Receipt,
@@ -117,16 +117,16 @@ const HUB_LIST: NavHub[] = [
     items: [
       // Geen `exact`: de tabbalk kiest altijd de MEEST SPECIFIEKE treffer, dus
       // het dossier (/facturatie/<plaatsing>/<week>) laat hier netjes
-      // "Overzicht" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
+      // "Deze week" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
       { href: "/facturatie", label: "Deze week", icon: CalendarClock, badge: "verwerken" },
-      { href: "/facturatie/facturen", label: "Facturen", icon: Files },
+      { href: "/facturatie/inkoop", label: "Inkoop", icon: Wallet },
+      { href: "/facturatie/verkoop", label: "Verkoop", icon: Files },
+      { href: "/facturatie/bonnetjes", label: "Bonnetjes", icon: ReceiptText },
       { href: "/facturatie/openstaand", label: "Openstaand", icon: Scale },
       { href: "/facturatie/afspraken", label: "Afspraken", icon: Handshake },
       { href: "/facturatie/cijfers", label: "Cijfers", icon: BarChart3 },
-      // Geen menu-item, wel bij deze werkplek: detailpagina's en de instellingen
-      // (link vanaf Afspraken). Oude lijstadressen sturen door (next.config.ts).
-      { href: "/facturatie/verkoop", label: "Verkoopfactuur", icon: Receipt, hidden: true },
-      { href: "/facturatie/inkoop", label: "Inkoopfactuur", icon: Wallet, hidden: true },
+      // Geen menu-item, wel bij deze werkplek: de instellingen (link vanaf
+      // Afspraken). Oude lijstadressen sturen door (next.config.ts).
       { href: "/facturatie/instellingen", label: "Instellingen & regels", icon: Settings, hidden: true },
     ],
   },
@@ -419,6 +419,9 @@ const LEGACY_HREFS: Record<string, string> = {
   "/uren": "/facturatie",
   "/facturen": "/facturatie/verkoop",
   "/facturatie/klantfacturatie": "/facturatie/verkoop",
+  // "Facturen" is gesplitst in Inkoop / Verkoop / Bonnetjes: wie recht had op de
+  // gecombineerde lijst houdt recht op de inkoopkant (daar begon het werk).
+  "/facturatie/facturen": "/facturatie/inkoop",
   // De Vacatures-werkplek is opgegaan in Recruitment; de plek heet nu Socials.
   "/website": "/socials",
   "/website/sollicitaties": "/sollicitaties",

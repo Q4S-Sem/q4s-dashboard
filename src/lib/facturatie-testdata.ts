@@ -1,5 +1,5 @@
 import type { PayableRow } from "./betalingen";
-import type { FactuurRij } from "./facturatie-lijsten";
+import type { BonLijstRij, InkoopLijstRij, VerkoopLijstRij } from "./facturatie-lijsten";
 import type {
   AfspraakPlaatsing,
   ConceptFactuur,
@@ -27,6 +27,8 @@ import type { WeekRow } from "./facturatie-week";
 const TEST_WEEK = "2026-W48";
 
 const DAG = 86_400_000;
+/** Centen afronden — lokaal, zodat dit bestand bij TYPE-imports blijft. */
+const round = (n: number) => Math.round(n * 100) / 100;
 /** Betaaltermijn richting ZZP'ers — gelijk aan `ZZP_PAYMENT_TERM_DAYS` in
  *  betalingen.ts. Niet geïmporteerd: dat bestand opent de database en deze
  *  voorbeelden moeten puur blijven. */
@@ -608,16 +610,132 @@ export const TEST_AFSPRAKEN: TestAfspraak[] = [
 ];
 
 // ===========================================================================
-// Facturen (v2): één lijst met verkoop, inkoop en bonnetjes
+// Inkoop · Verkoop · Bonnetjes (v2): drie lijsten die elkaars tegenhanger tonen
+//
+// De plaatsing-id's en perioden zijn met opzet op elkaar afgestemd, zodat de
+// koppeling (src/lib/factuur-koppel.ts) in Testmodus echt iets te koppelen
+// heeft: één paar dat klopt, één met een afwijking, één inkoop zonder verkoop,
+// één verkoop zonder inkoop en één verzamelfactuur over drie weken.
 // ===========================================================================
 
-export function testFacturen(now: Date): FactuurRij[] {
+/** De facturen die de freelancers ons stuurden. */
+export function testInkoop(now: Date): InkoopLijstRij[] {
+  const dag = (n: number) => new Date(now.getTime() - n * DAG);
+  const vervalt = (n: number) => new Date(now.getTime() + n * DAG);
+  const rij = (over: Partial<InkoopLijstRij> & Pick<InkoopLijstRij, "id" | "naam" | "exclBtw">): InkoopLijstRij => ({
+    nummer: null,
+    klantNaam: "Test Staalbouw BV",
+    placementId: null,
+    periodes: [TEST_WEEK],
+    periodeLabel: "week 48",
+    bedrag: round(over.exclBtw * 1.21),
+    datum: dag(5),
+    vervalt: vervalt(25),
+    heeftBestand: true,
+    status: "APPROVED",
+    matched: true,
+    urenFactuur: 40,
+    tariefFactuur: 40,
+    urenStaat: 40,
+    tariefContract: 40,
+    verwachtExcl: over.exclBtw,
+    dagtarief: false,
+    poContract: "PO-4471",
+    poFactuur: "PO-4471",
+    ibanDossier: "NL00TEST0123456789",
+    ibanFactuur: "NL00TEST0123456789",
+    ...over,
+  });
+  return [
+    // Klopt met de verkoop van dezelfde week: marge € 616,00.
+    rij({ id: "test-inkoop-6", naam: "Test – Fitter F", nummer: "TEST-F-2026-11", placementId: "test-plaatsing-6", exclBtw: 1600 }),
+    // Afwijking: 44 u à € 50 op de factuur, 40 u à € 42 volgens staat en contract.
+    rij({
+      id: "test-inkoop-4", naam: "Test – Lasser D", nummer: "TEST-D-2026-48", placementId: "test-plaatsing-4",
+      exclBtw: 2200, matched: false, status: "DISPUTED", vervalt: vervalt(-3),
+      urenFactuur: 44, tariefFactuur: 50, urenStaat: 40, tariefContract: 42, verwachtExcl: 1680,
+    }),
+    // Nog te controleren; verzamelfactuur over drie weken, IBAN wijkt af van het dossier.
+    rij({
+      id: "test-inkoop-3", naam: "Test – NDO C", nummer: "TEST-C-2026-07", placementId: "test-plaatsing-3",
+      klantNaam: "Test Offshore GmbH", periodes: ["2026-W46", "2026-W47", TEST_WEEK], periodeLabel: "november 2026",
+      exclBtw: 15840, status: "NEW", matched: null, vervalt: vervalt(2),
+      urenFactuur: 168, tariefFactuur: 95, urenStaat: 168, tariefContract: 95, verwachtExcl: 15960,
+      poContract: "TOF-2026-118", poFactuur: "TOF-2026-118", ibanFactuur: "NL91INGB0001234567",
+    }),
+    // Al betaald.
+    rij({
+      id: "test-inkoop-5", naam: "Test – QC E", nummer: "TEST-E-2026-48", placementId: "test-plaatsing-5",
+      klantNaam: "Test Offshore GmbH", exclBtw: 1800, status: "PAID", datum: dag(28), vervalt: vervalt(-9),
+      urenFactuur: 36, tariefFactuur: 50, urenStaat: 36, tariefContract: 50,
+    }),
+    // Geen plaatsing gekoppeld, niets uitgelezen: niets om aan te koppelen of te toetsen.
+    rij({
+      id: "test-inkoop-8", naam: "Test – NDO H", klantNaam: null, periodes: [], periodeLabel: "onbekend",
+      exclBtw: 1280, status: "NEW", matched: null, vervalt: null, heeftBestand: false,
+      urenFactuur: null, tariefFactuur: null, urenStaat: null, tariefContract: null, verwachtExcl: null,
+      poContract: null, poFactuur: null, ibanDossier: null, ibanFactuur: null,
+    }),
+  ];
+}
+
+/** Onze facturen aan de klant — de tegenhangers van hierboven. */
+export function testVerkoop(now: Date): VerkoopLijstRij[] {
+  const dag = (n: number) => new Date(now.getTime() - n * DAG);
+  const rij = (over: Partial<VerkoopLijstRij> & Pick<VerkoopLijstRij, "id" | "nummer" | "exclBtw">): VerkoopLijstRij => ({
+    klantNaam: "Test Staalbouw BV",
+    persoonNaam: null,
+    placementId: null,
+    periodes: [TEST_WEEK],
+    periodeLabel: "week 48",
+    bedrag: round(over.exclBtw * 1.21),
+    datum: dag(4),
+    dueDate: new Date(now.getTime() + 26 * DAG),
+    status: "SENT",
+    uren: 40,
+    tarief: null,
+    ...over,
+  });
+  return [
+    rij({
+      id: "test-verkoop-6", nummer: "TEST-2026-0046", persoonNaam: "Test – Fitter F",
+      placementId: "test-plaatsing-6", exclBtw: 2216, status: "READY", dueDate: new Date(now.getTime() + 30 * DAG),
+      tarief: 55.4,
+    }),
+    rij({
+      id: "test-verkoop-4", nummer: "TEST-2026-0045", persoonNaam: "Test – Lasser D",
+      placementId: "test-plaatsing-4", exclBtw: 2800, tarief: 70,
+    }),
+    // Te laat: 13 dagen over de vervaldatum.
+    rij({
+      id: "test-verkoop-5", nummer: "TEST-2026-0042", persoonNaam: "Test – QC E", klantNaam: "Test Offshore GmbH",
+      placementId: "test-plaatsing-5", exclBtw: 2700, datum: dag(43), dueDate: new Date(now.getTime() - 13 * DAG),
+      uren: 36, tarief: 75,
+    }),
+    // Verzamelfactuur over drie weken: de marge per week is niet 1-op-1 te bepalen.
+    rij({
+      id: "test-verkoop-3", nummer: "TEST-2026-0040", persoonNaam: "Test – NDO C", klantNaam: "Test Offshore GmbH",
+      placementId: "test-plaatsing-3", periodes: ["2026-W46", "2026-W47", TEST_WEEK], periodeLabel: "november 2026",
+      exclBtw: 19824, status: "PAID", datum: dag(35), dueDate: new Date(now.getTime() - 5 * DAG),
+      uren: 168, tarief: 118,
+    }),
+    // Concept zonder inkoopfactuur ertegenover (de persoon stuurde nog niets).
+    rij({
+      id: "test-verkoop-2", nummer: "TEST-2026-0047", persoonNaam: "Test – Fitter B",
+      placementId: "test-plaatsing-2", exclBtw: 2394, status: "DRAFT", datum: dag(1),
+      uren: 38, tarief: 63,
+    }),
+  ];
+}
+
+/** De bonnetjes die binnenkomen: met en zonder persoon, met en zonder doorbelasten. */
+export function testBonnetjes(now: Date): BonLijstRij[] {
   const dag = (n: number) => new Date(now.getTime() - n * DAG);
   return [
-    { id: "tf1", nummer: "TEST-V-0312", soort: "verkoop", partij: "Test Staalbouw BV · Lasser A", periode: "week 48", bedrag: 3910, datum: dag(6), status: "Te laat", kleur: "red", href: "#" },
-    { id: "tf2", nummer: "TEST-I-0412", soort: "inkoop", partij: "Test – Lasser D", periode: "week 48", bedrag: 2541, datum: dag(5), status: "Gecontroleerd", kleur: "amber", href: "#" },
-    { id: "tf3", nummer: "TEST-V-0311", soort: "verkoop", partij: "Test Offshore GmbH · NDO C", periode: "week 48", bedrag: 3146, datum: dag(8), status: "Verzonden", kleur: "blue", href: "#" },
-    { id: "tf4", nummer: "BON-0091", soort: "bonnetje", partij: "Shell · brandstof", periode: "", bedrag: 84, datum: dag(3), status: "Goedgekeurd", kleur: "green", href: "#" },
-    { id: "tf5", nummer: "TEST-V-0309", soort: "verkoop", partij: "Test Offshore GmbH · QC E", periode: "oktober", bedrag: 15120, datum: dag(40), status: "Betaald", kleur: "green", href: "#" },
+    { id: "test-bon-1", leverancier: "Test Shell", omschrijving: "brandstof naar de werf", categorie: "REIS", naam: "Test – Lasser D", plaatsingLabel: "Test Staalbouw BV", datum: dag(3), bedrag: 84.2, doorbelasten: true, doorbelast: false, status: "APPROVED", voorQ4S: false, heeftBestand: true },
+    { id: "test-bon-2", leverancier: "Test Hotel Emden", omschrijving: "2 nachten", categorie: "VERBLIJF", naam: "Test – NDO C", plaatsingLabel: "Test Offshore GmbH", datum: dag(6), bedrag: 212.5, doorbelasten: true, doorbelast: true, status: "PAID", voorQ4S: false, heeftBestand: true },
+    { id: "test-bon-3", leverancier: "Test Bouwmaat", omschrijving: "handschoenen + vizier", categorie: "MATERIAAL", naam: null, plaatsingLabel: null, datum: dag(1), bedrag: 48.95, doorbelasten: false, doorbelast: false, status: "NEW", voorQ4S: false, heeftBestand: true },
+    { id: "test-bon-4", leverancier: "Test Q-Park", omschrijving: "parkeren Rotterdam", categorie: "PARKEREN", naam: null, plaatsingLabel: null, datum: dag(2), bedrag: 12.5, doorbelasten: false, doorbelast: false, status: "NEW", voorQ4S: true, heeftBestand: false },
+    { id: "test-bon-5", leverancier: "Test Lunchroom", omschrijving: "lunch met de klant", categorie: "ETEN", naam: "Test – QC E", plaatsingLabel: "Test Offshore GmbH", datum: dag(9), bedrag: 38, doorbelasten: false, doorbelast: false, status: "REJECTED", voorQ4S: false, heeftBestand: false },
   ];
 }

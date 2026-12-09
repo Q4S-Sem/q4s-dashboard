@@ -10,6 +10,8 @@
  * bestaande rijen in bakjes.
  */
 
+import type { Toon } from "./lijst";
+
 // ===========================================================================
 // Verkoopfacturen
 // ===========================================================================
@@ -231,35 +233,206 @@ export function betaalPlanning<T extends InkoopRij & { amount: number; issueDate
 }
 
 // ===========================================================================
-// Facturen (v2): verkoop, inkoop en bonnetjes in één lijst
+// De drie lijsten van de nieuwe stijl: Inkoop, Verkoop en Bonnetjes
+//
+// Elke lijst heeft zijn eigen weergaven met een teller. De weergaven hergebruiken
+// de bakjes hierboven (`inkoopBucket`, `hoortBijVerkoopTab`), zodat de nieuwe
+// lijst en de bulkacties op de server nooit iets anders zeggen.
 // ===========================================================================
 
-export type FactuurSoort = "verkoop" | "inkoop" | "bonnetje";
+/** Binnen zoveel dagen vervalt = "nu betalen" (de weergave Te betalen). */
+export const BETAAL_VENSTER_DAGEN = 7;
 
-export type FactuurRij = {
+// --- Inkoop (de facturen die freelancers ons sturen) -----------------------
+
+/** Eén regel op /facturatie/inkoop. Voldoet aan `KoppelRij` (factuur-koppel.ts). */
+export type InkoopLijstRij = InkoopRij & {
   id: string;
-  nummer: string;
-  soort: FactuurSoort;
-  /** Klant · persoon (verkoop), ZZP'er (inkoop) of winkel (bonnetje). */
-  partij: string;
-  periode: string;
+  /** Het nummer van hún factuur; null = er stond geen nummer op. */
+  nummer: string | null;
+  naam: string;
+  klantNaam: string | null;
+  placementId: string | null;
+  periodes: readonly string[];
+  periodeLabel: string;
+  /** Bedrag incl. btw, zoals zij het stuurden. */
   bedrag: number;
-  datum: Date;
-  /** Leesbaar statuslabel, zoals het in de lijst staat. */
-  status: string;
-  kleur?: import("./domain").BadgeColor;
-  href: string;
+  /** Bedrag excl. btw — waarmee de marge gerekend wordt. */
+  exclBtw: number;
+  /** Factuurdatum; null = die stond er niet op. */
+  datum: Date | null;
+  /** Factuurdatum + betaaltermijn; null = zonder factuurdatum niet te bepalen. */
+  vervalt: Date | null;
+  heeftBestand: boolean;
+  /** Uren en tarief zoals ze op HÚN factuur staan; null = niet uitgelezen. */
+  urenFactuur: number | null;
+  tariefFactuur: number | null;
+  /** De "zo hoort het"-kant: uren van de urenstaat en het tarief uit het contract. */
+  urenStaat: number | null;
+  tariefContract: number | null;
+  /** Wat wij over deze periode verwachten te betalen (excl. btw, uit de urenstaat). */
+  verwachtExcl: number | null;
+  /** Dagtarief in plaats van uurtarief (Placement.rateUnit). */
+  dagtarief: boolean;
+  poContract: string | null;
+  poFactuur: string | null;
+  ibanDossier: string | null;
+  ibanFactuur: string | null;
 };
 
-/** Zoeken (nummer/partij, hoofdletterongevoelig) + filter soort/status; nieuwste eerst. */
-export function filterFacturen(
-  rijen: readonly FactuurRij[],
-  f: { q?: string; soort?: string; status?: string },
-): FactuurRij[] {
-  const q = f.q?.trim().toLowerCase() ?? "";
-  return rijen
-    .filter((r) => !f.soort || r.soort === f.soort)
-    .filter((r) => !f.status || r.status === f.status)
-    .filter((r) => !q || r.nummer.toLowerCase().includes(q) || r.partij.toLowerCase().includes(q))
-    .sort((a, b) => b.datum.getTime() - a.datum.getTime());
+export const INKOOP_WEERGAVEN = [
+  { id: "alle", label: "Alle" },
+  { id: "controleren", label: "Te controleren" },
+  { id: "afwijking", label: "Afwijking" },
+  { id: "goedgekeurd", label: "Goedgekeurd" },
+  { id: "tebetalen", label: "Te betalen" },
+  { id: "betaald", label: "Betaald" },
+] as const;
+export type InkoopWeergave = (typeof INKOOP_WEERGAVEN)[number]["id"];
+
+/**
+ * Hoort deze factuur bij deze weergave? "Te betalen" is bewust een DOORSNEDE van
+ * "Goedgekeurd": het is dezelfde factuur, maar alleen als hij binnen
+ * `BETAAL_VENSTER_DAGEN` vervalt (of al te laat is). Zo zie je onder Goedgekeurd
+ * alles wat de controle door is, en onder Te betalen alleen wat nú moet.
+ */
+export function inInkoopWeergave(r: InkoopLijstRij, w: InkoopWeergave, now: Date): boolean {
+  if (w === "alle") return true;
+  const bucket = inkoopBucket(r);
+  if (w === "controleren" || w === "afwijking" || w === "betaald") return bucket === w;
+  if (w === "goedgekeurd") return bucket === "tebetalen";
+  // tebetalen: goedgekeurd én de vervaldatum is binnen; zonder datum nooit.
+  if (bucket !== "tebetalen" || !r.vervalt) return false;
+  return r.vervalt.getTime() - now.getTime() <= BETAAL_VENSTER_DAGEN * DAG;
+}
+
+/** De statuspil van een inkoopregel: wat er met deze factuur aan de hand is. */
+export function inkoopLijstStatus(r: InkoopLijstRij, now: Date): { label: string; toon: Toon } {
+  const bucket = inkoopBucket(r);
+  if (bucket === "betaald") return { label: "Betaald", toon: "groen" };
+  if (bucket === "afwijking") return { label: "Afwijking", toon: "rood" };
+  if (bucket === "controleren") return { label: "Te controleren", toon: "amber" };
+  const verval = vervalLabel(r.vervalt, false, now);
+  return { label: verval.toon === "rood" ? verval.tekst : "Te betalen", toon: verval.toon === "rood" ? "rood" : "amber" };
+}
+
+// --- Verkoop (onze facturen aan de klant) ----------------------------------
+
+/** Eén regel op /facturatie/verkoop. Voldoet aan `KoppelRij` (factuur-koppel.ts). */
+export type VerkoopLijstRij = VerkoopRij & {
+  id: string;
+  nummer: string;
+  klantNaam: string;
+  /** De persoon op de factuur; null = meerdere of onbekend. */
+  persoonNaam: string | null;
+  placementId: string | null;
+  periodes: readonly string[];
+  periodeLabel: string;
+  /** Totaal incl. btw. */
+  bedrag: number;
+  /** Subtotaal excl. btw — waarmee de marge gerekend wordt. */
+  exclBtw: number;
+  datum: Date;
+  /** Uren en verkooptarief van de factuurregels; null = niet te bepalen. */
+  uren: number | null;
+  tarief: number | null;
+};
+
+export const VERKOOP_WEERGAVEN = [
+  { id: "alle", label: "Alle", tab: "alles" },
+  { id: "concept", label: "Concept", tab: "concept" },
+  { id: "versturen", label: "Te versturen", tab: "klaar" },
+  { id: "verzonden", label: "Verzonden", tab: "verzonden" },
+  { id: "telaat", label: "Te laat", tab: "telaat" },
+  { id: "betaald", label: "Betaald", tab: "betaald" },
+] as const;
+export type VerkoopWeergave = (typeof VERKOOP_WEERGAVEN)[number]["id"];
+
+const VERKOOP_TAB_VAN: Record<VerkoopWeergave, VerkoopTab> = {
+  alle: "alles",
+  concept: "concept",
+  versturen: "klaar",
+  verzonden: "verzonden",
+  telaat: "telaat",
+  betaald: "betaald",
+};
+
+/** Zelfde doorsnede-regel als de oude tabbladen: Te laat zit óók in Verzonden. */
+export function inVerkoopWeergave(r: VerkoopRij, w: VerkoopWeergave, now: Date): boolean {
+  return hoortBijVerkoopTab(r, VERKOOP_TAB_VAN[w], now);
+}
+
+/** De statuspil van een verkoopregel — het label van de weergavestatus. */
+export function verkoopLijstStatus(r: VerkoopRij, now: Date): { label: string; toon: Toon } {
+  const status = verkoopWeergaveStatus(r, now);
+  if (status === "OVERDUE") return { label: vervalLabel(r.dueDate, false, now).tekst, toon: "rood" };
+  if (status === "PAID") return { label: "Betaald", toon: "groen" };
+  if (status === "SENT") return { label: "Verzonden", toon: "groen" };
+  if (status === "READY") return { label: "Te versturen", toon: "amber" };
+  if (status === "DRAFT") return { label: "Concept", toon: "amber" };
+  return { label: "Geannuleerd", toon: "grijs" };
+}
+
+// --- Bonnetjes (declaraties) -----------------------------------------------
+
+/** Eén regel op /facturatie/bonnetjes. */
+export type BonLijstRij = {
+  id: string;
+  /** De winkel/leverancier op de bon. */
+  leverancier: string;
+  omschrijving: string | null;
+  categorie: string;
+  /** Van wie is de bon; null = nog niemand gekozen. */
+  naam: string | null;
+  /** De plaatsing waar de kosten bij horen (persoon bij klant); null = onbekend. */
+  plaatsingLabel: string | null;
+  datum: Date | null;
+  /** Bedrag incl. btw (zoals op de bon). */
+  bedrag: number;
+  /** Doorbelasten aan de klant? */
+  doorbelasten: boolean;
+  /** Al op een verkoopfactuurregel gezet. */
+  doorbelast: boolean;
+  /** NEW | APPROVED | REJECTED | PAID. */
+  status: string;
+  /** Eigen bedrijfskosten van Q4S (hoort bij niemand). */
+  voorQ4S: boolean;
+  heeftBestand: boolean;
+};
+
+export const BON_WEERGAVEN = [
+  { id: "alle", label: "Alle" },
+  { id: "nieuw", label: "Nieuw" },
+  { id: "toewijzen", label: "Toe te wijzen" },
+  { id: "doorbelasten", label: "Doorbelasten" },
+  { id: "verwerkt", label: "Verwerkt" },
+] as const;
+export type BonWeergave = (typeof BON_WEERGAVEN)[number]["id"];
+
+/** Een bon waar niets meer mee hoeft: uitbetaald, afgekeurd of al doorbelast. */
+function bonVerwerkt(r: BonLijstRij): boolean {
+  return r.status === "PAID" || r.status === "REJECTED" || r.doorbelast;
+}
+
+/**
+ * De weergaven van de bonnetjes. "Toe te wijzen" en "Doorbelasten" zijn werk-
+ * lijstjes en overlappen dus bewust met "Nieuw" — een nieuwe bon zonder persoon
+ * staat in allebei, want hij moet beide dingen nog krijgen.
+ */
+export function inBonWeergave(r: BonLijstRij, w: BonWeergave): boolean {
+  if (w === "alle") return true;
+  if (w === "nieuw") return r.status === "NEW";
+  if (w === "toewijzen") return !r.voorQ4S && r.naam === null && !bonVerwerkt(r);
+  if (w === "doorbelasten") return r.doorbelasten && !r.doorbelast;
+  return bonVerwerkt(r);
+}
+
+/** De statuspil van een bonnetje. */
+export function bonStatus(r: BonLijstRij): { label: string; toon: Toon } {
+  if (r.status === "REJECTED") return { label: "Afgekeurd", toon: "rood" };
+  if (r.status === "PAID") return { label: "Uitbetaald", toon: "groen" };
+  if (r.doorbelast) return { label: "Doorbelast", toon: "groen" };
+  if (r.status === "APPROVED") return { label: "Goedgekeurd", toon: "groen" };
+  if (!r.voorQ4S && r.naam === null) return { label: "Persoon kiezen", toon: "rood" };
+  return { label: "Te beoordelen", toon: "amber" };
 }

@@ -94,20 +94,21 @@ const nextConfig: NextConfig = {
   // vangt die laatste de PDF-route of de detailpagina af.
   async redirects() {
     return [
-      // --- Facturatie v2: 5 pagina's (Deze week, Facturen, Openstaand, Afspraken,
-      // Cijfers). Oude LIJST-adressen sturen door; detailroutes (/verkoop/:id,
-      // /inkoop/:id, /inkoop/declaraties/:id) blijven bestaan. Query gaat mee.
+      // --- Facturatie v2: Deze week · Inkoop · Verkoop · Bonnetjes · Openstaand ·
+      // Afspraken · Cijfers. Oude LIJST-adressen sturen door; detailroutes
+      // (/verkoop/:id, /inkoop/:id, /inkoop/declaraties/:id) blijven bestaan.
+      //
+      // "Facturen" (één lijst met alles) is gesplitst: inkoop is waar het werk
+      // begint, dus daar komt die bladwijzer uit.
+      { source: "/facturatie/facturen", destination: "/facturatie/inkoop", permanent: false },
       { source: "/facturatie/inleveren", destination: "/facturatie?stap=inleveren", permanent: false },
       { source: "/facturatie/uitzonderingen", destination: "/facturatie?stap=uitzonderingen", permanent: false },
       { source: "/facturatie/versturen", destination: "/facturatie?stap=versturen", permanent: false },
       { source: "/facturatie/deze-week", destination: "/facturatie", permanent: false },
       { source: "/facturatie/week-verwerken", destination: "/facturatie", permanent: false },
       { source: "/facturatie/herinnering", destination: "/facturatie/openstaand", permanent: false },
-      { source: "/facturatie/verkoop/personen", destination: "/facturatie/facturen?soort=verkoop", permanent: false },
-      { source: "/facturatie/verkoop", destination: "/facturatie/facturen?soort=verkoop", permanent: false },
-      { source: "/facturatie/inkoop/personen", destination: "/facturatie/facturen?soort=inkoop", permanent: false },
-      { source: "/facturatie/inkoop", destination: "/facturatie/facturen?soort=inkoop", permanent: false },
-      { source: "/facturatie/bonnetjes", destination: "/facturatie/facturen?soort=bonnetje", permanent: false },
+      { source: "/facturatie/verkoop/personen", destination: "/facturatie/verkoop", permanent: false },
+      { source: "/facturatie/inkoop/personen", destination: "/facturatie/inkoop", permanent: false },
       { source: "/facturatie/rapportage", destination: "/facturatie/cijfers?tab=rapportage", permanent: false },
       { source: "/facturatie/kosten", destination: "/facturatie/cijfers?tab=kosten", permanent: false },
 
@@ -123,13 +124,14 @@ const nextConfig: NextConfig = {
       { source: "/facturen/:id/voorbeeld", destination: "/facturatie/verkoop/:id/voorbeeld", permanent: false },
       { source: "/facturen/:id", destination: "/facturatie/verkoop/:id", permanent: false },
       { source: "/facturen", destination: "/facturatie/verkoop", permanent: false },
-      { source: "/verzenden", destination: "/facturatie/verkoop?tab=klaar", permanent: false },
-      { source: "/verzenden/:path*", destination: "/facturatie/verkoop?tab=klaar", permanent: false },
+      { source: "/verzenden", destination: "/facturatie/verkoop", permanent: false },
+      { source: "/verzenden/:path*", destination: "/facturatie/verkoop", permanent: false },
 
       // --- Inkoop & betalingen ---------------------------------------------
+      // Declaraties hebben hun eigen lijst gekregen: Bonnetjes.
       { source: "/declaraties/:id/bewerken", destination: "/facturatie/inkoop/declaraties/:id", permanent: false },
-      { source: "/declaraties", destination: "/facturatie/inkoop?tab=declaraties", permanent: false },
-      { source: "/declaraties/:path*", destination: "/facturatie/inkoop?tab=declaraties", permanent: false },
+      { source: "/declaraties", destination: "/facturatie/bonnetjes", permanent: false },
+      { source: "/declaraties/:path*", destination: "/facturatie/bonnetjes", permanent: false },
       { source: "/ontvangen-facturen/importeren", destination: "/facturatie", permanent: false },
       { source: "/ontvangen-facturen/:id", destination: "/facturatie/inkoop/:id", permanent: false },
       { source: "/ontvangen-facturen", destination: "/facturatie/inkoop", permanent: false },

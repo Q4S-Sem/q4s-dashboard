@@ -1,16 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  filterFacturen,
-  type FactuurRij,
+  bonStatus,
   hoortBijInkoopTab,
   hoortBijVerkoopTab,
+  inBonWeergave,
+  inInkoopWeergave,
   inkoopBucket,
+  inkoopLijstStatus,
   inkoopTellingen,
+  inVerkoopWeergave,
   isInkoopBetaalbaar,
   isVerkoopTeLaat,
+  verkoopLijstStatus,
   verkoopTellingen,
   verkoopWeergaveStatus,
+  type BonLijstRij,
+  type InkoopLijstRij,
   type InkoopRij,
   type VerkoopRij,
 } from "../src/lib/facturatie-lijsten";
@@ -128,15 +134,131 @@ test("het declaraties-tabblad bevat nooit een ontvangen factuur", () => {
   assert.equal(hoortBijInkoopTab({ status: "NEW", matched: null }, "alles"), true);
 });
 
-test("filterFacturen: zoeken, soort, onbekende soort, volgorde", () => {
-  const rij = (nummer: string, soort: FactuurRij["soort"], partij: string, datum: string): FactuurRij => ({
-    id: nummer, nummer, soort, partij, periode: "", bedrag: 1, datum: new Date(datum), status: "open", href: "/",
+// --- De weergaven van de drie v2-lijsten -----------------------------------
+
+const DAG = 86_400_000;
+
+const inkoopRij = (over: Partial<InkoopLijstRij>): InkoopLijstRij => ({
+  id: "i1",
+  nummer: "JB-0412",
+  naam: "Jordy Balder",
+  klantNaam: "HSM Smulders",
+  placementId: "p1",
+  periodes: ["2026-W39"],
+  periodeLabel: "week 39",
+  bedrag: 2420,
+  exclBtw: 2000,
+  datum: new Date("2026-09-25"),
+  vervalt: new Date("2026-10-25"),
+  heeftBestand: true,
+  status: "APPROVED",
+  matched: true,
+  urenFactuur: 40,
+  tariefFactuur: 50,
+  urenStaat: 40,
+  tariefContract: 50,
+  verwachtExcl: 2000,
+  dagtarief: false,
+  poContract: null,
+  poFactuur: null,
+  ibanDossier: null,
+  ibanFactuur: null,
+  ...over,
+});
+
+test("inkoop-weergaven: elke factuur zit in Alle en in zijn eigen bakje", () => {
+  const nieuw = inkoopRij({ status: "NEW", matched: null });
+  const afwijkend = inkoopRij({ status: "APPROVED", matched: false });
+  const betaald = inkoopRij({ status: "PAID", matched: true });
+  const nu = new Date("2026-10-01T09:00:00.000Z");
+  for (const r of [nieuw, afwijkend, betaald]) assert.equal(inInkoopWeergave(r, "alle", nu), true);
+  assert.equal(inInkoopWeergave(nieuw, "controleren", nu), true);
+  assert.equal(inInkoopWeergave(afwijkend, "afwijking", nu), true);
+  assert.equal(inInkoopWeergave(afwijkend, "goedgekeurd", nu), false);
+  assert.equal(inInkoopWeergave(betaald, "betaald", nu), true);
+});
+
+test("inkoop-weergaven: Te betalen is de doorsnede van Goedgekeurd binnen 7 dagen", () => {
+  const nu = new Date("2026-10-01T09:00:00.000Z");
+  const bijna = inkoopRij({ vervalt: new Date(nu.getTime() + 3 * DAG) });
+  const later = inkoopRij({ vervalt: new Date(nu.getTime() + 20 * DAG) });
+  const telaat = inkoopRij({ vervalt: new Date(nu.getTime() - 3 * DAG) });
+  const zonderDatum = inkoopRij({ vervalt: null });
+  assert.deepEqual(
+    [bijna, later, telaat, zonderDatum].map((r) => inInkoopWeergave(r, "goedgekeurd", nu)),
+    [true, true, true, true],
+  );
+  assert.deepEqual(
+    [bijna, later, telaat, zonderDatum].map((r) => inInkoopWeergave(r, "tebetalen", nu)),
+    [true, false, true, false],
+  );
+});
+
+test("inkoop-statuspil: afwijking rood, te late betaling rood met de dagen erbij", () => {
+  const nu = new Date("2026-10-01T09:00:00.000Z");
+  assert.deepEqual(inkoopLijstStatus(inkoopRij({ status: "PAID" }), nu), { label: "Betaald", toon: "groen" });
+  assert.deepEqual(inkoopLijstStatus(inkoopRij({ matched: false }), nu), { label: "Afwijking", toon: "rood" });
+  assert.deepEqual(inkoopLijstStatus(inkoopRij({ status: "NEW", matched: null }), nu), {
+    label: "Te controleren",
+    toon: "amber",
   });
-  const r = [rij("2026-0312", "verkoop", "HSM Smulders", "2026-12-01"), rij("JB-0412", "inkoop", "Jordy Balder", "2026-12-03")];
-  assert.deepEqual(filterFacturen(r, {}).map((x) => x.nummer), ["JB-0412", "2026-0312"]);
-  assert.deepEqual(filterFacturen(r, { q: "hsm" }).map((x) => x.nummer), ["2026-0312"]);
-  assert.equal(filterFacturen(r, { soort: "inkoop" }).length, 1);
-  assert.equal(filterFacturen(r, { soort: "onbekend" }).length, 0);
-  assert.equal(filterFacturen(r, { q: "zzzz" }).length, 0);
-  assert.equal(filterFacturen(r, { status: "open" }).length, 2);
+  assert.deepEqual(inkoopLijstStatus(inkoopRij({ vervalt: new Date(nu.getTime() - 3 * DAG) }), nu), {
+    label: "3 dagen te laat",
+    toon: "rood",
+  });
+  assert.equal(inkoopLijstStatus(inkoopRij({}), nu).label, "Te betalen");
+});
+
+test("verkoop-weergaven volgen de bestaande tabbladen, Te laat zit óók in Verzonden", () => {
+  assert.equal(inVerkoopWeergave(verzondenTeLaat, "telaat", NU), true);
+  assert.equal(inVerkoopWeergave(verzondenTeLaat, "verzonden", NU), true);
+  assert.equal(inVerkoopWeergave(klaar, "versturen", NU), true);
+  assert.equal(inVerkoopWeergave(concept, "concept", NU), true);
+  assert.equal(inVerkoopWeergave(geannuleerd, "alle", NU), true);
+  assert.equal(inVerkoopWeergave(geannuleerd, "betaald", NU), false);
+});
+
+test("verkoop-statuspil: te laat toont hoe laat, geannuleerd blijft grijs", () => {
+  assert.deepEqual(verkoopLijstStatus(verzondenTeLaat, NU), { label: "11 dagen te laat", toon: "rood" });
+  assert.deepEqual(verkoopLijstStatus(betaald, NU), { label: "Betaald", toon: "groen" });
+  assert.deepEqual(verkoopLijstStatus(klaar, NU), { label: "Te versturen", toon: "amber" });
+  assert.deepEqual(verkoopLijstStatus(geannuleerd, NU), { label: "Geannuleerd", toon: "grijs" });
+});
+
+const bon = (over: Partial<BonLijstRij>): BonLijstRij => ({
+  id: "b1",
+  leverancier: "Shell",
+  omschrijving: "brandstof",
+  categorie: "REIS",
+  naam: "Jordy Balder",
+  plaatsingLabel: "HSM Smulders",
+  datum: new Date("2026-09-25"),
+  bedrag: 84,
+  doorbelasten: false,
+  doorbelast: false,
+  status: "NEW",
+  voorQ4S: false,
+  heeftBestand: true,
+  ...over,
+});
+
+test("bonnetjes-weergaven: toewijzen en doorbelasten zijn werklijstjes", () => {
+  assert.equal(inBonWeergave(bon({}), "nieuw"), true);
+  assert.equal(inBonWeergave(bon({ naam: null }), "toewijzen"), true);
+  // Eigen bedrijfskosten horen bij niemand: die hoeven niet toegewezen te worden.
+  assert.equal(inBonWeergave(bon({ naam: null, voorQ4S: true }), "toewijzen"), false);
+  assert.equal(inBonWeergave(bon({ doorbelasten: true }), "doorbelasten"), true);
+  assert.equal(inBonWeergave(bon({ doorbelasten: true, doorbelast: true }), "doorbelasten"), false);
+  assert.equal(inBonWeergave(bon({ doorbelasten: true, doorbelast: true }), "verwerkt"), true);
+  assert.equal(inBonWeergave(bon({ status: "PAID" }), "verwerkt"), true);
+  assert.equal(inBonWeergave(bon({ status: "REJECTED" }), "verwerkt"), true);
+  assert.equal(inBonWeergave(bon({}), "verwerkt"), false);
+});
+
+test("bonnetjes-statuspil: zonder persoon moet er iemand gekozen worden", () => {
+  assert.deepEqual(bonStatus(bon({ naam: null })), { label: "Persoon kiezen", toon: "rood" });
+  assert.deepEqual(bonStatus(bon({ naam: null, voorQ4S: true })), { label: "Te beoordelen", toon: "amber" });
+  assert.deepEqual(bonStatus(bon({ status: "REJECTED" })), { label: "Afgekeurd", toon: "rood" });
+  assert.deepEqual(bonStatus(bon({ doorbelast: true })), { label: "Doorbelast", toon: "groen" });
+  assert.deepEqual(bonStatus(bon({ status: "APPROVED" })), { label: "Goedgekeurd", toon: "groen" });
 });
