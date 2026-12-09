@@ -10,7 +10,8 @@ schermafbeelding naar de eigenaar, push. Kleine dingen direct zelf. Plannen staa
 | 2 | Inkoopfactuur ↔ timesheets koppelen | 2026-12-09-inkoop-timesheet-koppeling.md | wacht |
 | 3 | Contracten: mappen, verval 30 d + melding, nieuw/blanco strakker | 2026-12-09-contracten-mappen.md | wacht |
 | 4 | Hub "Online": vacatures → tekst → website → social | 2026-12-09-online-hub.md | wacht |
-| 5 | Agenda: telefoonfeed, Outlook @q4s.nl, belangrijke lagen, te-doen | 2026-12-09-agenda-koppeling.md | wacht |
+| 5 | Agenda: één pagina (menu al opgeschoond 875c08b), telefoonfeed, Outlook @q4s.nl, belangrijke lagen, te-doen | 2026-12-09-agenda-koppeling.md | wacht |
+| 6 | CV Layout: upload → Q4S-CV → in het CV werken → PDF; 2 menu-items weg | 2026-12-09-cv-layout.md | wacht |
 | — | Ronde 3 overige hubs (CRM, Analytics, Data, Audits, Instellingen) | nog te schrijven | later |
 
 Open vraag aan eigenaar: buiten-EU-kandidaten tonen op /kandidaten/beschikbaar? (nu verborgen, voetregel meldt aantal)
