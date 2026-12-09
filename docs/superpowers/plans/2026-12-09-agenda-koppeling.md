@@ -18,6 +18,16 @@ Datum: 2026-12-09 · branch `v2` · worktree `C:/Hermes Agent/q4s-dashboard-v2`
 - **Werkagenda van de @q4s.nl-mail** (Outlook/Microsoft 365) koppelen.
 - In de agenda: **feestdagen**, **wie er jarig is**, "en nog veel meer wat belangrijk is", en **meldingen die opgepakt moeten worden**.
 
+## Eigenaar (aanvulling): maak er ÉÉN agenda-pagina van
+- Menu Agenda heeft nu Kalender · Takenlijst · Afwezigheid + een segment-knop met dezelfde drie. Wordt: **één pagina `/agenda`**,
+  één menu-item (de hub opent direct de agenda; geen zijbalk-items meer nodig behalve eventueel niets).
+- Opbouw: links de kalender (Maand · Week · Lijst), rechts één rail met **Vandaag**, **Afwezig** (met Ziek melden / Verlof aanvragen),
+  **Te doen** (open taken + meldingen die opgepakt moeten worden, afronden in de rij) en **Deze week** (verjaardagen, feestdagen,
+  vervaldatums). Taken en afwezigheid zijn ook lagen in de kalender. De volledige takenlijst en het verlofoverzicht (HR) openen als
+  vergrootbaar zijpaneel (`ZijPaneel`) vanuit de rail ("Alle taken", "Verlofoverzicht"), niet als aparte pagina's.
+- `/agenda/taken` en `/agenda/afwezigheid` → redirect naar `/agenda` (met query die het betreffende paneel opent); rechten-migratie
+  in `nav.ts` (oude hrefs → `/agenda`) + test. `AgendaKop`-segment Kalender/Taken/Afwezigheid verdwijnt.
+
 ## Taken
 ### T1 Wat is "belangrijk" — één lagenbron (pure functie, `src/lib/agenda-lagen.ts` + test)
 Alle items die in de kalender (en de telefoonfeed) komen, elk met laag, kleur, icoon, titel, datum(range), link, zichtbaarheid:
