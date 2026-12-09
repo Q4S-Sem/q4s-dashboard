@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   WEERGAVEN, MAPPEN, SOORT_LABEL, SOORT_BADGE, VERVAL_WAARSCHUWING_DAGEN, VERVAL_LIJST_HREF,
   inWeergave, statusPil, vervalPil, vervalStand, vervaltBinnenkort, verlopenEnGeldend, vraagtAandacht,
-  geldend, compleet, dagenTot, vrijeDatum, mapVan, isMap, isWeergave, groepVan, mapTellers, tariefLabel,
+  geldend, compleet, dagenTot, vrijeDatum, docWaarden, mapVan, isMap, isWeergave, groepVan, mapTellers, tariefLabel,
   dossierSignaal, ontbreekt, zoekTekst, vervalRang, totalen, vervalTellers, isDocument, vervalMelding,
   type ContractRij,
 } from "../src/lib/contracten-lijst";
@@ -171,6 +171,18 @@ test("een met de hand getypte einddatum wordt gelezen, onmogelijke datums niet",
   assert.equal(vrijeDatum(""), null);
   assert.equal(vrijeDatum(undefined), null);
   assert.equal(vrijeDatum("31-10-27"), null); // tweecijferig jaar is te onzeker
+});
+
+test("de velden van een opgeslagen document worden gelezen, kapotte JSON valt leeg", () => {
+  assert.deepEqual(docWaarden('{"naam":"Sem","einddatum":"31-10-2027"}'), { naam: "Sem", einddatum: "31-10-2027" });
+  assert.deepEqual(docWaarden("{"), {});
+  assert.deepEqual(docWaarden("null"), {});
+  assert.deepEqual(docWaarden('["a"]'), {});
+  assert.deepEqual(docWaarden(""), {});
+
+  // Samen met vrijeDatum: zo komt de einddatum van een arbeidsovereenkomst binnen.
+  assert.equal(vrijeDatum(docWaarden('{"einddatum":"31-10-2027"}').einddatum), iso(2027, 10, 31));
+  assert.equal(vrijeDatum(docWaarden("{}").einddatum), null);
 });
 
 test("dossiersignaal: drie stukken bij ZZP, alleen het contract bij eigen personeel", () => {

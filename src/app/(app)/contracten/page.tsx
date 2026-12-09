@@ -4,7 +4,7 @@ import { formatCurrency } from "@/lib/utils";
 import { isAdminSession } from "@/lib/session";
 import { labelFor, DOCUMENT_CATEGORIES } from "@/lib/domain";
 import { EmptyState } from "@/components/ui/empty-state";
-import { isMap, isWeergave, vrijeDatum, type ContractRij } from "@/lib/contracten-lijst";
+import { docWaarden, isMap, isWeergave, vrijeDatum, type ContractRij } from "@/lib/contracten-lijst";
 import { ContractenTable } from "./ContractenTable";
 
 export const metadata = { title: "Contracten" };
@@ -17,16 +17,6 @@ const DOC_SOORTEN = ["CONTRACT", "KVK", "ID"];
 // klanten en arbeidsovereenkomsten voor loondienst. Meer soorten zijn er niet,
 // dus de lijst heeft ook geen map "Overig" nodig.
 const DOC_CONCEPTEN = ["offerte", "arbeidsovereenkomst"];
-
-/** De ingevulde velden van een opgeslagen document; kapotte JSON → leeg. */
-function leesWaarden(data: string): Record<string, string> {
-  try {
-    const w: unknown = JSON.parse(data);
-    return w && typeof w === "object" ? (w as Record<string, string>) : {};
-  } catch {
-    return {};
-  }
-}
 
 /** Lege tekst wordt `null`, zodat de lijst er een streepje van maakt. */
 const tekst = (v: string | undefined) => v?.trim() || null;
@@ -220,7 +210,7 @@ export default async function ContractenPage({
       laatsteWijziging: (e.documents[0]?.createdAt ?? e.startDate ?? e.createdAt).toISOString(),
     })),
     ...documenten.map((d): ContractRij => {
-      const w = leesWaarden(d.data);
+      const w = docWaarden(d.data);
       const offerte = d.soort === "offerte";
       // De einddatum van een arbeidsovereenkomst is een vrij tekstveld
       // ("31-10-2027"); een offerte heeft er geen, die krijgt dus geen verval.

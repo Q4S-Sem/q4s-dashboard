@@ -17,13 +17,14 @@ export const MELDING_META: Record<string, Meta> = {
   "factuur-afwijking": { gewicht: 2, icoon: "search", uitleg: "Ontvangen factuur klopt niet met het plaatsingstarief", actie: "Controleren" },
   certificeringen: { gewicht: 3, icoon: "cert", uitleg: "Certificaten die verlopen zijn of binnenkort verlopen", actie: "Certificaat opvragen" },
   "plaatsing-einde": { gewicht: 4, icoon: "agenda", uitleg: "Plaatsing in de laatste maand: verlengen of afronden", actie: "Verlengen of afronden" },
-  facturen: { gewicht: 5, icoon: "receipt", uitleg: "Verzonden verkoopfacturen die nog niet betaald zijn", actie: "Herinnering sturen" },
-  inbox: { gewicht: 6, icoon: "tray", uitleg: "Binnengekomen urenstaten die nog verwerkt moeten worden", actie: "Verwerken" },
-  opvolging: { gewicht: 7, icoon: "phone", uitleg: "Klanten en kandidaten die je zou terugbellen of mailen", actie: "Opvolgen" },
-  sollicitaties: { gewicht: 8, icoon: "user", uitleg: "Nieuwe sollicitaties die nog beoordeeld moeten worden", actie: "Beoordelen" },
-  msp: { gewicht: 9, icoon: "vacature", uitleg: "Ongelezen vacature-intakes van MSP's", actie: "Lezen" },
-  taken: { gewicht: 10, icoon: "clipboard", uitleg: "Openstaande taken", actie: "Afvinken" },
-  agenda: { gewicht: 11, icoon: "agenda", uitleg: "Geplande afspraken", actie: "Bekijken" },
+  "contract-verval": { gewicht: 5, icoon: "contract", uitleg: "Contract vervalt binnen een maand of is al verlopen", actie: "Verlengen of opnieuw opstellen" },
+  facturen: { gewicht: 6, icoon: "receipt", uitleg: "Verzonden verkoopfacturen die nog niet betaald zijn", actie: "Herinnering sturen" },
+  inbox: { gewicht: 7, icoon: "tray", uitleg: "Binnengekomen urenstaten die nog verwerkt moeten worden", actie: "Verwerken" },
+  opvolging: { gewicht: 8, icoon: "phone", uitleg: "Klanten en kandidaten die je zou terugbellen of mailen", actie: "Opvolgen" },
+  sollicitaties: { gewicht: 9, icoon: "user", uitleg: "Nieuwe sollicitaties die nog beoordeeld moeten worden", actie: "Beoordelen" },
+  msp: { gewicht: 10, icoon: "vacature", uitleg: "Ongelezen vacature-intakes van MSP's", actie: "Lezen" },
+  taken: { gewicht: 11, icoon: "clipboard", uitleg: "Openstaande taken", actie: "Afvinken" },
+  agenda: { gewicht: 12, icoon: "agenda", uitleg: "Geplande afspraken", actie: "Bekijken" },
 };
 const ONBEKEND: Meta = { gewicht: 99, icoon: "search", uitleg: "", actie: "Openen" };
 

@@ -172,6 +172,20 @@ export function vrijeDatum(tekst: string | null | undefined): string | null {
   return d.toISOString();
 }
 
+/**
+ * De ingevulde velden van een opgeslagen offerte/arbeidsovereenkomst:
+ * `DocConcept.data` is een JSON-string. Kapot of geen object → leeg, want een
+ * lijst mag nooit omvallen op één raar document.
+ */
+export function docWaarden(data: string): Record<string, string> {
+  try {
+    const w: unknown = JSON.parse(data);
+    return w !== null && typeof w === "object" && !Array.isArray(w) ? (w as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
 /** Heeft deze regel een (getekend of geüpload) contract in huis? */
 export function compleet(r: ContractRij): boolean {
   return r.status === "SIGNED" || r.dossier.contract;

@@ -22,6 +22,22 @@ test("volgorde: eerst wanneer, dan wat (geld/compliance boven sollicitaties), le
   assert.deepEqual(uit, ["betalen", "opvolging", "sollicitaties", "msp", "agenda"]);
 });
 
+test("contractverval staat bij de compliance-meldingen, boven facturen en taken", () => {
+  const uit = opPrioriteit([
+    g("taken", 1, 0),
+    g("facturen", 2, 0),
+    g("contract-verval", 1, 3),
+    g("certificeringen", 1, 0),
+  ]).map((p) => p.key);
+  assert.deepEqual(uit, ["certificeringen", "contract-verval", "facturen", "taken"]);
+
+  // Verlopen = te laat (rood), binnen 30 dagen = vandaag.
+  const [eerste] = opPrioriteit([g("contract-verval", 2, 5)]);
+  assert.equal(eerste.urgentie, "nu");
+  assert.equal(eerste.aantal, 7);
+  assert.equal(eerste.icoon, "contract");
+});
+
 test("onbekende sleutel zakt naar onder binnen dezelfde urgentie", () => {
   const uit = opPrioriteit([g("nieuw-ding", 3, 0), g("taken", 1, 0)]).map((p) => p.key);
   assert.deepEqual(uit, ["taken", "nieuw-ding"]);

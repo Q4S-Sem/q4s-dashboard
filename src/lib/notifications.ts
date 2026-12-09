@@ -1,5 +1,6 @@
 import { ZZP_PAYMENT_TERM_DAYS } from "./betalingen";
 import { db } from "@/lib/db";
+import { docWaarden, vervalMelding, vrijeDatum, VERVAL_WAARSCHUWING_DAGEN } from "@/lib/contracten-lijst";
 import { eindeStatus } from "@/lib/plaatsing-einde";
 import { weekSlotVanDatum } from "@/lib/week-koppeling";
 import { countReceivedDiscrepancies } from "@/lib/received-invoices";
@@ -45,6 +46,9 @@ export async function getNotifications(): Promise<Notifications> {
   const endToday = addDays(startToday, 1); // exclusief
   const in30 = addDays(startToday, 30);
   const in90 = addDays(startToday, 90);
+  // Grove voorselectie voor het contractverval; de dagen zelf rekent
+  // `vervalMelding` uit, dus deze grens mag de 30e dag ruim meenemen.
+  const vervalVoor = addDays(startToday, VERVAL_WAARSCHUWING_DAGEN + 1);
   const staleBefore = addDays(startToday, -7); // NEW-sollicitaties ouder dan 7 dagen
 
   const [
@@ -168,6 +172,37 @@ export async function getNotifications(): Promise<Notifications> {
   const eindLate = eindes.filter((x) => x.e!.status === "verlopen").length;
   const eindToday = eindes.length - eindLate;
 
+  // Contracten in hun laatste maand (of al over de einddatum terwijl ze nog
+  // lijken te gelden). Alleen verstuurde en getekende stukken: een concept
+  // geldt nog niet, dus dat is geen melding.
+  const [eindContracten, eindArbeid] = await Promise.all([
+    db.contract.findMany({
+      where: { status: { in: ["SENT", "SIGNED"] }, endDate: { not: null, lt: vervalVoor } },
+      select: { id: true, endDate: true },
+    }),
+    // De einddatum van een arbeidsovereenkomst staat als vrije tekst in de JSON
+    // van het document, dus daar kan de query niet op filteren.
+    db.docConcept.findMany({
+      where: { soort: "arbeidsovereenkomst", status: { in: ["SENT", "SIGNED"] } },
+      select: { id: true, data: true },
+    }),
+  ]);
+  const verval = vervalMelding(
+    [
+      ...eindContracten.map((c) => ({
+        href: `/contracten/${c.id}`,
+        eind: c.endDate!.toISOString(),
+        geldend: true,
+      })),
+      ...eindArbeid.map((d) => ({
+        href: `/contracten/nieuw/arbeidsovereenkomst?doc=${d.id}`,
+        eind: vrijeDatum(docWaarden(d.data).einddatum),
+        geldend: true,
+      })),
+    ],
+    now,
+  );
+
   const all: NotifGroup[] = [
     { key: "agenda", label: "Agenda", href: "/agenda", late: agLate, today: agToday, future: agFuture },
     { key: "taken", label: "Taken", href: "/agenda/taken", late: tkLate, today: tkToday, future: tkFuture },
@@ -178,6 +213,16 @@ export async function getNotifications(): Promise<Notifications> {
       href: eindes.length === 1 ? `/plaatsingen/${eindes[0].id}` : "/plaatsingen",
       late: eindLate,
       today: eindToday,
+      future: 0,
+    },
+    {
+      key: "contract-verval",
+      label: "Contract vervalt",
+      // Eén stuk? Dan meteen naar dat contract. Meer? Naar de lijst met de
+      // weergave "Verloopt binnen 30 dagen" al aan.
+      href: verval.href,
+      late: verval.verlopen,
+      today: verval.binnenkort,
       future: 0,
     },
     { key: "certificeringen", label: "Certificaten", href: "/certificeringen", late: certLate, today: certToday, future: certFuture },
@@ -259,6 +304,8 @@ export function hubActionCounts(badges: NavBadges, notifs: Notifications): Recor
     "/facturatie": badges.verwerken + badges.ontvangen + badges.verzenden + all("inbox"),
     // Personeelsgegevens: certificaten die (bijna) verlopen.
     "/klanten": urgent("certificeringen") + urgent("plaatsing-einde"),
+    // Contracten: wat binnen een maand vervalt of al verlopen is.
+    "/contracten": urgent("contract-verval"),
     // Agenda: afspraken + taken die te laat zijn of vandaag spelen.
     "/agenda": urgent("agenda") + urgent("taken"),
     // Recruitment: nieuwe sollicitaties + openstaande CRM-opvolgingen.
