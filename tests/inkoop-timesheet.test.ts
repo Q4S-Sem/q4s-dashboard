@@ -55,10 +55,13 @@ test("wekenVanFactuur: zonder weekKey alle weken van de periode (maandfactuur)",
 });
 
 test("wekenVanFactuur: zonder plaatsing, week én periode is er niets te koppelen", () => {
+  // De weken blijven staan (het periode-label gebruikt ze), maar bron "geen"
+  // zegt: er is geen plaatsing om de urenstaten bij te zoeken.
   const zonderPlaatsing = wekenVanFactuur({ placementId: null, weekKey: "2026-W48" });
-  assert.deepEqual(zonderPlaatsing.weken, []);
+  assert.deepEqual(zonderPlaatsing.weken, ["2026-W48"]);
   assert.equal(zonderPlaatsing.bron, "geen");
   assert.match(zonderPlaatsing.reden!, /plaatsing/);
+  assert.equal(koppelTimesheets(zonderPlaatsing, zoeker([week("2026-W48")])).nodig, 0);
 
   const kaal = wekenVanFactuur({ placementId: "p1" });
   assert.deepEqual(kaal.weken, []);
@@ -147,6 +150,9 @@ test("timesheetVergelijking: wat niet te vergelijken is, is nooit fout", () => {
   assert.deepEqual(timesheetVergelijking(k, { urenFactuur: null, exclBtw: null }).filter((r) => !r.ok), []);
   // Geen weken = niets om te tonen.
   assert.deepEqual(timesheetVergelijking(GEEN_TIMESHEETS, { urenFactuur: 40 }), []);
+  // Zonder factuurbedrag geen bedrag-regel: zo vergelijkt de verkoopkant alleen
+  // de uren (onze verkoopprijs hoort niet gelijk te zijn aan de inkoop).
+  assert.deepEqual(timesheetVergelijking(k, { urenFactuur: 40 }).map((r) => r.key), ["uren"]);
 });
 
 test("timesheetVergelijking: centen mogen afwijken, een uur niet", () => {

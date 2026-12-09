@@ -11,6 +11,12 @@ import type {
   OpenRegel,
 } from "./facturatie-flow";
 import { cadansLabel, type Cadans } from "./inleverritme";
+import {
+  koppelTimesheets,
+  legeTimesheetWeek,
+  type TimesheetKoppeling,
+  type WekenVanFactuur,
+} from "./inkoop-timesheet";
 import type { WeekRow } from "./facturatie-week";
 
 // ---------------------------------------------------------------------------
@@ -771,8 +777,60 @@ export function testAfspraakBron(k: TestAfspraak): AfspraakBron {
 // De plaatsing-id's en perioden zijn met opzet op elkaar afgestemd, zodat de
 // koppeling (src/lib/factuur-koppel.ts) in Testmodus echt iets te koppelen
 // heeft: één paar dat klopt, één met een afwijking, één inkoop zonder verkoop,
-// één verkoop zonder inkoop en één verzamelfactuur over drie weken.
+// één verkoop zonder inkoop en één verzamelfactuur over vier weken.
+//
+// Ook de koppeling met de URENSTATEN (src/lib/inkoop-timesheet.ts) staat erin,
+// met alle toestanden die de kolom Timesheets kan tonen: compleet en sluitend,
+// uren die afwijken, een maandfactuur met een ontbrekende week, een week die al
+// op een eigen inkoopfactuur staat (dubbel), een concept-urenstaat, en een
+// factuur zonder plaatsing die aan niets te koppelen valt.
 // ===========================================================================
+
+/** De weken van november 2026 — de maandfactuur van Test – NDO C. */
+const TEST_MAAND = ["2026-W45", "2026-W46", "2026-W47", TEST_WEEK];
+
+/** Eén week van een testfactuur; `uren: null` = voor die week is er geen urenstaat. */
+type TestWeekStaat = {
+  week: string;
+  uren: number | null;
+  km?: number | null;
+  /** DRAFT | SUBMITTED | APPROVED | INVOICED — standaard goedgekeurd. */
+  status?: string;
+  /** Wat wij over die week verwachten te betalen (excl. btw). */
+  excl?: number;
+  /** Deze week staat al op een zelfgemaakte inkoopfactuur (dubbel betalen). */
+  opInkoopfactuur?: string;
+  /** Deze week staat al op een verkoopfactuur. */
+  opVerkoopfactuur?: string;
+};
+
+/**
+ * De urenstaten van één testfactuur, door dezelfde `koppelTimesheets` als de
+ * echte gegevens — zo klopt elke telling (gevonden/nodig, totalen, dubbel) in
+ * Testmodus met wat de koppelregel zou doen. Geen plaatsing = niet gekoppeld.
+ */
+function testTimesheets(placementId: string | null, staten: TestWeekStaat[]): TimesheetKoppeling {
+  const weken = staten.map((s) => s.week);
+  const basis: WekenVanFactuur = placementId
+    ? { weken, bron: weken.length === 1 ? "weekkey" : "periode", reden: null }
+    : { weken, bron: "geen", reden: "geen plaatsing gekoppeld — een urenstaat hangt aan een plaatsing" };
+  return koppelTimesheets(basis, (week) => {
+    const s = staten.find((x) => x.week === week);
+    if (!s || s.uren === null) return null;
+    return {
+      ...legeTimesheetWeek(week),
+      timesheetId: `test-urenstaat-${placementId}-${week}`,
+      uren: s.uren,
+      km: s.km ?? null,
+      status: s.status ?? "APPROVED",
+      verwachtExcl: s.excl ?? null,
+      opInkoopfactuur: s.opInkoopfactuur ? { id: `test-eigen-inkoop-${week}`, nummer: s.opInkoopfactuur } : null,
+      opVerkoopfactuur: s.opVerkoopfactuur ? { id: `test-verkoop-${week}`, nummer: s.opVerkoopfactuur } : null,
+      // Testmodus: de knoppen doen niets, dus ook geen link naar een weekpagina.
+      href: null,
+    };
+  });
+}
 
 /** De facturen die de freelancers ons stuurden. */
 export function testInkoop(now: Date): InkoopLijstRij[] {
@@ -792,6 +850,7 @@ export function testInkoop(now: Date): InkoopLijstRij[] {
     matched: true,
     urenFactuur: 40,
     tariefFactuur: 40,
+    kmFactuur: null,
     urenStaat: 40,
     tariefContract: 40,
     verwachtExcl: over.exclBtw,
@@ -800,30 +859,51 @@ export function testInkoop(now: Date): InkoopLijstRij[] {
     poFactuur: "PO-4471",
     ibanDossier: "NL00TEST0123456789",
     ibanFactuur: "NL00TEST0123456789",
+    timesheets: testTimesheets(over.placementId ?? null, [{ week: TEST_WEEK, uren: 40, excl: over.exclBtw }]),
     ...over,
   });
   return [
-    // Klopt met de verkoop van dezelfde week: marge € 616,00.
-    rij({ id: "test-inkoop-6", naam: "Test – Fitter F", nummer: "TEST-F-2026-11", placementId: "test-plaatsing-6", exclBtw: 1600 }),
-    // Afwijking: 44 u à € 50 op de factuur, 40 u à € 42 volgens staat en contract.
+    // Klopt met de verkoop van dezelfde week: marge € 616,00. De keten sluit:
+    // factuur 40 u = urenstaat 40 u = onze verkoopfactuur 40 u (ketting-icoon).
+    rij({
+      id: "test-inkoop-6", naam: "Test – Fitter F", nummer: "TEST-F-2026-11", placementId: "test-plaatsing-6", exclBtw: 1600,
+      timesheets: testTimesheets("test-plaatsing-6", [
+        { week: TEST_WEEK, uren: 40, excl: 1600, opVerkoopfactuur: "TEST-2026-0046" },
+      ]),
+    }),
+    // Afwijking: 44 u à € 50 op de factuur, 40 u à € 42 volgens staat en contract,
+    // en 400 km op de factuur tegen 312 km op de urenstaat.
     rij({
       id: "test-inkoop-4", naam: "Test – Lasser D", nummer: "TEST-D-2026-48", placementId: "test-plaatsing-4",
       exclBtw: 2200, matched: false, status: "DISPUTED", vervalt: vervalt(-3),
-      urenFactuur: 44, tariefFactuur: 50, urenStaat: 40, tariefContract: 42, verwachtExcl: 1680,
+      urenFactuur: 44, tariefFactuur: 50, kmFactuur: 400, urenStaat: 40, tariefContract: 42, verwachtExcl: 1680,
+      timesheets: testTimesheets("test-plaatsing-4", [{ week: TEST_WEEK, uren: 40, km: 312, excl: 1680 }]),
     }),
-    // Nog te controleren; verzamelfactuur over drie weken, IBAN wijkt af van het dossier.
+    // Nog te controleren; maandfactuur over vier weken waarvan de urenstaat van
+    // week 46 ontbreekt (168 u gefactureerd, 126 u op de staten), en de IBAN
+    // wijkt af van het dossier.
     rij({
       id: "test-inkoop-3", naam: "Test – NDO C", nummer: "TEST-C-2026-07", placementId: "test-plaatsing-3",
-      klantNaam: "Test Offshore GmbH", periodes: ["2026-W46", "2026-W47", TEST_WEEK], periodeLabel: "november 2026",
+      klantNaam: "Test Offshore GmbH", periodes: TEST_MAAND, periodeLabel: "november 2026",
       exclBtw: 15840, status: "NEW", matched: null, vervalt: vervalt(2),
-      urenFactuur: 168, tariefFactuur: 95, urenStaat: 168, tariefContract: 95, verwachtExcl: 15960,
+      urenFactuur: 168, tariefFactuur: 95, urenStaat: 126, tariefContract: 95, verwachtExcl: 11970,
       poContract: "TOF-2026-118", poFactuur: "TOF-2026-118", ibanFactuur: "NL91INGB0001234567",
+      timesheets: testTimesheets("test-plaatsing-3", [
+        { week: "2026-W45", uren: 42, excl: 3990 },
+        { week: "2026-W46", uren: null },
+        { week: "2026-W47", uren: 42, excl: 3990 },
+        { week: TEST_WEEK, uren: 42, excl: 3990 },
+      ]),
     }),
-    // Al betaald.
+    // Al betaald — maar deze week staat óók al op onze eigen inkoopfactuur
+    // INK-2026-0031: dubbel, dus niet nog een keer uitbetalen.
     rij({
       id: "test-inkoop-5", naam: "Test – QC E", nummer: "TEST-E-2026-48", placementId: "test-plaatsing-5",
       klantNaam: "Test Offshore GmbH", exclBtw: 1800, status: "PAID", datum: dag(28), vervalt: vervalt(-9),
       urenFactuur: 36, tariefFactuur: 50, urenStaat: 36, tariefContract: 50,
+      timesheets: testTimesheets("test-plaatsing-5", [
+        { week: TEST_WEEK, uren: 36, excl: 1800, status: "INVOICED", opInkoopfactuur: "INK-2026-0031", opVerkoopfactuur: "TEST-2026-0042" },
+      ]),
     }),
     // Geen plaatsing gekoppeld, niets uitgelezen: niets om aan te koppelen of te toetsen.
     rij({
@@ -831,6 +911,7 @@ export function testInkoop(now: Date): InkoopLijstRij[] {
       exclBtw: 1280, status: "NEW", matched: null, vervalt: null, heeftBestand: false,
       urenFactuur: null, tariefFactuur: null, urenStaat: null, tariefContract: null, verwachtExcl: null,
       poContract: null, poFactuur: null, ibanDossier: null, ibanFactuur: null,
+      timesheets: testTimesheets(null, []),
     }),
   ];
 }
@@ -850,6 +931,7 @@ export function testVerkoop(now: Date): VerkoopLijstRij[] {
     status: "SENT",
     uren: 40,
     tarief: null,
+    timesheets: testTimesheets(over.placementId ?? null, [{ week: TEST_WEEK, uren: 40 }]),
     ...over,
   });
   return [
@@ -857,29 +939,45 @@ export function testVerkoop(now: Date): VerkoopLijstRij[] {
       id: "test-verkoop-6", nummer: "TEST-2026-0046", persoonNaam: "Test – Fitter F",
       placementId: "test-plaatsing-6", exclBtw: 2216, status: "READY", dueDate: new Date(now.getTime() + 30 * DAG),
       tarief: 55.4,
+      timesheets: testTimesheets("test-plaatsing-6", [
+        { week: TEST_WEEK, uren: 40, excl: 1600, opVerkoopfactuur: "TEST-2026-0046" },
+      ]),
     }),
     rij({
       id: "test-verkoop-4", nummer: "TEST-2026-0045", persoonNaam: "Test – Lasser D",
       placementId: "test-plaatsing-4", exclBtw: 2800, tarief: 70,
+      timesheets: testTimesheets("test-plaatsing-4", [{ week: TEST_WEEK, uren: 40, km: 312, excl: 1680 }]),
     }),
     // Te laat: 13 dagen over de vervaldatum.
     rij({
       id: "test-verkoop-5", nummer: "TEST-2026-0042", persoonNaam: "Test – QC E", klantNaam: "Test Offshore GmbH",
       placementId: "test-plaatsing-5", exclBtw: 2700, datum: dag(43), dueDate: new Date(now.getTime() - 13 * DAG),
       uren: 36, tarief: 75,
+      timesheets: testTimesheets("test-plaatsing-5", [
+        { week: TEST_WEEK, uren: 36, excl: 1800, status: "INVOICED", opInkoopfactuur: "INK-2026-0031", opVerkoopfactuur: "TEST-2026-0042" },
+      ]),
     }),
-    // Verzamelfactuur over drie weken: de marge per week is niet 1-op-1 te bepalen.
+    // Verzamelfactuur over vier weken: de marge per week is niet 1-op-1 te bepalen,
+    // en van week 46 is er (net als bij de inkoopfactuur) geen urenstaat.
     rij({
       id: "test-verkoop-3", nummer: "TEST-2026-0040", persoonNaam: "Test – NDO C", klantNaam: "Test Offshore GmbH",
-      placementId: "test-plaatsing-3", periodes: ["2026-W46", "2026-W47", TEST_WEEK], periodeLabel: "november 2026",
+      placementId: "test-plaatsing-3", periodes: TEST_MAAND, periodeLabel: "november 2026",
       exclBtw: 19824, status: "PAID", datum: dag(35), dueDate: new Date(now.getTime() - 5 * DAG),
       uren: 168, tarief: 118,
+      timesheets: testTimesheets("test-plaatsing-3", [
+        { week: "2026-W45", uren: 42, excl: 3990 },
+        { week: "2026-W46", uren: null },
+        { week: "2026-W47", uren: 42, excl: 3990 },
+        { week: TEST_WEEK, uren: 42, excl: 3990 },
+      ]),
     }),
-    // Concept zonder inkoopfactuur ertegenover (de persoon stuurde nog niets).
+    // Concept zonder inkoopfactuur ertegenover (de persoon stuurde nog niets);
+    // zijn urenstaat staat nog als concept, dus er is nog geen verwacht bedrag.
     rij({
       id: "test-verkoop-2", nummer: "TEST-2026-0047", persoonNaam: "Test – Fitter B",
       placementId: "test-plaatsing-2", exclBtw: 2394, status: "DRAFT", datum: dag(1),
       uren: 38, tarief: 63,
+      timesheets: testTimesheets("test-plaatsing-2", [{ week: TEST_WEEK, uren: 38, status: "DRAFT" }]),
     }),
   ];
 }

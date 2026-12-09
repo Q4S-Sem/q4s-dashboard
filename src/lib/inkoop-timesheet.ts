@@ -102,26 +102,30 @@ export type FactuurPeriodeInvoer = {
 };
 
 export type WekenVanFactuur = {
+  /** De weken die de factuur beslaat — ook bij `bron: "geen"`, want voor het
+   *  PERIODE-LABEL ("week 45–48") zijn ze dan nog steeds bruikbaar. */
   weken: string[];
   bron: KoppelBron;
-  /** Waarom er geen weken zijn; null = er zijn weken. */
+  /** Waarom er niet te koppelen valt; null = koppelen kan. */
   reden: string | null;
 };
 
 /**
  * De weken van één inkoopfactuur, volgens de koppelregel a → b → c bovenaan dit
  * bestand. Nooit raden: zonder sleutel en zonder periode komt er een reden terug
- * en geen week.
+ * en geen week. `bron: "geen"` betekent "niet te koppelen" — ook als er wél
+ * weken in staan (een factuur zonder plaatsing heeft een periode, maar er is
+ * geen plaatsing om de urenstaat van die weken bij te zoeken).
  */
 export function wekenVanFactuur(f: FactuurPeriodeInvoer): WekenVanFactuur {
-  if (!f.placementId) {
-    return { weken: [], bron: "geen", reden: "geen plaatsing gekoppeld — een urenstaat hangt aan een plaatsing" };
-  }
   const sleutel = (f.weekKey ?? "").trim();
-  if (ontleedWeekKey(sleutel)) return { weken: [sleutel], bron: "weekkey", reden: null };
-  const weken = wekenInPeriode(f.periodStart ?? null, f.periodEnd ?? null);
-  if (weken.length > 0) return { weken, bron: "periode", reden: null };
-  return { weken: [], bron: "geen", reden: "geen week en geen periode op de factuur" };
+  const viaSleutel = ontleedWeekKey(sleutel) !== null;
+  const weken = viaSleutel ? [sleutel] : wekenInPeriode(f.periodStart ?? null, f.periodEnd ?? null);
+  if (!f.placementId) {
+    return { weken, bron: "geen", reden: "geen plaatsing gekoppeld — een urenstaat hangt aan een plaatsing" };
+  }
+  if (weken.length === 0) return { weken, bron: "geen", reden: "geen week en geen periode op de factuur" };
+  return { weken, bron: viaSleutel ? "weekkey" : "periode", reden: null };
 }
 
 /** De weken van een VERKOOPfactuur: die staan al in zijn regels (`invoiceLine`). */
@@ -187,7 +191,9 @@ export function koppelTimesheets(
   basis: WekenVanFactuur,
   zoek: (week: string) => TimesheetWeek | null,
 ): TimesheetKoppeling {
-  if (basis.weken.length === 0) return { ...GEEN_TIMESHEETS, bron: basis.bron, reden: basis.reden ?? "niet gekoppeld" };
+  if (basis.bron === "geen" || basis.weken.length === 0) {
+    return { ...GEEN_TIMESHEETS, bron: "geen", reden: basis.reden ?? "niet gekoppeld" };
+  }
 
   const weken = basis.weken.map((w) => zoek(w) ?? legeTimesheetWeek(w));
   const metStaat = weken.filter((w) => w.timesheetId !== null);
@@ -265,15 +271,20 @@ export function timesheetVergelijking(k: TimesheetKoppeling, f: TimesheetFactuur
     });
   }
 
+  // Het bedrag vergelijken we alleen als de factuur er een meegeeft. De
+  // VERKOOPkant doet dat bewust niet: onze verkoopprijs hoort niet gelijk te
+  // zijn aan wat die week ons kost — daar gaan de uren en de km over.
   const exclBtw = getal(f.exclBtw);
-  rijen.push({
-    key: "bedrag",
-    label: "Bedrag excl. btw",
-    timesheet: k.verwachtExcl === null ? null : formatCurrency(k.verwachtExcl),
-    invoice: exclBtw === null ? null : formatCurrency(exclBtw),
-    contract: null,
-    ok: gelijk(exclBtw, k.verwachtExcl, TOLERANTIE_EUR),
-  });
+  if (exclBtw !== null) {
+    rijen.push({
+      key: "bedrag",
+      label: "Bedrag excl. btw",
+      timesheet: k.verwachtExcl === null ? null : formatCurrency(k.verwachtExcl),
+      invoice: formatCurrency(exclBtw),
+      contract: null,
+      ok: gelijk(exclBtw, k.verwachtExcl, TOLERANTIE_EUR),
+    });
+  }
 
   return rijen;
 }

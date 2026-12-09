@@ -20,6 +20,7 @@ import {
   type InkoopRij,
   type VerkoopRij,
 } from "../src/lib/facturatie-lijsten";
+import { koppelTimesheets, legeTimesheetWeek } from "../src/lib/inkoop-timesheet";
 
 const NU = new Date("2026-10-01T09:00:00.000Z");
 
@@ -155,6 +156,11 @@ const inkoopRij = (over: Partial<InkoopLijstRij>): InkoopLijstRij => ({
   matched: true,
   urenFactuur: 40,
   tariefFactuur: 50,
+  kmFactuur: null,
+  timesheets: koppelTimesheets(
+    { weken: ["2026-W39"], bron: "weekkey", reden: null },
+    (week) => ({ ...legeTimesheetWeek(week), timesheetId: "t1", uren: 40, status: "APPROVED", verwachtExcl: 2000 }),
+  ),
   urenStaat: 40,
   tariefContract: 50,
   verwachtExcl: 2000,
@@ -176,6 +182,17 @@ test("inkoop-weergaven: elke factuur zit in Alle en in zijn eigen bakje", () => 
   assert.equal(inInkoopWeergave(afwijkend, "afwijking", nu), true);
   assert.equal(inInkoopWeergave(afwijkend, "goedgekeurd", nu), false);
   assert.equal(inInkoopWeergave(betaald, "betaald", nu), true);
+});
+
+test("inkoop-weergaven: Uren wijken af kijkt naar de urenstaten, niet naar de status", () => {
+  const nu = new Date("2026-10-01T09:00:00.000Z");
+  // Goedgekeurd én betaald, maar 44 u gefactureerd tegen 40 u op de staat.
+  const teveel = inkoopRij({ status: "PAID", matched: true, urenFactuur: 44 });
+  assert.equal(inInkoopWeergave(teveel, "urenafwijking", nu), true);
+  assert.equal(inInkoopWeergave(inkoopRij({}), "urenafwijking", nu), false);
+  // Zonder koppeling valt er niets te vergelijken, dus ook geen afwijking.
+  const los = inkoopRij({ timesheets: koppelTimesheets({ weken: [], bron: "geen", reden: "niet gekoppeld" }, () => null) });
+  assert.equal(inInkoopWeergave(los, "urenafwijking", nu), false);
 });
 
 test("inkoop-weergaven: Te betalen is de doorsnede van Goedgekeurd binnen 7 dagen", () => {

@@ -1,0 +1,151 @@
+import Link from "next/link";
+import { ArrowUpRight, Link2 } from "lucide-react";
+import { Pil, SECTIE_TABEL, SECTIE_TD, SECTIE_TH } from "@/components/ui/lijst";
+import { Leeg, RAILKOP } from "@/components/ui/lijst-shell";
+import { Vergelijking } from "@/components/ui/vergelijking";
+import {
+  KOPPEL_BRON_LABEL,
+  timesheetSamenvatting,
+  timesheetStatusPil,
+  timesheetVergelijking,
+  weekLabel,
+  type TimesheetFactuurInvoer,
+  type TimesheetKoppeling,
+} from "@/lib/inkoop-timesheet";
+import { formatCurrency, formatHours } from "@/lib/utils";
+import { NogNiet } from "./TestBron";
+
+// ---------------------------------------------------------------------------
+// GEKOPPELDE TIMESHEETS — het blok dat in het snel-paneel van Inkoop én van
+// Verkoop staat: per week de urenstaat (uren, km, status, doorklik), en
+// onderaan het totaal van de staten tegenover de factuur met ✓/✗.
+//
+// Eén onderdeel voor beide kanten, want de keten is één: de inkoopfactuur van de
+// freelancer, de urenstaten van die weken, en onze verkoopfactuur erover. Wat
+// hier klopt of niet klopt wordt in src/lib/inkoop-timesheet.ts beslist; hier
+// staat alleen hoe het eruitziet.
+// ---------------------------------------------------------------------------
+
+const ICOON =
+  "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
+
+export function TimesheetsBlok({
+  koppeling,
+  factuur,
+  /** Alleen de inkoopkant mag de koppeling handmatig bijstellen (bij livegang). */
+  aanpasbaar,
+}: {
+  koppeling: TimesheetKoppeling;
+  /** De kant van de factuur waarmee vergeleken wordt; zonder `exclBtw` geen
+   *  bedrag-vergelijking (zo doet de verkoopkant alleen de uren). */
+  factuur: TimesheetFactuurInvoer;
+  aanpasbaar?: boolean;
+}) {
+  const stand = timesheetSamenvatting(koppeling);
+  const vergelijking = timesheetVergelijking(koppeling, factuur);
+
+  return (
+    <div>
+      <p className={RAILKOP}>
+        Gekoppelde timesheets <Pil toon={stand.toon}>{stand.tekst}</Pil>
+      </p>
+
+      {koppeling.nodig === 0 ? (
+        <p className="rounded-[10px] border border-ink-200 bg-ink-50 px-3.5 py-2.5 text-[13px] text-ink-500">
+          Niet aan een urenstaat gekoppeld — {koppeling.reden ?? KOPPEL_BRON_LABEL.geen}.
+        </p>
+      ) : (
+        <>
+          <div className="overflow-hidden rounded-[10px] border border-ink-200">
+            <table className={SECTIE_TABEL}>
+              <thead>
+                <tr>
+                  <th className={SECTIE_TH}>Week</th>
+                  <th className={`${SECTIE_TH} text-right`}>Uren</th>
+                  <th className={`${SECTIE_TH} text-right`}>Km</th>
+                  <th className={SECTIE_TH}>Status</th>
+                  {/* Vaste actiekolom: ontbreekt de doorklik, dan blijft de cel leeg. */}
+                  <th className={`${SECTIE_TH} w-10`} />
+                </tr>
+              </thead>
+              <tbody>
+                {koppeling.weken.map((w) => {
+                  const st = timesheetStatusPil(w.status);
+                  return (
+                    <tr key={w.week}>
+                      <td className={SECTIE_TD}>
+                        <span className="font-semibold text-ink-900">{weekLabel(w.week)}</span>
+                      </td>
+                      <td className={`${SECTIE_TD} text-right tabular-nums`}>
+                        {w.uren === null ? <Leeg /> : formatHours(w.uren)}
+                      </td>
+                      <td className={`${SECTIE_TD} text-right tabular-nums`}>
+                        {w.km === null ? <Leeg /> : formatHours(w.km)}
+                      </td>
+                      <td className={SECTIE_TD}>
+                        <span className="flex flex-col items-start gap-0.5">
+                          <Pil toon={st.toon}>{st.label}</Pil>
+                          {w.opInkoopfactuur && (
+                            <span className="text-[11.5px] font-semibold text-red-700">
+                              dubbel · staat op {w.opInkoopfactuur.nummer}
+                            </span>
+                          )}
+                          {w.opVerkoopfactuur && (
+                            <span className="text-[11.5px] text-ink-400">
+                              gefactureerd op {w.opVerkoopfactuur.nummer}
+                            </span>
+                          )}
+                        </span>
+                      </td>
+                      <td className={SECTIE_TD}>
+                        {w.href ? (
+                          <Link href={w.href} title={`Open ${weekLabel(w.week)}`} className={ICOON}>
+                            <ArrowUpRight />
+                          </Link>
+                        ) : (
+                          <span className="block h-7 w-7" />
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          <p className="mt-2 flex flex-wrap items-center justify-between gap-x-2 rounded-[10px] bg-ink-50 px-3.5 py-2 text-[13px]">
+            <span className="font-semibold text-ink-700">
+              Totaal {koppeling.gevonden} van {koppeling.nodig} {koppeling.nodig === 1 ? "week" : "weken"}
+            </span>
+            <span className="tabular-nums">
+              <span className="font-bold text-ink-900">{formatHours(koppeling.uren ?? 0)} u</span>
+              {koppeling.km !== null && <span className="text-ink-500"> · {formatHours(koppeling.km)} km</span>}
+              {koppeling.verwachtExcl !== null && (
+                <span className="text-ink-500"> · {formatCurrency(koppeling.verwachtExcl)}</span>
+              )}
+            </span>
+          </p>
+
+          {vergelijking.length > 0 && (
+            <div className="mt-2">
+              <Vergelijking rijen={vergelijking} />
+            </div>
+          )}
+
+          <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-ink-400">
+            <Link2 className="h-3.5 w-3.5 shrink-0" /> Gekoppeld via {KOPPEL_BRON_LABEL[koppeling.bron]}.
+          </p>
+        </>
+      )}
+
+      {aanpasbaar && (
+        <div className="mt-2">
+          {/* v2 is alleen-lezen: een andere week kiezen schrijft, dus pas bij livegang. */}
+          <NogNiet title="Handmatig een andere week kiezen kan bij livegang; v2 slaat niets op.">
+            Koppeling aanpassen
+          </NogNiet>
+        </div>
+      )}
+    </div>
+  );
+}

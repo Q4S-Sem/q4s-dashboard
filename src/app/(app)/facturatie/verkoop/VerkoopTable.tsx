@@ -16,6 +16,7 @@ import {
 } from "@/lib/facturatie-lijsten";
 import type { Koppeling } from "@/lib/factuur-koppel";
 import { cn, formatCurrency, formatDate, formatHours } from "@/lib/utils";
+import { TimesheetsBlok } from "../TimesheetsBlok";
 
 // ---------------------------------------------------------------------------
 // VERKOOP (/facturatie/verkoop) — het spiegelbeeld van Inkoop: onze facturen aan
@@ -276,6 +277,12 @@ function paneelInhoud(r: VerkoopRegel, nu: Date): PaneelInhoud {
             </span>
           </p>
         </div>
+
+        {/* Dezelfde urenstaten als bij de inkoopfactuur, nu van de weken die ONZE
+            regels beslaan: zo is inkoop ↔ timesheets ↔ verkoop één keten. Het
+            bedrag vergelijken we hier niet — onze verkoopprijs hoort niet gelijk
+            te zijn aan wat die week ons kost. */}
+        <TimesheetsBlok koppeling={r.timesheets} factuur={{ urenFactuur: r.uren }} />
 
         <div>
           <p className={RAILKOP}>Factuur</p>

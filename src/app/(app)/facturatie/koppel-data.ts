@@ -1,6 +1,12 @@
 import { db } from "@/lib/db";
 import { inkoopVervaldatum, type InkoopLijstRij, type VerkoopLijstRij } from "@/lib/facturatie-lijsten";
 import { weekSleutel } from "@/lib/factuur-koppel";
+import {
+  koppelTimesheets,
+  wekenVanFactuur,
+  wekenVanRegels,
+  type TimesheetWeek,
+} from "@/lib/inkoop-timesheet";
 import { ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
 import { computeTimesheetMoney } from "@/lib/toeslag";
 import { formatDate, round2 } from "@/lib/utils";
@@ -14,27 +20,13 @@ import { mondayVanIsoWeek, ontleedWeekKey, weekKeyVanDatum } from "@/lib/wizard-
 // noemen, anders vinden ze elkaar niet.
 //
 // Hier wordt alleen OPGEHAALD en in vorm gebracht. De koppeling, de marge en de
-// voorcontrole gebeuren in `src/lib/factuur-koppel.ts`; de weergaven en de
-// statuspil in `src/lib/facturatie-lijsten.ts`.
+// voorcontrole gebeuren in `src/lib/factuur-koppel.ts`, de koppeling met de
+// urenstaten in `src/lib/inkoop-timesheet.ts`; de weergaven en de statuspil in
+// `src/lib/facturatie-lijsten.ts`.
 // ---------------------------------------------------------------------------
 
 /** Nooit de hele administratie inlezen: de laatste N facturen per lijst. */
 const MAX_RIJEN = 400;
-/** Een periode van meer dan een kwartaal is bijna zeker een leesfout. */
-const MAX_WEKEN = 14;
-
-/** Alle weeksleutels tussen twee datums (maandagen geteld), nieuwste laatst. */
-function wekenTussen(start: Date | null, eind: Date | null): string[] {
-  if (!start || !eind || start.getTime() > eind.getTime()) return [];
-  const uit: string[] = [];
-  const d = new Date(start);
-  for (let i = 0; i <= MAX_WEKEN && d.getTime() <= eind.getTime(); i++) {
-    const k = weekKeyVanDatum(ymd(d));
-    if (k && !uit.includes(k)) uit.push(k);
-    d.setDate(d.getDate() + 7);
-  }
-  return uit;
-}
 
 /** "week 48", "week 46–48" of de datums als er geen week bekend is. */
 function periodeLabelVan(periodes: readonly string[], start: Date | null, eind: Date | null): string {
@@ -49,11 +41,17 @@ function periodeLabelVan(periodes: readonly string[], start: Date | null, eind: 
   return "onbekend";
 }
 
-type Gelezen = { hours: number | null; hourlyRate: number | null; iban: string | null; poNumber: string | null };
+type Gelezen = {
+  hours: number | null;
+  hourlyRate: number | null;
+  kilometers: number | null;
+  iban: string | null;
+  poNumber: string | null;
+};
 
 /** De velden uit `ReceivedInvoice.extractedJson` die de lijst nodig heeft. */
 function gelezenVelden(json: string | null): Gelezen {
-  const leeg: Gelezen = { hours: null, hourlyRate: null, iban: null, poNumber: null };
+  const leeg: Gelezen = { hours: null, hourlyRate: null, kilometers: null, iban: null, poNumber: null };
   if (!json) return leeg;
   try {
     const raw = JSON.parse(json) as Record<string, unknown>;
@@ -62,6 +60,7 @@ function gelezenVelden(json: string | null): Gelezen {
     return {
       hours: getal(raw.hours),
       hourlyRate: getal(raw.hourlyRate),
+      kilometers: getal(raw.kilometers),
       iban: tekst(raw.iban),
       poNumber: tekst(raw.poNumber),
     };
@@ -97,9 +96,18 @@ function plaatsingVoorPeriode(plaatsingen: PlaatsingKeuze[], op: Date | null): P
   return plaatsingen.find((p) => p.status === "ACTIVE") ?? plaatsingen[0];
 }
 
-/** Uren + verwacht inkoopbedrag per plaatsing-week, uit de vastgelegde urenstaten. */
-async function urenPerWeek(sleutels: Set<string>): Promise<Map<string, { uren: number; inkoop: number }>> {
-  const uit = new Map<string, { uren: number; inkoop: number }>();
+/**
+ * De urenstaat van elke gevraagde plaatsing-week ("<placementId>|2026-W48"), in
+ * de vorm die `src/lib/inkoop-timesheet.ts` koppelt: uren, km, status, wat wij
+ * over die week verwachten te betalen, en of de week al op een eigen inkoop- of
+ * verkoopfactuur staat (`purchaseLine` / `invoiceLine`).
+ *
+ * Een CONCEPT-urenstaat (DRAFT) telt wel als "er is een urenstaat" — je ziet hem
+ * met zijn status — maar levert geen verwacht bedrag: dat is niet vastgelegd en
+ * zou de bedrag-vergelijking laten liegen.
+ */
+async function urenstatenPerWeek(sleutels: Set<string>): Promise<Map<string, TimesheetWeek>> {
+  const uit = new Map<string, TimesheetWeek>();
   const paren = [...sleutels].flatMap((s) => {
     const [placementId, weekKey] = s.split("|");
     const d = ontleedWeekKey(weekKey);
@@ -109,15 +117,19 @@ async function urenPerWeek(sleutels: Set<string>): Promise<Map<string, { uren: n
 
   // Exact op de maandag, net als de unieke sleutel placementId_weekStart die de
   // app zelf schrijft. Zou een geïmporteerde week op een ander tijdstip staan,
-  // dan vindt hij hem niet en blijft "verwacht" leeg — liever niets dan een
-  // bedrag van de verkeerde week.
+  // dan vindt hij hem niet en blijft de week "ontbreekt" — liever dat dan de
+  // uren van de verkeerde week.
   const staten = await db.timesheet.findMany({
     where: {
       placementId: { in: [...new Set(paren.map((p) => p.placementId))] },
       weekStart: { in: paren.map((p) => p.monday) },
-      status: { not: "DRAFT" },
     },
-    include: { entries: { select: { date: true, hours: true } }, placement: true },
+    include: {
+      entries: { select: { date: true, hours: true, kilometers: true } },
+      placement: true,
+      purchaseLine: { select: { purchaseInvoice: { select: { id: true, number: true } } } },
+      invoiceLine: { select: { invoice: { select: { id: true, number: true } } } },
+    },
   });
   for (const t of staten) {
     const key = weekKeyVanDatum(ymd(t.weekStart));
@@ -126,11 +138,29 @@ async function urenPerWeek(sleutels: Set<string>): Promise<Map<string, { uren: n
       { entries: t.entries, overtimeHours: t.overtimeHours, kilometers: t.kilometers },
       t.placement,
     );
-    const s = [t.placementId, key].join("|");
-    const vorig = uit.get(s) ?? { uren: 0, inkoop: 0 };
-    uit.set(s, { uren: round2(vorig.uren + geld.hours), inkoop: round2(vorig.inkoop + geld.buy.total) });
+    // Km staan op de week, of (als dat veld leeg is) opgeteld uit de dagen.
+    const dagKm = round2(t.entries.reduce((s, e) => s + (e.kilometers ?? 0), 0));
+    const inkoop = t.purchaseLine?.purchaseInvoice ?? null;
+    const verkoop = t.invoiceLine?.invoice ?? null;
+    uit.set([t.placementId, key].join("|"), {
+      week: key,
+      timesheetId: t.id,
+      uren: round2(t.entries.reduce((s, e) => s + e.hours, 0)),
+      km: t.kilometers ?? (dagKm > 0 ? dagKm : null),
+      status: t.status,
+      verwachtExcl: t.status === "DRAFT" ? null : round2(geld.buy.total),
+      opInkoopfactuur: inkoop ? { id: inkoop.id, nummer: inkoop.number } : null,
+      opVerkoopfactuur: verkoop ? { id: verkoop.id, nummer: verkoop.number } : null,
+      href: `/facturatie/${t.placementId}/${key}`,
+    });
   }
   return uit;
+}
+
+/** De zoeker die `koppelTimesheets` nodig heeft, voor één plaatsing. */
+function zoekerVoor(perWeek: Map<string, TimesheetWeek>, placementId: string | null) {
+  return (week: string): TimesheetWeek | null =>
+    placementId ? (perWeek.get([placementId, week].join("|")) ?? null) : null;
 }
 
 /** De facturen die freelancers ons stuurden, klaar voor /facturatie/inkoop. */
@@ -148,6 +178,7 @@ export async function echteInkoopRijen(): Promise<InkoopLijstRij[]> {
       periodStart: true,
       periodEnd: true,
       weekKey: true,
+      kilometers: true,
       fileName: true,
       extractedJson: true,
       consultant: {
@@ -174,28 +205,30 @@ export async function echteInkoopRijen(): Promise<InkoopLijstRij[]> {
     },
   });
 
-  // Eerst de plaatsing + perioden bepalen, dan in één keer de urenstaten erbij.
+  // Eerst de plaatsing + de weken bepalen (de koppelregel uit inkoop-timesheet.ts),
+  // dan in één keer de urenstaten van al die weken erbij.
   const basis = facturen.map((f) => {
-    const periodes = f.weekKey ? [f.weekKey] : wekenTussen(f.periodStart, f.periodEnd);
     const plaatsing = plaatsingVoorPeriode(f.consultant.placements, f.periodStart ?? f.issueDate);
-    return { f, periodes, plaatsing };
+    const weken = wekenVanFactuur({
+      placementId: plaatsing?.id ?? null,
+      weekKey: f.weekKey,
+      periodStart: f.periodStart,
+      periodEnd: f.periodEnd,
+    });
+    return { f, weken, plaatsing };
   });
   const sleutels = new Set(
-    basis.flatMap(({ periodes, plaatsing }) => (plaatsing ? periodes.map((p) => [plaatsing.id, p].join("|")) : [])),
+    basis.flatMap(({ weken, plaatsing }) => (plaatsing ? weken.weken.map((p) => [plaatsing.id, p].join("|")) : [])),
   );
-  const perWeek = await urenPerWeek(sleutels);
+  const perWeek = await urenstatenPerWeek(sleutels);
 
-  return basis.map(({ f, periodes, plaatsing }): InkoopLijstRij => {
+  return basis.map(({ f, weken, plaatsing }): InkoopLijstRij => {
     const gelezen = gelezenVelden(f.extractedJson);
-    const staat = plaatsing
-      ? periodes.reduce(
-          (som, p) => {
-            const w = perWeek.get([plaatsing.id, p].join("|"));
-            return w ? { uren: round2(som.uren + w.uren), inkoop: round2(som.inkoop + w.inkoop), gevonden: true } : som;
-          },
-          { uren: 0, inkoop: 0, gevonden: false },
-        )
-      : { uren: 0, inkoop: 0, gevonden: false };
+    const timesheets = koppelTimesheets(weken, zoekerVoor(perWeek, plaatsing?.id ?? null));
+    // De "zo hoort het"-kant komt uit de gekoppelde urenstaten; is er geen enkele,
+    // dan blijft hij leeg (null) — dan valt er niets te vergelijken.
+    const staat = { uren: timesheets.uren, inkoop: timesheets.verwachtExcl };
+    const periodes = weken.weken;
     const exclBtw = f.vatAmount != null ? round2(f.amount - f.vatAmount) : f.amount;
 
     return {
@@ -214,12 +247,14 @@ export async function echteInkoopRijen(): Promise<InkoopLijstRij[]> {
       status: f.status,
       // `matched` wordt hier NIET opnieuw uitgerekend: zonder vastgelegde urenstaat
       // valt er niets te vergelijken (null = onbekend, zoals received-invoices.ts).
-      matched: staat.gevonden ? Math.abs(round2(exclBtw - staat.inkoop)) <= 1 : null,
+      matched: staat.inkoop === null ? null : Math.abs(round2(exclBtw - staat.inkoop)) <= 1,
       urenFactuur: gelezen.hours,
       tariefFactuur: gelezen.hourlyRate,
-      urenStaat: staat.gevonden ? staat.uren : null,
+      kmFactuur: f.kilometers ?? gelezen.kilometers,
+      timesheets,
+      urenStaat: staat.uren,
       tariefContract: plaatsing && plaatsing.costRate > 0 ? plaatsing.costRate : null,
-      verwachtExcl: staat.gevonden ? staat.inkoop : null,
+      verwachtExcl: staat.inkoop,
       dagtarief: plaatsing?.rateUnit === "DAY",
       poContract: plaatsing?.poNumber ?? null,
       poFactuur: gelezen.poNumber,
@@ -257,7 +292,10 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
     },
   });
 
-  return facturen.map((f): VerkoopLijstRij => {
+  // Eerst per factuur de weken en de plaatsing, dan in één keer de urenstaten van
+  // die weken: ook onze eigen factuur hangt aan dezelfde urenstaten (invoiceLine),
+  // zodat inkoop ↔ timesheets ↔ verkoop één keten is.
+  const basisRijen = facturen.map((f) => {
     // De week van een regel staat het hardst in de gekoppelde urenstaat; anders
     // het weeknummer op de regel met het jaar van de factuurdatum.
     const periodes: string[] = [];
@@ -270,7 +308,17 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
       if (key && !periodes.includes(key)) periodes.push(key);
     }
     periodes.sort();
+    return { f, periodes, placementId: f.lines.find((l) => l.placementId)?.placementId ?? null };
+  });
+  const perWeek = await urenstatenPerWeek(
+    new Set(
+      basisRijen.flatMap(({ periodes, placementId }) =>
+        placementId ? periodes.map((p) => [placementId, p].join("|")) : [],
+      ),
+    ),
+  );
 
+  return basisRijen.map(({ f, periodes, placementId }): VerkoopLijstRij => {
     const urenRegels = f.lines.filter((l) => l.lineKind === "HOURS");
     const basis = urenRegels.length > 0 ? urenRegels : f.lines.slice(0, 1);
     const uren = basis.length > 0 ? round2(basis.reduce((s, l) => s + l.quantity, 0)) : null;
@@ -287,7 +335,7 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
       nummer: f.number,
       klantNaam: f.client.companyName,
       persoonNaam: namen.length === 1 ? namen[0] : namen.length > 1 ? `${namen.length} personen` : null,
-      placementId: f.lines.find((l) => l.placementId)?.placementId ?? null,
+      placementId,
       periodes,
       periodeLabel: periodeLabelVan(periodes, f.issueDate, f.issueDate),
       bedrag: f.total,
@@ -297,6 +345,10 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
       status: f.status,
       uren,
       tarief: basis.length === 1 ? basis[0].unitPrice : null,
+      timesheets: koppelTimesheets(
+        placementId ? wekenVanRegels(periodes) : { weken: periodes, bron: "geen", reden: "geen plaatsing op de factuurregels" },
+        zoekerVoor(perWeek, placementId),
+      ),
     };
   });
 }

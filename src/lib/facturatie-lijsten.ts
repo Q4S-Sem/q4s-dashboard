@@ -10,6 +10,7 @@
  * bestaande rijen in bakjes.
  */
 
+import { urenWijkenAf, type TimesheetFactuurInvoer, type TimesheetKoppeling } from "./inkoop-timesheet";
 import type { Toon } from "./lijst";
 
 // ===========================================================================
@@ -267,6 +268,10 @@ export type InkoopLijstRij = InkoopRij & {
   /** Uren en tarief zoals ze op HÚN factuur staan; null = niet uitgelezen. */
   urenFactuur: number | null;
   tariefFactuur: number | null;
+  /** Kilometers zoals op HÚN factuur; null = niet vermeld. */
+  kmFactuur: number | null;
+  /** De urenstaten van de weken die deze factuur beslaat (inkoop-timesheet.ts). */
+  timesheets: TimesheetKoppeling;
   /** De "zo hoort het"-kant: uren van de urenstaat en het tarief uit het contract. */
   urenStaat: number | null;
   tariefContract: number | null;
@@ -284,20 +289,31 @@ export const INKOOP_WEERGAVEN = [
   { id: "alle", label: "Alle" },
   { id: "controleren", label: "Te controleren" },
   { id: "afwijking", label: "Afwijking" },
+  { id: "urenafwijking", label: "Uren wijken af" },
   { id: "goedgekeurd", label: "Goedgekeurd" },
   { id: "tebetalen", label: "Te betalen" },
   { id: "betaald", label: "Betaald" },
 ] as const;
 export type InkoopWeergave = (typeof INKOOP_WEERGAVEN)[number]["id"];
 
+/** De kant van de factuur die met de urenstaten vergeleken wordt — één plek,
+ *  zodat de weergave, de kolom Timesheets en het snel-paneel hetzelfde zeggen. */
+export function inkoopFactuurKant(r: InkoopLijstRij): TimesheetFactuurInvoer {
+  return { urenFactuur: r.urenFactuur, kmFactuur: r.kmFactuur, exclBtw: r.exclBtw };
+}
+
 /**
  * Hoort deze factuur bij deze weergave? "Te betalen" is bewust een DOORSNEDE van
  * "Goedgekeurd": het is dezelfde factuur, maar alleen als hij binnen
  * `BETAAL_VENSTER_DAGEN` vervalt (of al te laat is). Zo zie je onder Goedgekeurd
  * alles wat de controle door is, en onder Te betalen alleen wat nú moet.
+ *
+ * "Uren wijken af" staat los van de bakjes: het gaat over de urenstaten, niet
+ * over de status — ook een al goedgekeurde factuur kan er in staan.
  */
 export function inInkoopWeergave(r: InkoopLijstRij, w: InkoopWeergave, now: Date): boolean {
   if (w === "alle") return true;
+  if (w === "urenafwijking") return urenWijkenAf(r.timesheets, inkoopFactuurKant(r));
   const bucket = inkoopBucket(r);
   if (w === "controleren" || w === "afwijking" || w === "betaald") return bucket === w;
   if (w === "goedgekeurd") return bucket === "tebetalen";
@@ -336,6 +352,9 @@ export type VerkoopLijstRij = VerkoopRij & {
   /** Uren en verkooptarief van de factuurregels; null = niet te bepalen. */
   uren: number | null;
   tarief: number | null;
+  /** Dezelfde urenstaten als bij de inkoopfactuur, nu van de weken die ONZE
+   *  factuurregels beslaan — zo is inkoop ↔ timesheets ↔ verkoop één keten. */
+  timesheets: TimesheetKoppeling;
 };
 
 export const VERKOOP_WEERGAVEN = [

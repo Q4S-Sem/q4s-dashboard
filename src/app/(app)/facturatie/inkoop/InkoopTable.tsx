@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { ArrowRight, Clock, FileText, Hash, Landmark, Receipt } from "lucide-react";
+import { ArrowRight, Clock, FileText, Hash, Landmark, Link2, Receipt } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
 import { Leeg, Lijst, RAILKOP, type Kolom, type PaneelInhoud } from "@/components/ui/lijst-shell";
@@ -11,13 +11,16 @@ import type { ComparisonRow } from "@/lib/facturatie-checks";
 import {
   INKOOP_WEERGAVEN,
   inInkoopWeergave,
+  inkoopFactuurKant,
   inkoopLijstStatus,
   type InkoopLijstRij,
   type InkoopWeergave,
   type VerkoopLijstRij,
 } from "@/lib/facturatie-lijsten";
 import type { Koppeling } from "@/lib/factuur-koppel";
+import { ketenSluit, timesheetSamenvatting } from "@/lib/inkoop-timesheet";
 import { cn, formatCurrency, formatDate, formatHours } from "@/lib/utils";
+import { TimesheetsBlok } from "../TimesheetsBlok";
 
 // ---------------------------------------------------------------------------
 // INKOOP (/facturatie/inkoop) — de facturen die de freelancers ons sturen, met
@@ -46,6 +49,39 @@ export type InkoopRegel = InkoopLijstRij & {
 };
 
 const geld = (n: number) => <span className="tabular-nums">{formatCurrency(n)}</span>;
+
+/** De tonen van de kolom Timesheets — dezelfde kleuren als de statuspil. */
+const TOON: Record<string, string> = {
+  groen: "text-emerald-700",
+  amber: "text-amber-700",
+  rood: "text-red-700",
+  grijs: "text-ink-300",
+};
+
+/**
+ * De cel Timesheets: compact "4/4 ✓ 160 u" / "3/4 · 1 ontbreekt" / "niet
+ * gekoppeld", met de weken per stuk in de hover-tekst en — als inkoop,
+ * urenstaten en verkoop alle drie dezelfde uren hebben — het ketting-icoon.
+ */
+function TimesheetCel({ r }: { r: InkoopRegel }) {
+  const stand = timesheetSamenvatting(r.timesheets);
+  const sluit = ketenSluit({
+    timesheets: r.timesheets,
+    urenFactuur: r.urenFactuur,
+    heeftVerkoop: r.koppel.tegen !== null,
+    urenVerkoop: r.koppel.tegen?.uren ?? null,
+  });
+  return (
+    <span className="flex items-center gap-1.5" title={stand.detail}>
+      <span className={cn("font-semibold tabular-nums", TOON[stand.toon])}>{stand.tekst}</span>
+      {sluit && (
+        <span title="Inkoop, timesheets en verkoop sluiten op elkaar" aria-label="Inkoop, timesheets en verkoop sluiten op elkaar">
+          <Link2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
+        </span>
+      )}
+    </span>
+  );
+}
 
 /** De marge-cel: groen als er wat overblijft, rood bij verlies, grijs zonder paar. */
 function MargeCel({ k }: { k: Koppeling<VerkoopLijstRij> }) {
@@ -109,6 +145,13 @@ export function InkoopTable({
       cel: (r) => <span className="text-ink-700">{r.periodeLabel}</span>,
     },
     {
+      k: "timesheets",
+      label: "Timesheets",
+      klasse: "hidden md:table-cell",
+      waarde: (r) => r.timesheets.uren,
+      cel: (r) => <TimesheetCel r={r} />,
+    },
+    {
       k: "exclBtw",
       label: "Inkoop excl.",
       rechts: true,
@@ -168,7 +211,7 @@ export function InkoopTable({
   return (
     <Lijst<InkoopRegel, InkoopWeergave>
       titel="Inkoop"
-      uitleg="De facturen die de freelancers ons sturen, met onze verkoopfactuur ertegenover. Klik op een rij voor de controle."
+      uitleg="De facturen die de freelancers ons sturen, met de timesheets van die weken en onze verkoopfactuur ertegenover. Klik op een rij voor de controle."
       acties={acties}
       balk={balk}
       rijen={rijen}
@@ -176,7 +219,14 @@ export function InkoopTable({
       weergaven={INKOOP_WEERGAVEN}
       inWeergave={(r, w) => inInkoopWeergave(r, w, now)}
       zoekPlaatshouder="Zoek persoon, klant of nummer…"
-      zoekVelden={(r) => [r.naam, r.klantNaam, r.nummer, r.periodeLabel, r.koppel.tegen?.nummer]}
+      zoekVelden={(r) => [
+        r.naam,
+        r.klantNaam,
+        r.nummer,
+        r.periodeLabel,
+        r.koppel.tegen?.nummer,
+        timesheetSamenvatting(r.timesheets).tekst,
+      ]}
       standaardSort={{ k: "exclBtw", op: false }}
       dossierHref={(r) => r.detailHref}
       leegTekst="Geen inkoopfacturen in deze weergave"
@@ -295,6 +345,10 @@ function paneelInhoud(r: InkoopRegel, nu: Date): PaneelInhoud {
             </span>
           </p>
         </div>
+
+        {/* De urenstaten van de weken die deze factuur beslaat — de verbinding
+            factuur ↔ timesheet, met het totaal tegenover de factuur. */}
+        <TimesheetsBlok koppeling={r.timesheets} factuur={inkoopFactuurKant(r)} aanpasbaar />
 
         <div>
           <p className={RAILKOP}>
