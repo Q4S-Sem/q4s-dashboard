@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  dektLabel,
   GEEN_TIMESHEETS,
   ketenSluit,
   koppelTimesheets,
@@ -210,6 +211,12 @@ test("timesheetAfwijkingen: dubbel noemt de inkoopfactuur waar de week al op sta
 test("timesheetAfwijkingen: een factuur die sluit geeft een lege lijst", () => {
   const k = koppelTimesheets({ weken: ["2026-W48"], bron: "weekkey", reden: null }, zoeker([week("2026-W48")]));
   assert.deepEqual(timesheetAfwijkingen(k, { urenFactuur: 40, exclBtw: 1600 }), []);
+});
+
+test("dektLabel: één week voluit, meer weken als bereik", () => {
+  assert.equal(dektLabel(["2026-W48"]), "week 48");
+  assert.equal(dektLabel(NOV), "week 45–48");
+  assert.equal(dektLabel([]), "geen week");
 });
 
 test("wekenTekst: één week, twee weken, meer weken", () => {

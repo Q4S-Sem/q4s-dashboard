@@ -8,6 +8,7 @@ import { formatWeekLabel, round2, startOfISOWeek } from "./utils";
 import { weekBereikLabel, weekKeyVanDatum, weekSlotVanKey } from "./wizard-weeknav";
 import { weekSlotVanDatum } from "./week-koppeling";
 import { wekenInPeriode } from "./facturatie-volgende";
+import { dektLabel, wekenVanFactuur, weekLabel as kortWeekLabel } from "./inkoop-timesheet";
 import { parseWeekNumber } from "./invoice-extract";
 import { weekNummerUitTekst } from "./week-koppeling";
 import {
@@ -475,6 +476,60 @@ async function verzamelDeel(inv: ReceivedRow | null, consultantId: string, week:
     aandeel: ontbreekt.length || totaal <= 0 ? 1 / weken.length : (uren.get(week.key) ?? 0) / totaal,
     weken: weken.length,
     ontbreekt: ontbreekt.map((k) => Number(k.split("-W")[1])),
+  };
+}
+
+/**
+ * De verbinding FACTUUR ↔ URENSTAAT voor de rail van de weekpagina: welke
+ * inkoopfactuur hoort bij deze week, welke weken dekt hij, en wat staat er per
+ * week aan uren. Zo zie je bij een maandfactuur meteen dat je in week 47 van
+ * vier weken zit en dat week 46 nog leeg is.
+ *
+ * De weken komen uit dezelfde pure koppelregel als de lijst Inkoop
+ * (src/lib/inkoop-timesheet.ts), zodat beide schermen hetzelfde zeggen.
+ */
+async function inkoopKoppelingVanWeek(
+  inv: ReceivedRow | null,
+  placementId: string,
+  week: WeekSlotInfo,
+): Promise<WeekDossier["inkoop"]> {
+  if (!inv) return null;
+  const basis = wekenVanFactuur({
+    placementId,
+    weekKey: inv.weekKey,
+    periodStart: inv.periodStart,
+    periodEnd: inv.periodEnd,
+  });
+  const kop = { id: inv.id, nummer: inv.number, bron: basis.bron, dekt: dektLabel(basis.weken) };
+  const maandagen = basis.weken.flatMap((k) => {
+    const slot = weekSlotVanKey(k);
+    return slot ? [new Date(`${slot.monday}T00:00:00`).getTime()] : [];
+  });
+  if (maandagen.length === 0) return { ...kop, weken: [] };
+
+  // Eén bereik-query over alle weken van de factuur; ±12 uur zodat een maandag
+  // die in een andere tijdzone is opgeslagen toch meekomt (zoals verzamelDeel).
+  const staten = await db.timesheet.findMany({
+    where: {
+      placementId,
+      weekStart: { gte: rondMaandag(new Date(Math.min(...maandagen)), -12), lte: rondMaandag(new Date(Math.max(...maandagen)), 12) },
+    },
+    select: { weekStart: true, status: true, entries: { select: { hours: true } } },
+  });
+  const perWeek = new Map<string, { uren: number; status: string }>();
+  for (const t of staten) {
+    const k = weekSlotVanDatum(new Date(t.weekStart.getTime() + 12 * 3_600_000))?.key;
+    if (k) perWeek.set(k, { uren: round2(t.entries.reduce((s, e) => s + e.hours, 0)), status: t.status });
+  }
+  return {
+    ...kop,
+    weken: basis.weken.map((k) => ({
+      week: k,
+      label: kortWeekLabel(k),
+      uren: perWeek.get(k)?.uren ?? null,
+      status: perWeek.get(k)?.status ?? null,
+      dezeWeek: k === week.key,
+    })),
   };
 }
 
@@ -1074,6 +1129,20 @@ export type WeekDossier = {
   accepteerReden: string | null;
   timesheetDoc: WeekDocument | null;
   factuurDoc: WeekDocument | null;
+  /**
+   * De inkoopfactuur van de freelancer die bij deze week hoort, met de weken die
+   * hij dekt en de uren per week. null = er is deze week geen factuur.
+   */
+  inkoop: {
+    id: string;
+    nummer: string | null;
+    /** "week 48" / "week 45–48" — wat deze factuur dekt. */
+    dekt: string;
+    /** Waar die weken uit komen (vastgelegde weeksleutel of de periode). */
+    bron: "weekkey" | "periode" | "regels" | "geen";
+    /** Per week de urenstaat; `dezeWeek` is de week waar je nu staat. */
+    weken: { week: string; label: string; uren: number | null; status: string | null; dezeWeek: boolean }[];
+  } | null;
   mail: {
     sender: string | null;
     subject: string | null;
@@ -1295,6 +1364,7 @@ export async function getWeekDossier(
             mimeType: factuur.mimeType,
           }
         : null,
+    inkoop: await inkoopKoppelingVanWeek(factuur, p.id, week),
     mail: inbox
       ? {
           sender: inbox.senderEmail,

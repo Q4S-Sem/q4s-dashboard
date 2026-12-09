@@ -289,6 +289,14 @@ export function timesheetVergelijking(k: TimesheetKoppeling, f: TimesheetFactuur
   return rijen;
 }
 
+/** "week 48" / "week 45–48" — kort welke weken een factuur dekt. */
+export function dektLabel(weken: readonly string[]): string {
+  const nummers = weken.map((w) => weekNummer(w)).filter((n): n is number => n !== null);
+  if (nummers.length === 0) return "geen week";
+  if (nummers.length === 1) return `week ${nummers[0]}`;
+  return `week ${Math.min(...nummers)}–${Math.max(...nummers)}`;
+}
+
 /** "week 46" / "week 46 en 47" / "week 45, 46 en 47" — weeksleutels als zin. */
 export function wekenTekst(weken: readonly string[]): string {
   const nummers = weken.map((w) => weekNummer(w)).filter((n): n is number => n !== null);

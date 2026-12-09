@@ -4,6 +4,7 @@ import { Pil, SECTIE_TABEL, SECTIE_TD, SECTIE_TH } from "@/components/ui/lijst";
 import { Leeg, RAILKOP } from "@/components/ui/lijst-shell";
 import { Vergelijking } from "@/components/ui/vergelijking";
 import {
+  dektLabel,
   KOPPEL_BRON_LABEL,
   timesheetSamenvatting,
   timesheetStatusPil,
@@ -133,7 +134,8 @@ export function TimesheetsBlok({
           )}
 
           <p className="mt-1.5 flex items-center gap-1.5 text-[12px] text-ink-400">
-            <Link2 className="h-3.5 w-3.5 shrink-0" /> Gekoppeld via {KOPPEL_BRON_LABEL[koppeling.bron]}.
+            <Link2 className="h-3.5 w-3.5 shrink-0" /> Deze factuur dekt {dektLabel(koppeling.weken.map((w) => w.week))} — gekoppeld via{" "}
+            {KOPPEL_BRON_LABEL[koppeling.bron]}.
           </p>
         </>
       )}

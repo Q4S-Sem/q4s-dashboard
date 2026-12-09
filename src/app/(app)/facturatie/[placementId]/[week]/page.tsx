@@ -343,6 +343,53 @@ export default async function DossierPage({
               )}
             </section>
 
+            {/* De verbinding met zijn factuur: welke weken dekt die factuur, en
+                wat staat er per week aan uren? Bij een maandfactuur zie je hier
+                in één oogopslag welke week nog leeg is. */}
+            {dossier.inkoop && (
+              <section>
+                <h2 className={RAILKOP}>Hoort bij inkoopfactuur</h2>
+                <div className="overflow-hidden rounded-[10px] border border-ink-200 bg-white">
+                  <div className="flex items-center gap-2 px-3 py-2.5">
+                    <Receipt className="h-4 w-4 shrink-0 text-ink-400" />
+                    <span className="min-w-0 flex-1">
+                      <span className="block truncate text-[13px] font-semibold text-ink-900">
+                        {dossier.inkoop.nummer ?? "factuur zonder nummer"}
+                      </span>
+                      <span className="block text-[12.5px] text-ink-500">dekt {dossier.inkoop.dekt}</span>
+                    </span>
+                    <Link
+                      href={`/facturatie/inkoop/${dossier.inkoop.id}`}
+                      className={buttonVariants({ variant: "outline", size: "sm" })}
+                    >
+                      Open <ArrowRight className="h-3.5 w-3.5" />
+                    </Link>
+                  </div>
+                  {dossier.inkoop.weken.length > 1 && (
+                    <table className="w-full border-t border-ink-100 text-[12.5px]">
+                      <tbody>
+                        {dossier.inkoop.weken.map((w) => (
+                          <tr key={w.week} className={cn("border-b border-ink-100 last:border-b-0", w.dezeWeek && "bg-brand-50")}>
+                            <td className="px-3 py-1.5 font-medium text-ink-700">
+                              {w.label}
+                              {w.dezeWeek && <span className="text-ink-400"> · deze week</span>}
+                            </td>
+                            <td className="px-3 py-1.5 text-right tabular-nums">
+                              {w.uren === null ? (
+                                <span className="font-semibold text-red-700">geen urenstaat</span>
+                              ) : (
+                                <span className="text-ink-900">{formatHours(w.uren)} u</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </section>
+            )}
+
             {comparison.length > 0 && (
               <section>
                 <h2 className={RAILKOP}>
