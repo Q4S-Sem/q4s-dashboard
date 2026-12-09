@@ -5,8 +5,8 @@ schermafbeelding naar de eigenaar, push. Kleine dingen direct zelf. Plannen staa
 
 | # | Onderwerp | Plan | Status |
 |---|-----------|------|--------|
-| 0 | Facturatie: inkoop/verkoop/bonnetjes, afwijkingen, afspraken per persoon | 2026-12-09-facturatie-ronde3.md | bezig (T1+T2 gecommit, T3 loopt) |
-| 1 | Zijpaneel overal vergrootbaar (+ open als pagina) | 2026-12-09-paneel-vergroten.md | wacht |
+| 0 | Facturatie: inkoop/verkoop/bonnetjes, afwijkingen, afspraken per persoon | 2026-12-09-facturatie-ronde3.md | klaar (58214cb, 986ae27, 96a9ef9) |
+| 1 | Zijpaneel overal vergrootbaar (+ open als pagina) | 2026-12-09-paneel-vergroten.md | bezig |
 | 2 | Inkoopfactuur ↔ timesheets koppelen | 2026-12-09-inkoop-timesheet-koppeling.md | wacht |
 | 3 | Contracten: mappen, verval 30 d + melding, nieuw/blanco strakker | 2026-12-09-contracten-mappen.md | wacht |
 | 4 | Hub "Online": vacatures → tekst → website → social | 2026-12-09-online-hub.md | wacht |
