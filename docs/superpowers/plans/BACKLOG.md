@@ -1,0 +1,16 @@
+# v2 backlog — één voor één, korte runs, na elke stap tonen
+
+Werkwijze (eigenaar, 2026-12-09): geen lange wachtrijen. Eén onderdeel tegelijk; na elk onderdeel: gate, browser-check,
+schermafbeelding naar de eigenaar, push. Kleine dingen direct zelf. Plannen staan klaar in `docs/superpowers/plans/`.
+
+| # | Onderwerp | Plan | Status |
+|---|-----------|------|--------|
+| 0 | Facturatie: inkoop/verkoop/bonnetjes, afwijkingen, afspraken per persoon | 2026-12-09-facturatie-ronde3.md | bezig (T1+T2 gecommit, T3 loopt) |
+| 1 | Zijpaneel overal vergrootbaar (+ open als pagina) | 2026-12-09-paneel-vergroten.md | wacht |
+| 2 | Inkoopfactuur ↔ timesheets koppelen | 2026-12-09-inkoop-timesheet-koppeling.md | wacht |
+| 3 | Contracten: mappen, verval 30 d + melding, nieuw/blanco strakker | 2026-12-09-contracten-mappen.md | wacht |
+| 4 | Hub "Online": vacatures → tekst → website → social | 2026-12-09-online-hub.md | wacht |
+| 5 | Agenda: telefoonfeed, Outlook @q4s.nl, belangrijke lagen, te-doen | 2026-12-09-agenda-koppeling.md | wacht |
+| — | Ronde 3 overige hubs (CRM, Analytics, Data, Audits, Instellingen) | nog te schrijven | later |
+
+Open vraag aan eigenaar: buiten-EU-kandidaten tonen op /kandidaten/beschikbaar? (nu verborgen, voetregel meldt aantal)
