@@ -1,5 +1,7 @@
 import type { PayableRow } from "./betalingen";
 import type { Afwijking, Ernst } from "./afwijking-tekst";
+import type { AfspraakBron, AfspraakPersoon, AfspraakSoort } from "./afspraken-overzicht";
+import { ontbrekendeAfspraken } from "./afspraken-overzicht";
 import type { CheckBron } from "./facturatie-flow";
 import type { BonLijstRij, InkoopLijstRij, VerkoopLijstRij } from "./facturatie-lijsten";
 import type {
@@ -8,7 +10,7 @@ import type {
   InleverRij,
   OpenRegel,
 } from "./facturatie-flow";
-import type { Cadans } from "./inleverritme";
+import { cadansLabel, type Cadans } from "./inleverritme";
 import type { WeekRow } from "./facturatie-week";
 
 // ---------------------------------------------------------------------------
@@ -511,8 +513,15 @@ export type TestAfspraak = {
   klantNaam: string;
   functie: string;
   isZZP: boolean;
+  /** ZZP, via een bureau, of eigen personeel in loondienst. */
+  soort: AfspraakSoort;
   cadans: Cadans;
-  plaatsing: AfspraakPlaatsing;
+  plaatsing: AfspraakPlaatsing & AfspraakBron["plaatsing"];
+  /** Wat bij de klant hoort: het facturatieritme, de termijn en de factuurmail. */
+  klant: { billingCycle: string; paymentTermDays: number; invoiceEmail: string | null };
+  /** Wat bij de persoon zelf hoort (dossier). */
+  persoon: { iban: string | null; kvkNumber: string | null; vatNumber: string | null; companyName: string | null };
+  contract: AfspraakBron["contract"];
   /** De laatste week met uren, of null als er nog niets is ingeleverd. */
   laatsteWeek: TestUrenstaat | null;
   href: string | null;
@@ -535,6 +544,25 @@ const GEEN_TOESLAGEN = {
   kmRateSell: 0,
 } as const;
 
+/** Eén voorbeeldcontract — alleen bij de kaarten die er al een hebben. */
+const TEST_CONTRACT = {
+  number: "Q4S-OVO-2026-004",
+  status: "SIGNED",
+  noticePeriod: "twee (2) weken",
+  insuranceCover: "€ 2.500.000,-",
+  paymentTermDays: 30,
+  vatReverseCharge: false,
+  invoiceEmail: "admin@q4s.nl",
+  signDate: new Date(2026, 9, 12),
+  rateDay: "",
+  rateOvertime: "125% vanaf het 9e uur",
+  rateSaturday: "150%",
+  rateSunday: "200%",
+  rateOffshore: "",
+  rateShift: "110%",
+  kmRate: "€ 0,23 per km",
+};
+
 export const TEST_AFSPRAKEN: TestAfspraak[] = [
   {
     placementId: "test-plaatsing-4",
@@ -542,10 +570,21 @@ export const TEST_AFSPRAKEN: TestAfspraak[] = [
     klantNaam: "Test Staalbouw BV",
     functie: "Lasser TIG/MIG",
     isZZP: true,
+    soort: "zzp",
     cadans: WEEK,
     href: null,
+    klant: { billingCycle: "WEEK", paymentTermDays: 30, invoiceEmail: "facturen@test-staalbouw.nl" },
+    persoon: { iban: "NL00TEST0123456789", kvkNumber: "99887766", vatNumber: "NL009988776B01", companyName: "Test Lasbedrijf D" },
+    contract: TEST_CONTRACT,
     plaatsing: {
       ...GEEN_TOESLAGEN,
+      title: "Lasser TIG/MIG",
+      workLocation: "Test Werf Vlissingen",
+      startDate: new Date(2026, 1, 2),
+      endDate: null,
+      allIn: false,
+      currency: "EUR",
+      approverNames: "M. de Boer, P. Jansen",
       costRate: 77,
       chargeRate: 85,
       // Meeruren in twee trappen: vanaf het 9e uur +25%, vanaf het 11e +50%.
@@ -585,10 +624,21 @@ export const TEST_AFSPRAKEN: TestAfspraak[] = [
     klantNaam: "Test Offshore GmbH",
     functie: "NDO-inspecteur niveau 2",
     isZZP: true,
+    soort: "zzp",
     cadans: MAAND,
     href: null,
+    klant: { billingCycle: "MONTH", paymentTermDays: 45, invoiceEmail: "ap@test-offshore.de" },
+    persoon: { iban: "NL00TEST0987654321", kvkNumber: "11223344", vatNumber: "DE298765431", companyName: "Test NDO Services" },
+    contract: { ...TEST_CONTRACT, number: "Q4S-OVO-2026-007", vatReverseCharge: true, paymentTermDays: 21, rateOffshore: "125%", rateShift: "" },
     plaatsing: {
       ...GEEN_TOESLAGEN,
+      title: "NDO-inspecteur niveau 2",
+      workLocation: "Test Yard Emden",
+      startDate: new Date(2026, 5, 15),
+      endDate: new Date(2027, 2, 31),
+      allIn: false,
+      currency: "EUR",
+      approverNames: "H. Vogel",
       costRate: 95,
       chargeRate: 118,
       offshoreEnabled: true,
@@ -617,10 +667,20 @@ export const TEST_AFSPRAKEN: TestAfspraak[] = [
     klantNaam: "Test Chane Terminal",
     functie: "QA/QC-inspecteur",
     isZZP: false,
+    soort: "eigen",
     cadans: WEEK,
     href: null,
+    klant: { billingCycle: "FOUR_WEEKS", paymentTermDays: 30, invoiceEmail: null },
+    persoon: { iban: null, kvkNumber: null, vatNumber: null, companyName: null },
+    contract: null,
     plaatsing: {
       ...GEEN_TOESLAGEN,
+      title: "QA/QC-inspecteur",
+      workLocation: "Test Chane Terminal Vlaardingen",
+      startDate: new Date(2025, 8, 1),
+      endDate: null,
+      allIn: true,
+      currency: "EUR",
       costRate: 420,
       chargeRate: 520,
       rateUnit: "DAY",
@@ -630,7 +690,80 @@ export const TEST_AFSPRAKEN: TestAfspraak[] = [
     },
     laatsteWeek: null,
   },
+  // Via een detacheringsbureau, en de afspraak is nog niet rond: geen
+  // verkooptarief, geen contract. Zo heeft de weergave "Onvolledig" inhoud.
+  {
+    placementId: "test-plaatsing-10",
+    naam: "Test – Fitter J",
+    klantNaam: "Test Staalbouw BV",
+    functie: "Pijpfitter",
+    isZZP: false,
+    soort: "bureau",
+    cadans: WEEK,
+    href: null,
+    klant: { billingCycle: "WEEK", paymentTermDays: 30, invoiceEmail: "facturen@test-staalbouw.nl" },
+    persoon: { iban: null, kvkNumber: null, vatNumber: null, companyName: "Test Flexbureau BV" },
+    contract: null,
+    plaatsing: {
+      ...GEEN_TOESLAGEN,
+      title: "Pijpfitter",
+      workLocation: null,
+      startDate: new Date(2026, 10, 16),
+      endDate: null,
+      allIn: false,
+      currency: "EUR",
+      costRate: 58,
+      chargeRate: 0,
+      salesVatReverseCharge: false,
+      vatReverseCharge: false,
+      isZZP: false,
+    },
+    laatsteWeek: null,
+  },
 ];
+
+/** De voorbeeldkaarten als personenlijst (/facturatie/afspraken). */
+export function testAfspraakPersonen(): AfspraakPersoon[] {
+  return TEST_AFSPRAKEN.map((k) => ({
+    id: k.placementId,
+    naam: k.naam,
+    functie: k.functie,
+    klantNaam: k.klantNaam,
+    soort: k.soort,
+    costRate: k.plaatsing.costRate,
+    chargeRate: k.plaatsing.chargeRate,
+    rateUnit: k.plaatsing.rateUnit ?? "HOUR",
+    betaaltermijn: k.contract?.paymentTermDays ?? null,
+    inleverritme: cadansLabel(k.cadans),
+    ontbreekt: ontbrekendeAfspraken({
+      soort: k.soort,
+      costRate: k.plaatsing.costRate,
+      chargeRate: k.plaatsing.chargeRate,
+      hasClient: true,
+      iban: k.persoon.iban,
+      kvkNumber: k.persoon.kvkNumber,
+      heeftContract: k.contract !== null,
+    }),
+  }));
+}
+
+/** Eén voorbeeldkaart als `AfspraakBron` voor het dossier. */
+export function testAfspraakBron(k: TestAfspraak): AfspraakBron {
+  return {
+    plaatsing: k.plaatsing,
+    soort: k.soort,
+    klantNaam: k.klantNaam,
+    billingCycle: k.klant.billingCycle,
+    klantTermijn: k.klant.paymentTermDays,
+    klantFactuurmail: k.klant.invoiceEmail,
+    cadans: k.cadans,
+    iban: k.persoon.iban,
+    kvkNumber: k.persoon.kvkNumber,
+    vatNumber: k.persoon.vatNumber,
+    companyName: k.persoon.companyName,
+    contract: k.contract,
+  };
+}
 
 // ===========================================================================
 // Inkoop · Verkoop · Bonnetjes (v2): drie lijsten die elkaars tegenhanger tonen
