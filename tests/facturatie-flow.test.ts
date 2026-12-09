@@ -48,8 +48,8 @@ test("verdeelWeek: niet ingeleverd/wacht → binnen, fout → controleren, klaar
     ["NIET_INGELEVERD", "WACHT"],
   );
   assert.deepEqual(
-    v.controleren.map((r) => r.problemen[0]),
-    ["Handtekening ontbreekt", "Uren staat 40 ≠ factuur 44"],
+    v.controleren.map((r) => r.afwijkingen[0].tekst),
+    ["Handtekening ontbreekt", "Gewerkte uren (totaal) op de factuur 44 — volgens de urenstaat 40 (4 uur te hoog)"],
   );
   // Per klant één groep, alfabetisch; zonder klant → "Onbekende klant".
   assert.deepEqual(

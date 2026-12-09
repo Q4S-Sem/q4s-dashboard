@@ -1,4 +1,5 @@
 import { db } from "./db";
+import { afwijkingen, type Afwijking } from "./afwijking-tekst";
 import { blokkerend, inMapActief, ontbrekendVoorActief } from "./ontbrekende-gegevens";
 import { getCompanySettings } from "./settings";
 import { summarizeRecentWeeks } from "./timesheet-gate-history";
@@ -150,8 +151,9 @@ export type WeekRow = {
   /** Gewerkte (reguliere) uren; null = niets ontvangen. */
   uren: number | null;
   status: WeekStatus;
-  /** De eerste fouttitels — de kolom "Wat is er mis". */
-  problemen: string[];
+  /** Wat er niet klopt, in mensentaal (src/lib/afwijking-tekst.ts) — de kolom
+   *  "Wat klopt niet" op Deze week en de lijst Afwijkingen. */
+  afwijkingen: Afwijking[];
   aantalControles: number;
   aantalFouten: number;
   aantalWaarschuwingen: number;
@@ -947,10 +949,13 @@ async function beoordeelRij(args: {
     factuurNvt: !isZZP,
     uren,
     status: result.status,
-    problemen: result.checks
-      .filter((c) => c.level === "error")
-      .slice(0, 3)
-      .map((c) => c.title),
+    afwijkingen: afwijkingen({
+      checks: result.checks,
+      comparison: result.comparison,
+      timesheetOntvangen: input.timesheet !== null,
+      factuurOntvangen: input.invoice !== null,
+      factuurNvt: !isZZP,
+    }),
     aantalControles: result.checks.length,
     aantalFouten: result.checks.filter((c) => c.level === "error").length,
     aantalWaarschuwingen: result.checks.filter((c) => c.level === "warn").length,

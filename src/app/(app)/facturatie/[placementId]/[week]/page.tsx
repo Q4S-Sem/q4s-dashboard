@@ -1,42 +1,41 @@
-import { TABEL_KOP } from "@/components/ui/table";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ArrowRight, Check, FileText, Mail, PauseCircle, PencilLine, PlayCircle, Receipt, RefreshCw, Trash2 } from "lucide-react";
-import { Card, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { Card } from "@/components/ui/card";
 import { buttonVariants, ICOON_GROEP, ICOON_KNOP } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
-import { PersoonVierkant } from "@/components/ui/persoon-vierkant";
+import { Initiaal, Pil } from "@/components/ui/lijst";
+import { RAILKOP } from "@/components/ui/lijst-shell";
+import { OkIcoon, Vergelijking } from "@/components/ui/vergelijking";
+import { Textarea } from "@/components/ui/field";
+import { DocumentViewer } from "@/components/document-viewer";
 import { getWeekDossier } from "@/lib/facturatie-week";
 import { db } from "@/lib/db";
 import { weekSlotVanDatum } from "@/lib/week-koppeling";
-import { StapUpload } from "./StapUpload";
-import type { Check as Controle, CheckGroup } from "@/lib/facturatie-checks";
-import { bronVanCheck } from "@/lib/facturatie-flow";
-import { Textarea } from "@/components/ui/field";
+import { afwijkingen, type Afwijking } from "@/lib/afwijking-tekst";
 import { cn, formatCurrency, formatHours } from "@/lib/utils";
+import { StapUpload } from "./StapUpload";
 import { CorrectieFormulier } from "./CorrectieFormulier";
 import { DossierDocument } from "./DossierDocument";
-import { DocumentViewer } from "@/components/document-viewer";
 import { akkoordNaarVerkoopfactuur, naarWachtkamer, uitWachtkamer, verwijderEnOpnieuw } from "./actions";
 
 // ---------------------------------------------------------------------------
-// HET DOSSIER van één persoon in één week, in twee fases:
+// DE WEEKPAGINA van één persoon in één week, in twee fases:
 //   1 Documenten — alleen de timesheet en de factuur (uploaden + bekijken).
 //      Zodra beide binnen zijn, opent vanzelf fase 2.
-//   2 Controle — links het document (filter Timesheet | Factuur | Mail), rechts
-//      wat afwijkt + de controles; één Akkoord-knop (bij fouten met reden).
-//      Akkoord → inkoop goedgekeurd (Inkoop), verkoopfactuur gemaakt (Verkoop),
-//      terug naar Week verwerken.
+//   2 Controle — LINKS het document (tabs Timesheet | Factuur, inline preview),
+//      RECHTS de rail: de cijfers van de week, de contract-check (✓ groen,
+//      ✗ rood met verwacht vs. gevonden), wat er verder niet klopt in mensentaal
+//      en de velden die je kunt aanpassen.
 //
-// Volledige breedte en een echte twee-kolomsindeling (die op mobiel netjes
-// stapelt) — het hele punt is dat het bewijsstuk NAAST de getallen staat.
+// De actiebalk staat sticky bovenaan en blijft altijd in beeld: Mail freelancer ·
+// Op wacht · Waarden aanpassen · Toch goedkeuren (met verplichte notitie).
 //
 // ALLEEN LEZEN: alles komt uit getWeekDossier, dat de pure controle-machine
-// (src/lib/facturatie-checks.ts) draait. De knoppen onderaan zijn de enige
-// plekken waar iets verandert, en elk daarvan is een expliciete handeling van
-// een mens. Er wordt niets gemaild, niets verstuurd en niets betaald.
+// (src/lib/facturatie-checks.ts) draait; de teksten komen uit
+// src/lib/afwijking-tekst.ts. De knoppen onderaan zijn de enige plekken waar
+// iets verandert, en elk daarvan is een expliciete handeling van een mens.
 // ---------------------------------------------------------------------------
 
 export const dynamic = "force-dynamic";
@@ -49,32 +48,6 @@ export async function generateMetadata({
   const { placementId, week } = await params;
   const dossier = await getWeekDossier(placementId, week);
   return { title: dossier ? `${dossier.row.naam} · ${dossier.week.label}` : "Dossier" };
-}
-
-const GROEP_LABEL: Record<CheckGroup, string> = {
-  timesheet: "Timesheet",
-  factuur: "Factuur",
-  match: "Koppeling",
-  contract: "Contract",
-  fraude: "Fraude-alert",
-};
-
-const GROEP_ORDE: CheckGroup[] = ["timesheet", "factuur", "match", "contract", "fraude"];
-
-/** Het vierkante icoontje vóór een controle: groen vinkje, oranje !, rood ×. */
-function ControleIcoon({ level, akkoord }: { level: Controle["level"]; akkoord: boolean }) {
-  const groen = level === "ok" || (level === "warn" && akkoord);
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-sm text-[11px] font-bold text-white",
-        groen ? "bg-emerald-600" : level === "warn" ? "bg-amber-500" : "bg-red-600",
-      )}
-    >
-      {groen ? "✓" : level === "warn" ? "!" : "×"}
-    </span>
-  );
 }
 
 export default async function DossierPage({
@@ -107,51 +80,62 @@ export default async function DossierPage({
   // Alleen de inhoudelijke blokkade telt; fouten los je op met een reden in de Akkoord-balk.
   const onvolledig = checks.some((c) => c.id === "contract-compleet");
   const blokkade = openFouten && !onvolledig && !row.gefactureerd ? null : dossier.akkoordGeblokkeerd;
-  const nietOk = GROEP_ORDE.flatMap((g) => checks.filter((c) => c.group === g && c.level !== "ok" && !akkoordSet.has(c.id)));
+  const inOrde = checks.filter((c) => c.level === "ok" || akkoordSet.has(c.id)).length;
 
-  const statusBadge = row.gefactureerd ? (
-    <Badge color="violet">Gefactureerd</Badge>
-  ) : row.vastgelegd ? (
-    <Badge color="green">Akkoord</Badge>
-  ) : fase === "documenten" ? (
-    <Badge color="slate">Documenten</Badge>
-  ) : openFouten ? (
-    <Badge color="red">{fouten.length === 1 ? "1 fout" : `${fouten.length} fouten`}</Badge>
-  ) : (
-    <Badge color="green">Klaar voor akkoord</Badge>
-  );
+  // De contract-check toont de vergelijkingstabel; de lijst eronder vertelt in
+  // mensentaal alles wat die tabel NIET al zegt (`vergelijking-*` valt dus weg).
+  const overig = afwijkingen({
+    checks,
+    comparison,
+    timesheetOntvangen: row.timesheetOntvangen,
+    factuurOntvangen: row.factuurOntvangen,
+    factuurNvt: row.factuurNvt,
+    akkoorden,
+  }).filter((a) => !a.id.startsWith("vergelijking-"));
+
+  const status: { label: string; toon: "groen" | "amber" | "rood" | "grijs" } = row.gefactureerd
+    ? { label: "Gefactureerd", toon: "groen" }
+    : row.vastgelegd
+      ? { label: "Akkoord", toon: "groen" }
+      : fase === "documenten"
+        ? { label: "Documenten", toon: "grijs" }
+        : openFouten
+          ? { label: fouten.length === 1 ? "1 fout" : `${fouten.length} fouten`, toon: "rood" }
+          : { label: "Klaar voor akkoord", toon: "groen" };
+
   const verborgen = { placementId, week: wk };
   // Iets wat de freelancer zelf moet rechtzetten (timesheet/factuur/match)? Dan een mail-knop.
+  const nietOk = checks.filter((c) => c.level !== "ok" && !akkoordSet.has(c.id));
   const voorFreelancer = nietOk.filter((c) => c.group === "timesheet" || c.group === "factuur" || c.group === "match");
 
   return (
-    <div className="space-y-5">
-      {/* Kopbalk: wie/welke week, de 2 fases, en rechts de acties (Akkoord altijd in beeld). */}
-      <div className="sticky top-12 z-20 rounded-lg border border-ink-200 bg-white/95 px-4 py-2.5 shadow-sm backdrop-blur">
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
+      {/* Sticky kop: wie/welke week, de 2 fases en de vier vaste acties. */}
+      <div className="sticky top-12 z-20 border-b border-ink-200 bg-white/95 px-6 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link href={`/facturatie?week=${wk}`} className={ICOON_KNOP} aria-label="Terug naar Week verwerken" title="Terug naar Week verwerken">
+          <Link href={`/facturatie?week=${wk}`} className={ICOON_KNOP} aria-label="Terug naar Deze week" title="Terug naar Deze week">
             <ArrowLeft />
           </Link>
-          <PersoonVierkant naam={row.naam} />
+          <Initiaal naam={row.naam} groot />
           <div className="min-w-0">
-            <h1 className="truncate text-[15px] font-semibold leading-tight text-ink-900">{row.naam}</h1>
-            <p className="truncate text-xs text-ink-400">
-              {[row.klantNaam ?? "geen klant", `${dossier.week.label} · ${dossier.week.bereik}`].join(" · ")}
-            </p>
+            <h1 className="truncate text-[18px] font-bold tracking-[-0.025em] text-ink-900">{row.naam}</h1>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-500">
+              <span className="truncate">{row.klantNaam ?? "geen klant"}</span>
+              <span className="text-ink-300">·</span>
+              <span className="whitespace-nowrap">{dossier.week.label} · {dossier.week.bereik}</span>
+              <Pil toon={status.toon}>{status.label}</Pil>
+              <Pil toon={row.isZZP ? "grijs" : "amber"}>{row.isZZP ? "ZZP" : "In dienst"}</Pil>
+              {row.wachtkamerSinds && <Pil toon="amber">Wachtkamer</Pil>}
+            </div>
             {fase === "controle" && (
-              <p className="text-xs font-semibold tabular-nums">
+              <p className="mt-0.5 text-[12px] font-semibold tabular-nums">
                 <span className={fouten.length ? "text-red-600" : "text-ink-400"}>{fouten.length === 1 ? "1 fout" : `${fouten.length} fouten`}</span>
                 <span className="text-ink-300"> · </span>
                 <span className={letOp.length ? "text-amber-600" : "text-ink-400"}>{letOp.length} let op</span>
                 <span className="text-ink-300"> · </span>
-                <span className="text-emerald-700">{checks.length - nietOk.length} in orde</span>
+                <span className="text-emerald-700">{inOrde} in orde</span>
               </p>
             )}
-          </div>
-          <div className="flex items-center gap-1.5">
-            <Badge color={row.isZZP ? "slate" : "blue"}>{row.isZZP ? "ZZP" : "In dienst"}</Badge>
-            {statusBadge}
-            {row.wachtkamerSinds && <Badge color="amber">Wachtkamer</Badge>}
           </div>
 
           <FaseBalk fase={fase} basis={`/facturatie/${placementId}/${wk}`} controleKan={documentenBinnen || row.vastgelegd} />
@@ -241,176 +225,156 @@ export default async function DossierPage({
         {fase === "controle" && blokkade && !row.vastgelegd && <p className="mt-1 text-right text-xs text-red-600">{blokkade}</p>}
       </div>
 
-      {sp.andereWeek && (
-        <Melding toon="oranje">
-          Dit was een document van <strong>week {sp.andereWeek}</strong>, niet van week {sp.van}. Week {sp.andereWeek} stond nog open, dus je
-          werkt nu verder in week {sp.andereWeek}.
-        </Melding>
-      )}
-      {elders.length > 0 && (
-        <Melding toon="oranje">
-          Je documenten zijn niet weg: volgens het document zelf horen ze bij een andere week.{" "}
-          {elders.map((e, i) => (
-            <span key={e.key}>
-              {i > 0 && " · "}
-              <Link href={`/facturatie/${placementId}/${e.key}`} className="font-semibold underline underline-offset-2">
-                {e.wat} staat in week {e.key.split("-W")[1]} →
-              </Link>
-            </span>
-          ))}
-        </Melding>
-      )}
-      {sp.geblokkeerd && <Melding toon="rood">{sp.geblokkeerd === "1" ? "Deze week kon niet vastgelegd worden." : sp.geblokkeerd}</Melding>}
-      {sp.fout === "reset" && <Melding toon="oranje">Er was niets te verwijderen voor deze week.</Melding>}
-      {sp.wachtkamer && <Melding toon="oranje">De week staat in de wachtkamer en is van het weekoverzicht verdwenen tot je hem terugzet.</Melding>}
-      {row.vastgelegd && (
-        <Melding toon={row.gefactureerd ? "violet" : "groen"}>
-          {row.gefactureerd && row.verkoopFactuurId ? (
-            <>
-              Akkoord gegeven en gefactureerd op verkoopfactuur {row.verkoopFactuurNummer}.{" "}
-              <Link href={`/facturatie/verkoop/${row.verkoopFactuurId}`} className="font-semibold underline underline-offset-2">
-                Open de factuur
-              </Link>
-            </>
-          ) : (
-            "Akkoord gegeven — de uren zijn verzameld voor de verkoopfactuur van deze periode."
+      <div className={cn("grid", fase === "controle" && "xl:grid-cols-[minmax(0,1fr)_420px]")}>
+        {/* LINKS: de meldingen en het document zelf. */}
+        <div className="min-w-0 space-y-4 px-6 py-5">
+          {sp.andereWeek && (
+            <Melding toon="oranje">
+              Dit was een document van <strong>week {sp.andereWeek}</strong>, niet van week {sp.van}. Week {sp.andereWeek} stond nog open, dus je
+              werkt nu verder in week {sp.andereWeek}.
+            </Melding>
           )}
-        </Melding>
-      )}
+          {elders.length > 0 && (
+            <Melding toon="oranje">
+              Je documenten zijn niet weg: volgens het document zelf horen ze bij een andere week.{" "}
+              {elders.map((e, i) => (
+                <span key={e.key}>
+                  {i > 0 && " · "}
+                  <Link href={`/facturatie/${placementId}/${e.key}`} className="font-semibold underline underline-offset-2">
+                    {e.wat} staat in week {e.key.split("-W")[1]} →
+                  </Link>
+                </span>
+              ))}
+            </Melding>
+          )}
+          {sp.geblokkeerd && <Melding toon="rood">{sp.geblokkeerd === "1" ? "Deze week kon niet vastgelegd worden." : sp.geblokkeerd}</Melding>}
+          {sp.fout === "reset" && <Melding toon="oranje">Er was niets te verwijderen voor deze week.</Melding>}
+          {sp.wachtkamer && <Melding toon="oranje">De week staat in de wachtkamer en is van het weekoverzicht verdwenen tot je hem terugzet.</Melding>}
+          {row.vastgelegd && (
+            <Melding toon={row.gefactureerd ? "violet" : "groen"}>
+              {row.gefactureerd && row.verkoopFactuurId ? (
+                <>
+                  Akkoord gegeven en gefactureerd op verkoopfactuur {row.verkoopFactuurNummer}.{" "}
+                  <Link href={`/facturatie/verkoop/${row.verkoopFactuurId}`} className="font-semibold underline underline-offset-2">
+                    Open de factuur
+                  </Link>
+                </>
+              ) : (
+                "Akkoord gegeven — de uren zijn verzameld voor de verkoopfactuur van deze periode."
+              )}
+            </Melding>
+          )}
 
-      {fase === "documenten" ? (
-        /* FASE 1 — alleen de timesheet en de factuur, naast elkaar. */
-        <div className={cn("grid items-stretch gap-4", !row.factuurNvt && "lg:grid-cols-2")}>
-          <DocKolom
-            nr={1}
-            titel="Timesheet"
-            icon={<FileText className="h-4 w-4" />}
-            binnen={row.timesheetOntvangen}
-            doc={dossier.timesheetDoc}
-            upload={<StapUpload soort="file" week={wk} consultantId={row.consultantId} placementId={placementId} />}
-          />
-          {!row.factuurNvt && (
-            <DocKolom
-              nr={2}
-              titel="Factuur"
-              icon={<Receipt className="h-4 w-4" />}
-              binnen={row.factuurOntvangen}
-              doc={dossier.factuurDoc}
-              upload={<StapUpload soort="factuur" week={wk} consultantId={row.consultantId} placementId={placementId} />}
-            />
+          {fase === "documenten" ? (
+            /* FASE 1 — alleen de timesheet en de factuur, naast elkaar. */
+            <div className={cn("grid items-stretch gap-4", !row.factuurNvt && "lg:grid-cols-2")}>
+              <DocKolom
+                nr={1}
+                titel="Timesheet"
+                icon={<FileText className="h-4 w-4" />}
+                binnen={row.timesheetOntvangen}
+                doc={dossier.timesheetDoc}
+                upload={<StapUpload soort="file" week={wk} consultantId={row.consultantId} placementId={placementId} />}
+              />
+              {!row.factuurNvt && (
+                <DocKolom
+                  nr={2}
+                  titel="Factuur"
+                  icon={<Receipt className="h-4 w-4" />}
+                  binnen={row.factuurOntvangen}
+                  doc={dossier.factuurDoc}
+                  upload={<StapUpload soort="factuur" week={wk} consultantId={row.consultantId} placementId={placementId} />}
+                />
+              )}
+            </div>
+          ) : (
+            <Card className="overflow-hidden xl:sticky xl:top-36">
+              <DossierDocument
+                weekLabel={`wk ${dossier.week.isoWeek}`}
+                factuurNummer={dossier.invoer.factuurNummer || null}
+                timesheet={dossier.timesheetDoc}
+                factuur={dossier.factuurDoc}
+              />
+            </Card>
           )}
         </div>
-      ) : (
-        /* FASE 2 — controle: document links (filter), wat afwijkt + controles rechts. */
-        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)]">
-          <Card className="overflow-hidden xl:sticky xl:top-32">
-            <DossierDocument
-              weekLabel={`wk ${dossier.week.isoWeek}`}
-              factuurNummer={dossier.invoer.factuurNummer || null}
-              timesheet={dossier.timesheetDoc}
-              factuur={dossier.factuurDoc}
-            />
-          </Card>
 
-          <div className="space-y-4">
-            <Card className="grid grid-cols-2 divide-ink-100 sm:grid-cols-4 sm:divide-x">
-              <Kpi label="Uren" waarde={geld ? formatHours(geld.uren) : "—"} />
-              <Kpi
-                label="Verkoop excl. btw"
-                waarde={geld ? formatCurrency(geld.verkoop) : "—"}
-                sub={geld ? `${formatCurrency(geld.verkoopIncl)} incl. btw${geld.verkoopIncl === geld.verkoop ? " (verlegd)" : ""}` : undefined}
-              />
-              <Kpi
-                label="Inkoop excl. btw"
-                waarde={geld ? formatCurrency(geld.inkoop) : "—"}
-                sub={geld ? (geld.inkoopIncl != null ? `${formatCurrency(geld.inkoopIncl)} incl. btw` : "incl. btw: nog geen factuur") : undefined}
-              />
-              <Kpi label="Marge" waarde={geld ? formatCurrency(geld.marge) : "—"} kleur={geld && geld.marge > 0 ? "text-emerald-700" : geld ? "text-red-700" : undefined} />
+        {/* RECHTS: de rail met de cijfers, de checks en de velden. */}
+        {fase === "controle" && (
+          <aside className="space-y-6 border-t border-ink-100 bg-ink-50/40 px-5 py-5 xl:border-t-0 xl:border-l">
+            <section>
+              <h2 className={RAILKOP}>Deze week</h2>
+              <div className="grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-ink-200 bg-ink-200">
+                <Kpi label="Uren" waarde={geld ? formatHours(geld.uren) : "—"} leeg={!geld} />
+                <Kpi label="Marge" waarde={geld ? formatCurrency(geld.marge) : "—"} leeg={!geld} kleur={geld ? (geld.marge > 0 ? "text-emerald-700" : "text-red-700") : undefined} />
+                <Kpi
+                  label="Verkoop excl. btw"
+                  waarde={geld ? formatCurrency(geld.verkoop) : "—"}
+                  leeg={!geld}
+                  sub={geld ? `${formatCurrency(geld.verkoopIncl)} incl.${geld.verkoopIncl === geld.verkoop ? " (verlegd)" : ""}` : undefined}
+                />
+                <Kpi
+                  label="Inkoop excl. btw"
+                  waarde={geld ? formatCurrency(geld.inkoop) : "—"}
+                  leeg={!geld}
+                  sub={geld ? (geld.inkoopIncl != null ? `${formatCurrency(geld.inkoopIncl)} incl.` : "incl. btw: nog geen factuur") : undefined}
+                />
+              </div>
               {/* Waar het verkoopbedrag uit bestaat — zo zie je meteen een toeslag die er niet hoort. */}
               {geld && geld.verkoopRegels.length > 0 && (
-                <details className="col-span-2 border-t border-ink-100 sm:col-span-4">
-                  <summary className="cursor-pointer px-4 py-2 text-xs font-medium text-ink-500 hover:text-ink-800">
+                <details className="mt-2 overflow-hidden rounded-[10px] border border-ink-200 bg-white">
+                  <summary className="cursor-pointer px-3 py-2 text-[12.5px] font-semibold text-ink-500 hover:text-ink-900">
                     Opbouw verkoop{geld.verkoopRegels.length > 1 ? ` · ${geld.verkoopRegels.length} regels` : ""}
                   </summary>
-                  <table className="w-full text-xs">
+                  <table className="w-full border-t border-ink-100 text-[12.5px]">
                     <tbody>
                       {geld.verkoopRegels.map((r, i) => (
-                        <tr key={i} className="border-t border-ink-100">
-                          <td className="px-4 py-1.5 text-ink-700">{r.label}</td>
-                          <td className="px-2 py-1.5 text-right tabular-nums text-ink-500">
+                        <tr key={i} className="border-b border-ink-100 last:border-b-0">
+                          <td className="px-3 py-1.5 text-ink-700">{r.label}</td>
+                          <td className="px-1 py-1.5 text-right tabular-nums text-ink-500">
                             {formatHours(r.aantal)} × {formatCurrency(r.prijs)}
                           </td>
-                          <td className="px-4 py-1.5 text-right font-medium tabular-nums text-ink-900">{formatCurrency(r.bedrag)}</td>
+                          <td className="px-3 py-1.5 text-right font-medium tabular-nums text-ink-900">{formatCurrency(r.bedrag)}</td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
                 </details>
               )}
-            </Card>
+            </section>
 
             {comparison.length > 0 && (
-              <Card className="overflow-hidden">
-                <CardHeader className="py-3">
-                  <CardTitle className="text-sm">Vergelijking</CardTitle>
-                  <span className="text-xs text-ink-400">urenstaat ↔ factuur ↔ contract · rood = klopt niet</span>
-                </CardHeader>
-                <table className="w-full border-collapse text-[13px]">
-                  <thead className={TABEL_KOP}>
-                    <tr>
-                      <th className="w-8 py-1.5 pl-4" aria-label="Status" />
-                      <th className="px-4 py-1.5 font-semibold">Punt</th>
-                      <th className="px-4 py-1.5 text-right font-semibold">Urenstaat</th>
-                      <th className="px-4 py-1.5 text-right font-semibold">Factuur</th>
-                      <th className="px-4 py-1.5 text-right font-semibold">Contract</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-ink-100">
-                    {comparison.map((rij) => (
-                      <tr key={rij.key}>
-                        <td className="py-1.5 pl-4"><ControleIcoon level={rij.ok ? "ok" : "error"} akkoord={false} /></td>
-                        <td className="px-4 py-1.5 text-ink-700">{rij.label}</td>
-                        <td className="px-4 py-1.5 text-right tabular-nums text-ink-700">{rij.timesheet ?? <span className="text-ink-300">—</span>}</td>
-                        <td className={cn("px-4 py-1.5 text-right tabular-nums", rij.ok ? "text-ink-700" : "bg-red-50 font-semibold text-red-700")}>{rij.invoice ?? <span className="text-ink-300">—</span>}</td>
-                        <td className="px-4 py-1.5 text-right tabular-nums text-ink-500">{rij.contract ?? <span className="text-ink-300">—</span>}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </Card>
+              <section>
+                <h2 className={RAILKOP}>
+                  Contract-check{" "}
+                  <span className={cn("font-bold", afwijkend.length > 0 ? "text-red-600" : "text-emerald-600")}>
+                    {afwijkend.length === 0 ? "alles klopt" : `${afwijkend.length} ${afwijkend.length === 1 ? "afwijking" : "afwijkingen"}`}
+                  </span>
+                </h2>
+                <Vergelijking rijen={comparison} />
+              </section>
             )}
 
-            {/* Controles: alleen wat niet groen is. Geen knop per regel — één Akkoord bovenin. */}
-            <Card className="overflow-hidden">
-              <CardHeader className="py-3">
-                <CardTitle className="text-sm">Wat er niet klopt</CardTitle>
-                <span className={cn("text-xs font-semibold tabular-nums", openFouten ? "text-red-600" : letOp.length ? "text-amber-600" : "text-emerald-600")}>
-                  {checks.length - nietOk.length}/{checks.length} in orde
-                </span>
-              </CardHeader>
-              {nietOk.length === 0 ? (
-                <p className="flex items-center gap-2 px-4 py-4 text-[13px] text-emerald-700">
-                  <Check className="h-4 w-4" /> Alles klopt — timesheet, factuur, koppeling en contract.
+            <section>
+              <h2 className={RAILKOP}>Wat er verder niet klopt</h2>
+              {overig.length === 0 ? (
+                <p className="flex items-center gap-2 rounded-[10px] border border-emerald-200 bg-emerald-50 px-3 py-2.5 text-[13px] text-emerald-800">
+                  <Check className="h-4 w-4 shrink-0" /> Timesheet, factuur, koppeling en contract zijn verder in orde.
                 </p>
               ) : (
-                <ul className="space-y-3 px-4 pt-4 pb-4">
-                  {[...nietOk].sort((a, b) => (a.level === "error" ? 0 : 1) - (b.level === "error" ? 0 : 1)).map((c) => (
-                    <li key={c.id} className="flex items-start gap-2.5">
-                      <ControleIcoon level={c.level} akkoord={false} />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-[13px] font-medium text-ink-800">
-                          <span className="mr-1.5 text-[11px] font-semibold uppercase tracking-wide text-ink-400">{GROEP_LABEL[c.group]}</span>
-                          {c.title}
-                        </span>
-                        <span className="block text-xs leading-snug text-ink-500">{c.detail}</span>
-                      </span>
-                      <span className="shrink-0 whitespace-nowrap text-[11px] text-ink-400">bron: {bronVanCheck(c)}</span>
-                    </li>
+                <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200 bg-white">
+                  {overig.map((a) => (
+                    <AfwijkingRegel key={a.id} a={a} />
                   ))}
                 </ul>
               )}
+              {accepteerReden && (
+                <p className="mt-2 rounded-[10px] border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                  Fouten geaccepteerd: <span className="font-semibold">“{accepteerReden}”</span>
+                </p>
+              )}
               {openFouten && !blokkade && !row.vastgelegd && (
-                <form id="goedkeuren" action={akkoordNaarVerkoopfactuur} className="space-y-2 border-t border-ink-100 p-4">
+                <form id="goedkeuren" action={akkoordNaarVerkoopfactuur} className="mt-2 space-y-2 rounded-[10px] border border-ink-200 bg-white p-3">
                   <input type="hidden" name="placementId" value={placementId} />
                   <input type="hidden" name="week" value={wk} />
                   <label className="block text-[13px] font-semibold text-ink-900" htmlFor="reden">
@@ -424,36 +388,59 @@ export default async function DossierPage({
                   </div>
                 </form>
               )}
-              {accepteerReden && (
-                <p className="border-t border-amber-200 bg-amber-50/60 px-4 py-2 text-xs text-amber-900">
-                  Fouten geaccepteerd: <span className="font-semibold">“{accepteerReden}”</span>
-                </p>
-              )}
-            </Card>
+            </section>
 
-            <details id="waarden" className="group scroll-mt-40 rounded-lg border border-ink-200 bg-white" open={afwijkend.length > 0 && !row.vastgelegd}>
-              <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 text-sm font-semibold text-ink-900 [&::-webkit-details-marker]:hidden">
-                <PencilLine className="h-4 w-4 text-ink-400" /> Uitgelezen waarden
-                <span className="ml-auto text-xs font-normal text-ink-400">
-                  {row.vastgelegd ? "vastgelegd" : "corrigeer wat de AI verkeerd las"}
-                </span>
-              </summary>
-              <div className="border-t border-ink-100 p-4">
-                <CorrectieFormulier
-                  placementId={placementId}
-                  week={wk}
-                  invoer={dossier.invoer}
-                  dagen={dossier.dagen}
-                  isZZP={row.isZZP}
-                  heeftFactuur={Boolean(row.receivedInvoiceId)}
-                  vergrendeld={row.vastgelegd}
-                />
-              </div>
-            </details>
-          </div>
-        </div>
-      )}
+            <section>
+              <h2 className={RAILKOP}>Waarden aanpassen</h2>
+              <details
+                id="waarden"
+                className="scroll-mt-40 overflow-hidden rounded-[10px] border border-ink-200 bg-white"
+                open={afwijkend.length > 0 && !row.vastgelegd}
+              >
+                <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2.5 text-[13px] font-semibold text-ink-900 [&::-webkit-details-marker]:hidden">
+                  <PencilLine className="h-4 w-4 text-ink-400" /> Uitgelezen waarden
+                  <span className="ml-auto text-[12px] font-normal text-ink-400">
+                    {row.vastgelegd ? "vastgelegd" : "corrigeer wat de AI verkeerd las"}
+                  </span>
+                </summary>
+                <div className="border-t border-ink-100 p-3">
+                  <CorrectieFormulier
+                    placementId={placementId}
+                    week={wk}
+                    invoer={dossier.invoer}
+                    dagen={dossier.dagen}
+                    isZZP={row.isZZP}
+                    heeftFactuur={Boolean(row.receivedInvoiceId)}
+                    vergrendeld={row.vastgelegd}
+                  />
+                </div>
+              </details>
+            </section>
+          </aside>
+        )}
+      </div>
     </div>
+  );
+}
+
+/** Eén afwijking in de rail: ✗/! + de regel in mensentaal + waar het hoort te staan. */
+function AfwijkingRegel({ a }: { a: Afwijking }) {
+  const fout = a.ernst === "fout";
+  return (
+    <li className={cn("flex items-start gap-2.5 px-3 py-2.5", fout && "bg-red-50/40")}>
+      {fout ? (
+        <OkIcoon ok={false} klein />
+      ) : (
+        <span aria-hidden className="mt-[1px] grid h-[16px] w-[16px] shrink-0 place-items-center rounded-sm bg-amber-500 text-[10px] font-bold text-white">
+          !
+        </span>
+      )}
+      <span className="min-w-0 flex-1">
+        <span className="block text-[13px] font-semibold text-ink-900">{a.tekst}</span>
+        {a.uitleg && <span className="block text-[12.5px] leading-snug text-ink-500">{a.uitleg}</span>}
+      </span>
+      <span className="shrink-0 text-[11px] whitespace-nowrap text-ink-400">{a.bron}</span>
+    </li>
   );
 }
 
@@ -551,15 +538,18 @@ function Melding({ toon, children }: { toon: "rood" | "oranje" | "groen" | "viol
     groen: "border-emerald-200 bg-emerald-50 text-emerald-800",
     violet: "border-violet-200 bg-violet-50 text-violet-800",
   }[toon];
-  return <p className={cn("rounded-md border px-3 py-2 text-[13px]", kleur)}>{children}</p>;
+  return <p className={cn("rounded-[10px] border px-3 py-2 text-[13px]", kleur)}>{children}</p>;
 }
 
-function Kpi({ label, waarde, kleur, sub }: { label: string; waarde: string; kleur?: string; sub?: string }) {
+/** Eén cijfer in de rail-strook. */
+function Kpi({ label, waarde, sub, leeg, kleur }: { label: string; waarde: string; sub?: string; leeg?: boolean; kleur?: string }) {
   return (
-    <div className="px-4 py-3 text-center">
-      <span className="block text-[11px] font-semibold uppercase tracking-wide text-ink-400">{label}</span>
-      <span className={cn("mt-0.5 block text-lg font-semibold tabular-nums text-ink-900", kleur)}>{waarde}</span>
-      {sub && <span className="block text-xs tabular-nums text-ink-500">{sub}</span>}
+    <div className="min-w-0 bg-white px-3.5 py-3">
+      <div className="text-[12px] font-semibold text-ink-500">{label}</div>
+      <div className={cn("mt-0.5 truncate text-[18px] font-bold tracking-[-0.02em] tabular-nums", leeg ? "text-ink-300" : kleur ?? "text-ink-900")}>
+        {waarde}
+      </div>
+      {sub && <div className="mt-0.5 truncate text-[11.5px] text-ink-400">{sub}</div>}
     </div>
   );
 }

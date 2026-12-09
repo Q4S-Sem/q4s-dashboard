@@ -1,4 +1,6 @@
 import type { PayableRow } from "./betalingen";
+import type { Afwijking, Ernst } from "./afwijking-tekst";
+import type { CheckBron } from "./facturatie-flow";
 import type { BonLijstRij, InkoopLijstRij, VerkoopLijstRij } from "./facturatie-lijsten";
 import type {
   AfspraakPlaatsing,
@@ -34,6 +36,11 @@ const round = (n: number) => Math.round(n * 100) / 100;
  *  voorbeelden moeten puur blijven. */
 const TERMIJN_DAGEN = 30;
 
+/** Eén afwijking in mensentaal, zoals `afwijkingen()` hem zou opleveren. */
+function afw(id: string, tekst: string, uitleg: string | null, ernst: Ernst, bron: CheckBron): Afwijking {
+  return { id, tekst, uitleg, ernst, bron };
+}
+
 /** Eén voorbeeldregel: de volledige WeekRow, met alleen het afwijkende erbij. */
 function rij(nr: number, naam: string, over: Partial<WeekRow>): WeekRow {
   const key = `test-plaatsing-${nr}`;
@@ -59,7 +66,7 @@ function rij(nr: number, naam: string, over: Partial<WeekRow>): WeekRow {
     factuurNvt: false,
     uren: null,
     status: "KLAAR",
-    problemen: [],
+    afwijkingen: [],
     aantalControles: 14,
     aantalFouten: 0,
     aantalWaarschuwingen: 0,
@@ -84,6 +91,10 @@ export const TEST_WEEK_ROWS: WeekRow[] = [
     factuurOntvangen: false,
     inboxId: null,
     uren: null,
+    afwijkingen: [
+      afw("timesheet-ontbreekt", "Timesheet ontbreekt", "Er is nog geen urenstaat van deze week binnen.", "fout", "urenstaat"),
+      afw("factuur-ontbreekt", "Factuur nog niet ontvangen", "Test – Lasser A heeft nog geen factuur gestuurd voor deze week.", "letop", "factuur"),
+    ],
   }),
   rij(2, "Test – Fitter B", {
     klantNaam: "Test Staalbouw BV",
@@ -91,23 +102,33 @@ export const TEST_WEEK_ROWS: WeekRow[] = [
     status: "WACHT",
     factuurOntvangen: false,
     uren: 38,
+    afwijkingen: [
+      afw("factuur-ontbreekt", "Factuur nog niet ontvangen", "De urenstaat is binnen, maar er is nog geen factuur.", "letop", "factuur"),
+    ],
   }),
   rij(3, "Test – NDO C", {
     klantNaam: "Test Offshore GmbH",
     locatie: "Test Yard Emden",
     status: "FOUT",
     uren: 40,
-    problemen: ["Handtekening ontbreekt", "Geen projectnummer op de staat"],
     aantalFouten: 2,
+    afwijkingen: [
+      afw("timesheet-handtekening", "Handtekening ontbreekt", "Er staat geen handtekening van de opdrachtgever op de urenstaat.", "fout", "klantprofiel"),
+      afw("timesheet-project", "Onjuiste projectgegevens", "Er staat geen projectnummer op de staat, het contract werkt met PO TOF-2026-118.", "fout", "urenstaat"),
+      afw("fraude-iban", "IBAN wijkt af van het dossier", "Op de factuur staat NL91INGB0001234567, in het dossier NL00TEST0123456789.", "fout", "dossier"),
+    ],
   }),
   rij(4, "Test – Lasser D", {
     klantNaam: "Test Staalbouw BV",
     locatie: "Test Werf Vlissingen",
     status: "FOUT",
     uren: 40,
-    problemen: ["Uren staat 40 ≠ factuur 44"],
     aantalFouten: 1,
     aantalWaarschuwingen: 1,
+    afwijkingen: [
+      afw("vergelijking-uren", "Gewerkte uren (totaal) op de factuur 44 — volgens de urenstaat 40 (4 uur te hoog)", null, "fout", "urenstaat"),
+      afw("timesheet-overuren", "Overuren niet gespecificeerd", "Het weektotaal is 44 u (norm 40 u), maar er staan geen overuren op de staat.", "letop", "urenstaat"),
+    ],
   }),
   rij(5, "Test – QC E", {
     klantNaam: "Test Offshore GmbH",
@@ -133,9 +154,11 @@ export const TEST_WEEK_ROWS: WeekRow[] = [
     locatie: "Test Yard Emden",
     status: "FOUT",
     uren: 40,
-    problemen: ["Tarief 52 ≠ contract 50"],
     aantalFouten: 1,
     geaccepteerd: true,
+    afwijkingen: [
+      afw("vergelijking-uurtarief", "Uurtarief op de factuur € 52,00 — volgens het contract € 49,50 (€ 2,50 te hoog)", null, "fout", "contract"),
+    ],
   }),
   // Stuurde wél iets in, maar heeft geen actieve plaatsing: geen klant, geen
   // dossier om te openen.
