@@ -171,9 +171,11 @@ const HUB_LIST: NavHub[] = [
     icon: CalendarDays,
     illustration: "agenda",
     items: [
-      { href: "/agenda", label: "Kalender", icon: CalendarDays, exact: true },
-      { href: "/agenda/taken", label: "Takenlijst", icon: ListTodo },
-      { href: "/agenda/afwezigheid", label: "Afwezigheid", icon: Plane },
+      // Eén agenda-pagina: taken en afwezigheid zitten in de rechterkolom van /agenda
+      // ("Alles" / "Beheren"); hun pagina's blijven bereikbaar maar staan niet meer in het menu.
+      { href: "/agenda", label: "Agenda", icon: CalendarDays, exact: true },
+      { href: "/agenda/taken", label: "Takenlijst", icon: ListTodo, hidden: true },
+      { href: "/agenda/afwezigheid", label: "Afwezigheid", icon: Plane, hidden: true },
     ],
   },
   {
