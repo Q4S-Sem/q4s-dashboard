@@ -14,7 +14,7 @@ import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
 import { getCompanySettings } from "@/lib/settings";
 import { loadContractSheet } from "@/lib/contract-render";
 import { ontbrekendeContractVelden } from "@/lib/contract-check";
-import { statusPil, periodePil, type ContractRij } from "@/lib/contracten-lijst";
+import { statusPil, vervalPil, type ContractRij } from "@/lib/contracten-lijst";
 import { ContractForm } from "../ContractForm";
 import { updateContract, deleteContract } from "../actions";
 import { PrintMetControle } from "./PrintMetControle";
@@ -57,7 +57,7 @@ export default async function ContractDetailPage({
     dossier: { contract: false, kvk: false, id: false },
   } as ContractRij;
   const st = statusPil(rij);
-  const per = periodePil(rij);
+  const per = vervalPil(rij);
 
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">

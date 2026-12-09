@@ -2,10 +2,11 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import {
-  Search, Plus, ArrowRight, ArrowDown, ArrowUp, FileText, ExternalLink, Printer,
-  Upload, Hash, Building2, CalendarDays, Wallet, Briefcase, FilePlus2, Landmark, Percent,
+  Search, Plus, ArrowRight, ArrowDown, ArrowUp, FileText, ExternalLink, Printer, AlertTriangle,
+  Upload, Hash, Building2, CalendarDays, CalendarClock, Wallet, Briefcase, FilePlus2, Landmark,
+  Percent, Files, FileSignature, Receipt, BriefcaseBusiness, type LucideIcon,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -13,43 +14,64 @@ import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
 import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { sinds } from "@/lib/lijst";
 import {
-  WEERGAVEN, SOORT_LABEL, inWeergave, statusPil, periodePil, dossierSignaal, ontbreekt, zoekTekst,
-  periodeRang, totalen, type ContractRij, type Weergave,
+  WEERGAVEN, MAPPEN, SOORT_LABEL, SOORT_BADGE, inWeergave, statusPil, vervalPil, dossierSignaal,
+  ontbreekt, zoekTekst, vervalRang, totalen, mapVan, mapTellers, vervalTellers, groepVan, tariefLabel,
+  type ContractMap, type ContractRij, type Weergave,
 } from "@/lib/contracten-lijst";
 
-type Sleutel = "naam" | "nummer" | "status" | "periode" | "laatsteWijziging";
+type Sleutel = "naam" | "nummer" | "status" | "vervalt" | "laatsteWijziging";
 
 const TH = "sticky top-0 z-[1] h-9 border-b border-ink-200 bg-white px-3 text-left text-[11.5px] font-semibold whitespace-nowrap text-ink-500";
 const TD = "h-[46px] border-b border-ink-100 px-3 whitespace-nowrap";
 const ICOON = "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
+/** Het aantal kolommen — de groepskop loopt er in één cel onderdoor. */
+const KOLOMMEN = 9;
+
+/** Het icoon per map, hetzelfde als op "Nieuw contract". */
+const MAP_ICOON: Record<ContractMap, LucideIcon> = {
+  overeenkomst: FileSignature,
+  offerte: Receipt,
+  arbeidsovereenkomst: BriefcaseBusiness,
+};
 
 function waarde(r: ContractRij, k: Sleutel, nu: Date): string | number {
-  if (k === "periode") return periodeRang(r, nu);
+  if (k === "vervalt") return vervalRang(r, nu);
   if (k === "status") return statusPil(r).label;
   return r[k] ?? "";
 }
 
 /**
- * Contractenlijst v2: één regel per contract, plus een regel voor wie er nog
- * géén heeft ("Nog op te stellen") — zo blijft zichtbaar waar het contract
- * ontbreekt. Weergaven, zoeken met "/", sorteren, klik = snel-paneel met de
- * dossierstukken, dubbelklik = het contract zelf.
+ * Contractenlijst v2: bovenaan de mappen per soort document (overeenkomsten van
+ * opdracht, offertes, arbeidsovereenkomsten) met hun verval-tellertjes, daaronder
+ * één regel per document plus een regel voor wie er nog géén heeft ("Nog op te
+ * stellen"). Weergaven, zoeken met "/", sorteren, klik = snel-paneel met de
+ * dossierstukken, dubbelklik = het document zelf. Binnen een map staan de regels
+ * gebundeld per bedrijf (overeenkomsten/offertes) of per persoon
+ * (arbeidsovereenkomsten); in "Alles" is de lijst vlak.
  */
 export function ContractenTable({
   rijen,
   nu: nuIso,
   salarisVerborgen,
   beginZoek,
+  beginMap,
+  beginWeergave,
 }: {
   rijen: ContractRij[];
   nu: string;
-  /** Geen beheerder: het maandsalaris van eigen personeel blijft afgeschermd. */
+  /** Geen beheerder: het salaris van eigen personeel blijft afgeschermd. */
   salarisVerborgen: boolean;
   /** ?q= uit de URL als beginstand, zodat oude links blijven werken. */
   beginZoek: string;
+  /** ?map= uit de URL: de gekozen map, zodat de link deelbaar is. */
+  beginMap: ContractMap | null;
+  /** ?weergave= uit de URL — zo landt de melding "Contract vervalt" goed. */
+  beginWeergave: Weergave;
 }) {
   const router = useRouter();
-  const [weergave, setWeergave] = useState<Weergave>("alle");
+  const pathname = usePathname();
+  const [map, setMap] = useState<ContractMap | null>(beginMap);
+  const [weergave, setWeergave] = useState<Weergave>(beginWeergave);
   const [q, setQ] = useState(beginZoek);
   const [sort, setSort] = useState<{ k: Sleutel; op: boolean }>({ k: "laatsteWijziging", op: false });
   const [peek, setPeek] = useState<string | null>(null);
@@ -69,9 +91,22 @@ export function ContractenTable({
     return () => document.removeEventListener("keydown", toets);
   }, []);
 
+  // Map, weergave en zoekterm in de adresbalk, zodat je de link kunt delen.
+  // `history.replaceState` werkt samen met de router: geen herlaad, geen
+  // nieuwe stap in de geschiedenis bij elke klik op een map.
+  useEffect(() => {
+    const p = new URLSearchParams();
+    if (map) p.set("map", map);
+    if (weergave !== "alle") p.set("weergave", weergave);
+    if (q.trim()) p.set("q", q.trim());
+    const s = p.toString();
+    window.history.replaceState(null, "", s ? `${pathname}?${s}` : pathname);
+  }, [map, weergave, q, pathname]);
+
   const term = q.trim().toLowerCase();
+  const inMap = (r: ContractRij) => !map || mapVan(r) === map;
   const zichtbaar = useMemo(() => {
-    const r = rijen.filter((x) => inWeergave(x, weergave, nu) && (!term || zoekTekst(x).includes(term)));
+    const r = rijen.filter((x) => inMap(x) && inWeergave(x, weergave, nu) && (!term || zoekTekst(x).includes(term)));
     const dir = sort.op ? 1 : -1;
     return r.sort((a, b) => {
       const va = waarde(a, sort.k, nu);
@@ -80,10 +115,29 @@ export function ContractenTable({
       // Gelijk? Op naam, zodat dezelfde persoon bij elkaar blijft staan.
       return p !== 0 ? p * dir : a.naam.localeCompare(b.naam, "nl");
     });
-  }, [rijen, weergave, term, sort, nu]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rijen, map, weergave, term, sort, nu]);
+
+  // In een map bundelen we per bedrijf of per persoon. De groepen staan in de
+  // volgorde waarin hun eerste regel langskomt, dus ze volgen de sortering mee:
+  // sorteer je op Vervalt, dan staat het bedrijf met de eerste vervaldatum boven.
+  const groepen = useMemo(() => {
+    if (!map) return null;
+    const uit: { naam: string; rijen: ContractRij[] }[] = [];
+    for (const r of zichtbaar) {
+      const naam = groepVan(r);
+      const bestaand = uit.find((g) => g.naam === naam);
+      if (bestaand) bestaand.rijen.push(r);
+      else uit.push({ naam, rijen: [r] });
+    }
+    return uit;
+  }, [zichtbaar, map]);
 
   const open = rijen.find((r) => r.sleutel === peek) ?? null;
   const som = useMemo(() => totalen(rijen, nu), [rijen, nu]);
+  const tellers = useMemo(() => mapTellers(rijen, nu), [rijen, nu]);
+  const naamKop =
+    map === "arbeidsovereenkomst" ? "Persoon" : map === "offerte" ? "Offerte" : map === "overeenkomst" ? "Opdrachtnemer" : "Naam";
 
   return (
     <div className="relative">
@@ -91,10 +145,10 @@ export function ContractenTable({
       <div className="flex flex-wrap items-end gap-3 px-6 pt-6 pb-3.5">
         <div>
           <h1 className="text-[22px] font-bold tracking-[-0.025em] text-ink-900">
-            Contracten <span className="font-semibold text-ink-300">{som.contracten}</span>
+            Contracten <span className="font-semibold text-ink-300">{som.documenten}</span>
           </h1>
           <p className="mt-1 text-[13.5px] text-ink-500">
-            Alle contracten van iedereen die bij ons werkt — opdrachtnemers én eigen personeel
+            Alle stukken op één plek — overeenkomsten van opdracht, offertes en arbeidsovereenkomsten
             {som.tekenen > 0 && <> · <span className="font-semibold text-amber-700">{som.tekenen} te tekenen</span></>}
             {som.zonder > 0 && <> · <span className="font-semibold text-amber-700">{som.zonder} zonder contract</span></>}
             {" · klik op een rij voor het snel-paneel."}
@@ -113,10 +167,65 @@ export function ContractenTable({
         </div>
       </div>
 
+      {/* Wat binnen een maand vervalt (of al voorbij is) staat bovenaan de pagina. */}
+      {(som.verlopen > 0 || som.binnenkort > 0) && (
+        <div className="px-6 pb-3">
+          <button
+            type="button"
+            onClick={() => setWeergave("vervalt")}
+            className={cn(
+              "flex w-full items-center gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-left text-[13px] font-semibold",
+              som.verlopen > 0
+                ? "border-red-200 bg-red-50/70 text-red-800 hover:bg-red-50"
+                : "border-amber-200 bg-amber-50/70 text-amber-900 hover:bg-amber-50",
+            )}
+          >
+            <AlertTriangle className="h-4 w-4 shrink-0" />
+            <span className="min-w-0 flex-1">
+              {som.verlopen > 0
+                ? `${som.verlopen} ${som.verlopen === 1 ? "contract is" : "contracten zijn"} verlopen, maar ${som.verlopen === 1 ? "staat" : "staan"} nog als geldend`
+                : `${som.binnenkort} ${som.binnenkort === 1 ? "contract vervalt" : "contracten vervallen"} binnen een maand`}
+              {som.verlopen > 0 && som.binnenkort > 0 && ` · en ${som.binnenkort} vervalt binnen een maand`}
+            </span>
+            <span className="flex shrink-0 items-center gap-1 underline">
+              Bekijk <ArrowRight className="h-3.5 w-3.5" />
+            </span>
+          </button>
+        </div>
+      )}
+
+      {/* De mappen: per soort document, met aantal en wat er (bijna) verlopen is. */}
+      <div className="flex flex-wrap gap-2 px-6 pb-3.5">
+        <MapTegel
+          icoon={Files}
+          label="Alles"
+          uitleg="Alle soorten door elkaar"
+          aantal={rijen.length}
+          actief={map === null}
+          kies={() => setMap(null)}
+        />
+        {MAPPEN.map((m) => (
+          <MapTegel
+            key={m.id}
+            icoon={MAP_ICOON[m.id]}
+            label={m.label}
+            uitleg={m.uitleg}
+            aantal={tellers[m.id].aantal}
+            binnenkort={tellers[m.id].binnenkort}
+            verlopen={tellers[m.id].verlopen}
+            actief={map === m.id}
+            kies={() => setMap(m.id)}
+          />
+        ))}
+      </div>
+
       {/* Werkbalk */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-6 pb-3">
         <Weergaven
-          opties={WEERGAVEN.map((w) => ({ ...w, aantal: rijen.filter((r) => inWeergave(r, w.id, nu)).length }))}
+          opties={WEERGAVEN.map((w) => ({
+            ...w,
+            aantal: rijen.filter((r) => inMap(r) && inWeergave(r, w.id, nu)).length,
+          }))}
           actief={weergave}
           onKies={setWeergave}
         />
@@ -144,107 +253,241 @@ export function ContractenTable({
         <table className="w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
-              <SortKop k="naam" label="Opdrachtnemer" pl6 sort={sort} setSort={setSort} />
-              <SortKop k="nummer" label="Contract" sort={sort} setSort={setSort} />
+              <SortKop k="naam" label={naamKop} pl6 sort={sort} setSort={setSort} />
+              <SortKop k="nummer" label="Nummer" sort={sort} setSort={setSort} />
               <th className={TH}>Klant / project</th>
               <th className={cn(TH, "text-right")}>Tarief</th>
               <SortKop k="status" label="Status" sort={sort} setSort={setSort} />
-              <SortKop k="periode" label="Looptijd" sort={sort} setSort={setSort} />
+              <SortKop k="vervalt" label="Vervalt" sort={sort} setSort={setSort} />
               <th className={TH}>Dossier</th>
               <SortKop k="laatsteWijziging" label="Laatste wijziging" sort={sort} setSort={setSort} />
               <th className={cn(TH, "pr-6")} />
             </tr>
           </thead>
           <tbody>
-            {zichtbaar.map((r) => {
-              const st = statusPil(r);
-              const per = periodePil(r, nu);
-              const dos = dossierSignaal(r);
-              const mist = ontbreekt(r);
-              const tarief = r.soort === "personeel" && salarisVerborgen ? "••••" : r.tarief;
-              return (
-                <tr
-                  key={r.sleutel}
-                  onClick={() => setPeek(r.sleutel)}
-                  onDoubleClick={() => router.push(r.href)}
-                  className={cn("group cursor-pointer", peek === r.sleutel ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
-                >
-                  <td className={cn(TD, "pl-6")}>
-                    <div className="flex items-center gap-2.5">
-                      <Initiaal naam={r.naam} />
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-1.5">
-                          <span className="truncate font-semibold text-ink-900">{r.naam}</span>
-                          {r.soort !== "zzp" && (
-                            <span className="shrink-0 rounded bg-ink-100 px-1.5 text-[9.5px] font-bold tracking-wide text-ink-500 uppercase">
-                              {r.soort === "los" ? "nieuw persoon" : "eigen personeel"}
-                            </span>
-                          )}
-                        </div>
-                        {r.sub && <div className="truncate text-[12px] font-medium text-ink-400">{r.sub}</div>}
-                      </div>
-                    </div>
-                  </td>
-                  <td className={cn(TD, "text-ink-700")}>
-                    {r.nummer ?? <span className="text-ink-300">—</span>}
-                  </td>
-                  <td className={cn(TD, "max-w-[200px] truncate text-ink-700")}>
-                    {r.klant ?? <span className="text-ink-300">—</span>}
-                  </td>
-                  <td className={cn(TD, "text-right tabular-nums")}>
-                    {tarief ?? <span className="text-ink-300">—</span>}
-                  </td>
-                  <td className={TD}>
-                    <Pil toon={st.toon}>{st.label}</Pil>
-                  </td>
-                  <td className={TD} title={r.eind ? `${r.start ? formatDate(r.start) : "?"} — ${formatDate(r.eind)}` : undefined}>
-                    <Pil toon={per.toon}>{per.label}</Pil>
-                  </td>
-                  <td className={TD} title={mist.length > 0 ? `Ontbreekt: ${mist.join(", ")}` : "Dossier is compleet"}>
-                    <Pil toon={dos.toon}>{dos.label}</Pil>
-                  </td>
-                  <td className={cn(TD, "text-ink-500")}>{sinds(r.laatsteWijziging)}</td>
-                  <td className={cn(TD, "w-[100px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
-                    {/* Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets. */}
-                    <span className="inline-grid grid-cols-3 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
-                      {r.contractId ? (
-                        <Link href={`/contracten/${r.contractId}/print`} target="_blank" title="Printen" className={ICOON}>
-                          <Printer />
-                        </Link>
-                      ) : (
-                        <span />
-                      )}
-                      {r.nieuwHref ? (
-                        <Link href={r.nieuwHref} title="Nieuw contract, al ingevuld met zijn gegevens" className={ICOON}>
-                          <FilePlus2 />
-                        </Link>
-                      ) : (
-                        <span />
-                      )}
-                      <Link href={r.href} title={r.contractId ? "Contract openen" : "Dossier openen"} className={ICOON}>
-                        <ArrowRight />
-                      </Link>
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
+            {groepen
+              ? groepen.map((g) => (
+                  <Groep key={g.naam} naam={g.naam} rijen={g.rijen} nu={nu}>
+                    {g.rijen.map((r) => (
+                      <Rij
+                        key={r.sleutel}
+                        r={r}
+                        nu={nu}
+                        salarisVerborgen={salarisVerborgen}
+                        gekozen={peek === r.sleutel}
+                        kies={() => setPeek(r.sleutel)}
+                        openen={() => router.push(r.href)}
+                      />
+                    ))}
+                  </Groep>
+                ))
+              : zichtbaar.map((r) => (
+                  <Rij
+                    key={r.sleutel}
+                    r={r}
+                    nu={nu}
+                    salarisVerborgen={salarisVerborgen}
+                    gekozen={peek === r.sleutel}
+                    kies={() => setPeek(r.sleutel)}
+                    openen={() => router.push(r.href)}
+                  />
+                ))}
           </tbody>
         </table>
         {zichtbaar.length === 0 && (
           <p className="px-6 py-10 text-center text-[13.5px] text-ink-500">
-            Geen contracten in deze weergave{term && ` voor “${q}”`}.
+            Niets in deze map of weergave{term && ` voor “${q}”`}.
           </p>
         )}
       </div>
 
       <div className="flex h-10 items-center px-6 text-[12.5px] text-ink-500">
-        {zichtbaar.length} van {rijen.length} · dubbelklik op een rij opent het contract
+        {zichtbaar.length} van {rijen.length}
+        {groepen && ` · ${groepen.length} ${groepen.length === 1 ? "groep" : "groepen"}`}
+        {" · dubbelklik op een rij opent het document"}
       </div>
 
       {open && <SnelPaneel r={open} nu={nu} salarisVerborgen={salarisVerborgen} sluit={() => setPeek(null)} />}
     </div>
   );
+}
+
+/** Eén maptegel: icoon in een zacht vierkant, naam, aantal en de verval-tellers. */
+function MapTegel({
+  icoon: Icon,
+  label,
+  uitleg,
+  aantal,
+  binnenkort = 0,
+  verlopen = 0,
+  actief,
+  kies,
+}: {
+  icoon: LucideIcon;
+  label: string;
+  uitleg: string;
+  aantal: number;
+  binnenkort?: number;
+  verlopen?: number;
+  actief: boolean;
+  kies: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={kies}
+      aria-pressed={actief}
+      title={uitleg}
+      className={cn(
+        "flex min-w-[196px] flex-1 items-center gap-2.5 rounded-[10px] border bg-white px-3 py-2.5 text-left transition-colors",
+        actief ? "border-ink-900 bg-ink-50/60" : "border-ink-200 hover:border-ink-400",
+      )}
+    >
+      <span
+        className={cn(
+          "grid h-8 w-8 shrink-0 place-items-center rounded-lg [&_svg]:h-4 [&_svg]:w-4",
+          actief ? "bg-ink-900 text-white" : "bg-ink-100 text-ink-600",
+        )}
+      >
+        <Icon />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex items-baseline gap-1.5">
+          <span className="truncate text-[13px] font-semibold text-ink-900">{label}</span>
+          <span className="text-[12px] font-semibold text-ink-400 tabular-nums">{aantal}</span>
+        </span>
+        <span className="mt-0.5 flex items-center gap-1.5 truncate text-[11.5px]">
+          {verlopen > 0 && <span className="font-semibold text-red-700">{verlopen} verlopen</span>}
+          {binnenkort > 0 && <span className="font-semibold text-amber-700">{binnenkort} ≤ 30 d</span>}
+          {verlopen === 0 && binnenkort === 0 && <span className="truncate text-ink-400">{uitleg}</span>}
+        </span>
+      </span>
+    </button>
+  );
+}
+
+/** De groepskop binnen een map, met het aantal en wat er (bijna) verloopt. */
+function Groep({
+  naam,
+  rijen,
+  nu,
+  children,
+}: {
+  naam: string;
+  rijen: ContractRij[];
+  nu: Date;
+  children: React.ReactNode;
+}) {
+  const { binnenkort, verlopen } = vervalTellers(rijen, nu);
+  return (
+    <>
+      <tr>
+        <th scope="colgroup" colSpan={KOLOMMEN} className="border-b border-ink-100 bg-ink-50 px-6 py-1.5 text-left">
+          <span className="flex items-center gap-2 text-[12.5px] font-bold text-ink-700">
+            <span className="truncate">{naam}</span>
+            <span className="font-semibold text-ink-400 tabular-nums">{rijen.length}</span>
+            {verlopen > 0 && <span className="font-semibold text-red-700">{verlopen} verlopen</span>}
+            {binnenkort > 0 && <span className="font-semibold text-amber-700">{binnenkort} ≤ 30 d</span>}
+          </span>
+        </th>
+      </tr>
+      {children}
+    </>
+  );
+}
+
+/** Eén regel in de lijst. */
+function Rij({
+  r,
+  nu,
+  salarisVerborgen,
+  gekozen,
+  kies,
+  openen,
+}: {
+  r: ContractRij;
+  nu: Date;
+  salarisVerborgen: boolean;
+  gekozen: boolean;
+  kies: () => void;
+  openen: () => void;
+}) {
+  const st = statusPil(r);
+  const ver = vervalPil(r, nu);
+  const dos = dossierSignaal(r);
+  const mist = ontbreekt(r);
+  const badge = SOORT_BADGE[r.soort];
+  const tarief = verborgen(r, salarisVerborgen) ? "••••" : r.tarief;
+  return (
+    <tr
+      onClick={kies}
+      onDoubleClick={openen}
+      className={cn("group cursor-pointer", gekozen ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
+    >
+      <td className={cn(TD, "pl-6")}>
+        <div className="flex items-center gap-2.5">
+          <Initiaal naam={r.naam} />
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <span className="truncate font-semibold text-ink-900">{r.naam}</span>
+              {badge && (
+                <span className="shrink-0 rounded bg-ink-100 px-1.5 text-[9.5px] font-bold tracking-wide text-ink-500 uppercase">
+                  {badge}
+                </span>
+              )}
+            </div>
+            {r.sub && <div className="truncate text-[12px] font-medium text-ink-400">{r.sub}</div>}
+          </div>
+        </div>
+      </td>
+      <td className={cn(TD, "text-ink-700")}>{r.nummer ?? <span className="text-ink-300">—</span>}</td>
+      <td className={cn(TD, "max-w-[200px] truncate text-ink-700")}>
+        {r.klant ?? <span className="text-ink-300">—</span>}
+      </td>
+      <td className={cn(TD, "text-right tabular-nums")}>{tarief ?? <span className="text-ink-300">—</span>}</td>
+      <td className={TD}>
+        <Pil toon={st.toon}>{st.label}</Pil>
+      </td>
+      {/* Vervalt: de einddatum zelf en ernaast hoe lang het nog duurt. */}
+      <td className={TD} title={r.start ? `Vanaf ${formatDate(r.start)}` : undefined}>
+        <span className="flex items-center gap-2">
+          {r.eind && <span className="text-ink-700 tabular-nums">{formatDate(r.eind)}</span>}
+          <Pil toon={ver.toon}>{ver.label}</Pil>
+        </span>
+      </td>
+      <td className={TD} title={mist.length > 0 ? `Ontbreekt: ${mist.join(", ")}` : "Dossier is compleet"}>
+        <Pil toon={dos.toon}>{dos.label}</Pil>
+      </td>
+      <td className={cn(TD, "text-ink-500")}>{sinds(r.laatsteWijziging)}</td>
+      <td className={cn(TD, "w-[100px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
+        {/* Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets. */}
+        <span className="inline-grid grid-cols-3 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">
+          {r.contractId ? (
+            <Link href={`/contracten/${r.contractId}/print`} target="_blank" title="Printen" className={ICOON}>
+              <Printer />
+            </Link>
+          ) : (
+            <span />
+          )}
+          {r.nieuwHref ? (
+            <Link href={r.nieuwHref} title="Nieuw contract, al ingevuld met zijn gegevens" className={ICOON}>
+              <FilePlus2 />
+            </Link>
+          ) : (
+            <span />
+          )}
+          <Link href={r.href} title={r.contractId ? "Contract openen" : "Openen"} className={ICOON}>
+            <ArrowRight />
+          </Link>
+        </span>
+      </td>
+    </tr>
+  );
+}
+
+/** Het salaris van loondienst blijft afgeschermd voor wie geen beheerder is. */
+function verborgen(r: ContractRij, salarisVerborgen: boolean): boolean {
+  return salarisVerborgen && (r.soort === "personeel" || r.soort === "arbeid");
 }
 
 function SortKop({
@@ -280,9 +523,9 @@ function SnelPaneel({
   sluit: () => void;
 }) {
   const st = statusPil(r);
-  const per = periodePil(r, nu);
+  const ver = vervalPil(r, nu);
   const mist = ontbreekt(r);
-  const tarief = r.soort === "personeel" && salarisVerborgen ? "••••" : r.tarief;
+  const tarief = verborgen(r, salarisVerborgen) ? "••••" : r.tarief;
   return (
     <ZijPaneel
       titel={r.naam}
@@ -303,28 +546,30 @@ function SnelPaneel({
             </Link>
           )}
           <Link href={r.href} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
-            {r.contractId ? "Open contract" : "Open dossier"} <ArrowRight className="h-4 w-4" />
+            {r.contractId ? "Open contract" : "Openen"} <ArrowRight className="h-4 w-4" />
           </Link>
         </>
       }
     >
       <div className="flex flex-wrap items-center gap-2 @3xl:col-span-2">
         <Pil toon={st.toon}>{st.label}</Pil>
-        <Pil toon={per.toon}>{per.label}</Pil>
+        <Pil toon={ver.toon}>{ver.label}</Pil>
       </div>
 
       <div>
-        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Contract</p>
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">
+          {SOORT_LABEL[r.soort]}
+        </p>
         <Eigenschap icoon={<Hash />} label="Nummer">{r.nummer}</Eigenschap>
         <Eigenschap icoon={<Briefcase />} label="Klant / project">{r.klant}</Eigenschap>
-        <Eigenschap icoon={<Wallet />} label={r.soort === "personeel" ? "Salaris p/m" : "Dagtarief"}>{tarief}</Eigenschap>
+        <Eigenschap icoon={<Wallet />} label={tariefLabel(r.soort)}>{tarief}</Eigenschap>
         <Eigenschap icoon={<CalendarDays />} label="Start">{r.start ? formatDate(r.start) : null}</Eigenschap>
-        <Eigenschap icoon={<CalendarDays />} label="Einde">
-          {r.eind ? formatDate(r.eind) : r.duur?.trim() || null}
+        <Eigenschap icoon={<CalendarClock />} label="Vervalt">
+          {r.eind ? `${formatDate(r.eind)} · ${ver.label}` : r.duur?.trim() || null}
         </Eigenschap>
       </div>
 
-      {r.soort !== "personeel" && (
+      {(r.soort === "zzp" || r.soort === "los") && (
         <div>
           <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">Opdrachtnemer</p>
           <Eigenschap icoon={<Building2 />} label="Bedrijf">{r.sub}</Eigenschap>

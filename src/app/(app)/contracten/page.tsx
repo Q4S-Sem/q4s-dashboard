@@ -4,7 +4,7 @@ import { formatCurrency } from "@/lib/utils";
 import { isAdminSession } from "@/lib/session";
 import { labelFor, DOCUMENT_CATEGORIES } from "@/lib/domain";
 import { EmptyState } from "@/components/ui/empty-state";
-import type { ContractRij } from "@/lib/contracten-lijst";
+import { isMap, isWeergave, vrijeDatum, type ContractRij } from "@/lib/contracten-lijst";
 import { ContractenTable } from "./ContractenTable";
 
 export const metadata = { title: "Contracten" };
@@ -13,21 +13,41 @@ export const dynamic = "force-dynamic";
 // Welke geüploade documenten per opdrachtnemer meetellen in het dossiersignaal.
 const DOC_SOORTEN = ["CONTRACT", "KVK", "ID"];
 
+// De soorten die `DocConcept` kent (zie prisma/schema.prisma): offertes voor
+// klanten en arbeidsovereenkomsten voor loondienst. Meer soorten zijn er niet,
+// dus de lijst heeft ook geen map "Overig" nodig.
+const DOC_CONCEPTEN = ["offerte", "arbeidsovereenkomst"];
+
+/** De ingevulde velden van een opgeslagen document; kapotte JSON → leeg. */
+function leesWaarden(data: string): Record<string, string> {
+  try {
+    const w: unknown = JSON.parse(data);
+    return w && typeof w === "object" ? (w as Record<string, string>) : {};
+  } catch {
+    return {};
+  }
+}
+
+/** Lege tekst wordt `null`, zodat de lijst er een streepje van maakt. */
+const tekst = (v: string | undefined) => v?.trim() || null;
+
 /**
- * Contracten: één regel per contract, plus een regel voor iedereen die er nog
- * géén heeft — opdrachtnemers (ZZP/gedetacheerd), losse contracten voor een nog
- * niet gekoppeld persoon, en eigen personeel met hun getekende contract als
- * dossierstuk. De lijst zelf staat in `ContractenTable`.
+ * Contracten: één regel per opgesteld stuk, plus een regel voor iedereen die er
+ * nog géén heeft. Drie bronnen, drie mappen: overeenkomsten van opdracht
+ * (`Contract`, ZZP/gedetacheerd of een los contract voor een nog niet gekoppeld
+ * persoon), offertes en arbeidsovereenkomsten (`DocConcept`) en eigen personeel
+ * met hun getekende contract als dossierstuk. De lijst zelf staat in
+ * `ContractenTable`.
  */
 export default async function ContractenPage({
   searchParams,
 }: {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; map?: string; weergave?: string }>;
 }) {
-  const { q } = await searchParams;
+  const { q, map, weergave } = await searchParams;
   const nu = new Date();
 
-  const [mensen, los, personeel, magSalaris] = await Promise.all([
+  const [mensen, los, personeel, documenten, magSalaris] = await Promise.all([
     db.consultant.findMany({
       where: { OR: [{ active: true }, { contracts: { some: {} } }] },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
@@ -73,6 +93,15 @@ export default async function ContractenPage({
           orderBy: { createdAt: "desc" },
           select: { id: true, title: true, createdAt: true },
         },
+      },
+    }),
+    // Opgeslagen offertes en arbeidsovereenkomsten (ingevuld via Nieuw contract).
+    db.docConcept.findMany({
+      where: { soort: { in: DOC_CONCEPTEN } },
+      orderBy: { updatedAt: "desc" },
+      select: {
+        id: true, soort: true, label: true, data: true, status: true, updatedAt: true,
+        signedAt: true, signedHref: true,
       },
     }),
     isAdminSession(),
@@ -190,6 +219,52 @@ export default async function ContractenPage({
       uploadHref: `/medewerkers/${e.id}/documenten`,
       laatsteWijziging: (e.documents[0]?.createdAt ?? e.startDate ?? e.createdAt).toISOString(),
     })),
+    ...documenten.map((d): ContractRij => {
+      const w = leesWaarden(d.data);
+      const offerte = d.soort === "offerte";
+      // De einddatum van een arbeidsovereenkomst is een vrij tekstveld
+      // ("31-10-2027"); een offerte heeft er geen, die krijgt dus geen verval.
+      const eind = offerte ? null : vrijeDatum(w.einddatum);
+      const getekend = Boolean(d.signedHref);
+      return {
+        sleutel: `doc:${d.id}`,
+        contractId: null,
+        href: `/contracten/nieuw/${d.soort}?doc=${d.id}`,
+        soort: offerte ? "offerte" : "arbeid",
+        naam: (offerte ? tekst(w.subject) ?? tekst(w.project) : tekst(w.naam)) ?? tekst(d.label) ?? "Naamloos",
+        sub: offerte ? tekst(w.attn) ?? tekst(w.project) : tekst(w.functie),
+        kvk: null,
+        nummer: offerte ? tekst(w.ref) : null,
+        // READY heet op het contract FINAL ("klaar om te versturen").
+        status: d.status === "READY" ? "FINAL" : d.status,
+        // Het salaris van een arbeidsovereenkomst blijft bij de server als je geen beheerder bent.
+        tarief: offerte
+          ? tekst(w.hourlyRate)
+          : magSalaris
+            ? tekst([w.salaris, w.salarisPer].filter(Boolean).join(" "))
+            : null,
+        start: vrijeDatum(offerte ? w.issueDate : w.startdatum),
+        eind,
+        duur: offerte ? tekst(w.duration) : w.soort === "onbepaalde tijd" ? "onbepaalde tijd" : tekst(w.duur),
+        klant: offerte ? tekst(w.to) ?? tekst(d.label) : null,
+        dossier: { contract: getekend, kvk: false, id: false },
+        bestanden: getekend
+          ? [
+              {
+                id: d.id,
+                titel: "Getekend pakket",
+                soort: offerte ? "Offerte" : "Arbeidsovereenkomst",
+                href: d.signedHref!,
+                wanneer: (d.signedAt ?? d.updatedAt).toISOString(),
+              },
+            ]
+          : [],
+        nieuwHref: null,
+        // Verstuurd en nog niet terug? Daar hoort het uploadvak van Nieuw contract.
+        uploadHref: d.status === "SENT" ? "/contracten/nieuw?map=wacht" : null,
+        laatsteWijziging: d.updatedAt.toISOString(),
+      };
+    }),
   ];
 
   return (
@@ -208,6 +283,8 @@ export default async function ContractenPage({
           nu={nu.toISOString()}
           salarisVerborgen={!magSalaris}
           beginZoek={q?.trim() ?? ""}
+          beginMap={isMap(map) ? map : null}
+          beginWeergave={isWeergave(weergave) ? weergave : "alle"}
         />
       )}
     </div>

@@ -1,8 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  WEERGAVEN, SOORT_LABEL, inWeergave, statusPil, periodePil, looptAf, compleet, dagenTot,
-  dossierSignaal, ontbreekt, zoekTekst, periodeRang, totalen, type ContractRij,
+  WEERGAVEN, MAPPEN, SOORT_LABEL, SOORT_BADGE, VERVAL_WAARSCHUWING_DAGEN, VERVAL_LIJST_HREF,
+  inWeergave, statusPil, vervalPil, vervalStand, vervaltBinnenkort, verlopenEnGeldend, vraagtAandacht,
+  geldend, compleet, dagenTot, vrijeDatum, mapVan, isMap, isWeergave, groepVan, mapTellers, tariefLabel,
+  dossierSignaal, ontbreekt, zoekTekst, vervalRang, totalen, vervalTellers, isDocument, vervalMelding,
+  type ContractRij,
 } from "../src/lib/contracten-lijst";
 
 const NU = new Date(2026, 11, 8, 15, 30); // di 8 dec 2026, middag
@@ -17,7 +20,9 @@ const rij = (o: Partial<ContractRij> = {}): ContractRij => ({
 });
 
 test("weergaven volgen de statussen die de data heeft", () => {
-  assert.deepEqual(WEERGAVEN.map((w) => w.id), ["alle", "concept", "tekenen", "getekend", "loopt", "zonder"]);
+  assert.deepEqual(WEERGAVEN.map((w) => w.id), ["alle", "vervalt", "concept", "tekenen", "getekend", "zonder"]);
+  assert.equal(isWeergave("vervalt"), true);
+  assert.equal(isWeergave("looptaf"), false);
 
   const concept = rij();
   const definitief = rij({ status: "FINAL" });
@@ -63,22 +68,109 @@ test("statuspil: alleen getekend is groen, zonder contract grijs (amber bij eige
   );
 });
 
-test("periode: over 12 d loopt af, erna 'afgelopen', zonder einddatum de vrije duur", () => {
-  assert.equal(dagenTot(iso(2026, 12, 20), NU), 12);
-  assert.deepEqual(periodePil(rij({ eind: iso(2026, 12, 20) }), NU), { label: "over 12 d", toon: "amber" });
-  assert.deepEqual(periodePil(rij({ eind: iso(2026, 12, 1) }), NU), { label: "7 d afgelopen", toon: "grijs" });
-  assert.deepEqual(periodePil(rij({ eind: iso(2027, 6, 1) }), NU), { label: "over 6 mnd", toon: "groen" });
-  assert.deepEqual(periodePil(rij({ eind: null, duur: "4 maanden met verlenging" }), NU), {
+// ---------------------------------------------------------------------------
+// Mappen per soort document
+// ---------------------------------------------------------------------------
+
+test("mappen: één per soort document, en elke soort valt in precies één map", () => {
+  assert.deepEqual(MAPPEN.map((m) => m.id), ["overeenkomst", "offerte", "arbeidsovereenkomst"]);
+  assert.equal(isMap("offerte"), true);
+  assert.equal(isMap("blanco"), false);
+
+  assert.equal(mapVan(rij({ soort: "zzp" })), "overeenkomst");
+  assert.equal(mapVan(rij({ soort: "los" })), "overeenkomst");
+  assert.equal(mapVan(rij({ soort: "personeel" })), "arbeidsovereenkomst");
+  assert.equal(mapVan(rij({ soort: "arbeid" })), "arbeidsovereenkomst");
+  assert.equal(mapVan(rij({ soort: "offerte" })), "offerte");
+});
+
+test("groepskop: het bedrijf waar het werk zit, bij loondienst de persoon zelf", () => {
+  assert.equal(groepVan(rij()), "Shell Pernis");
+  // Geen klant bekend → het bedrijf van de opdrachtnemer.
+  assert.equal(groepVan(rij({ klant: null })), "Nowak Welding BV");
+  assert.equal(groepVan(rij({ klant: "  ", sub: null })), "Zonder klant");
+  assert.equal(groepVan(rij({ soort: "offerte", naam: "Inzet QC", klant: "Boskalis" })), "Boskalis");
+  assert.equal(groepVan(rij({ soort: "personeel", naam: "Sem de Snoo", klant: null })), "Sem de Snoo");
+  assert.equal(groepVan(rij({ soort: "arbeid", naam: "Sem de Snoo", klant: "x" })), "Sem de Snoo");
+});
+
+test("maptellers: aantal per map, met wat bijna om is en wat al om is", () => {
+  const rijen = [
+    rij({ sleutel: "a", eind: iso(2026, 12, 20), status: "SIGNED" }), // over 12 d
+    rij({ sleutel: "b", eind: iso(2027, 6, 1) }), // ruim
+    rij({ sleutel: "c", soort: "offerte", eind: null }),
+    rij({ sleutel: "d", soort: "arbeid", eind: iso(2026, 11, 1), status: "SIGNED" }), // verlopen
+    rij({ sleutel: "e", soort: "personeel", eind: null, status: null }),
+  ];
+  assert.deepEqual(mapTellers(rijen, NU), {
+    overeenkomst: { aantal: 2, binnenkort: 1, verlopen: 0 },
+    offerte: { aantal: 1, binnenkort: 0, verlopen: 0 },
+    arbeidsovereenkomst: { aantal: 2, binnenkort: 0, verlopen: 1 },
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Verval: de 30-dagen-drempel
+// ---------------------------------------------------------------------------
+
+test("verval: 29 en 30 dagen waarschuwen, 31 nog niet, voorbij is rood", () => {
+  assert.equal(VERVAL_WAARSCHUWING_DAGEN, 30);
+  assert.equal(dagenTot(iso(2027, 1, 6), NU), 29);
+  assert.equal(dagenTot(iso(2027, 1, 7), NU), 30);
+  assert.equal(dagenTot(iso(2027, 1, 8), NU), 31);
+
+  assert.equal(vervalStand(rij({ eind: iso(2027, 1, 6) }), NU), "binnenkort");
+  assert.equal(vervalStand(rij({ eind: iso(2027, 1, 7) }), NU), "binnenkort");
+  assert.equal(vervalStand(rij({ eind: iso(2027, 1, 8) }), NU), "later");
+  assert.equal(vervalStand(rij({ eind: iso(2026, 12, 8) }), NU), "binnenkort"); // vandaag
+  assert.equal(vervalStand(rij({ eind: iso(2026, 12, 7) }), NU), "verlopen");
+  assert.equal(vervalStand(rij({ eind: null }), NU), "geen");
+
+  assert.deepEqual(vervalPil(rij({ eind: iso(2026, 12, 31) }), NU), { label: "over 23 d", toon: "amber" });
+  assert.deepEqual(vervalPil(rij({ eind: iso(2026, 12, 8) }), NU), { label: "vervalt vandaag", toon: "amber" });
+  assert.deepEqual(vervalPil(rij({ eind: iso(2026, 12, 1) }), NU), { label: "verlopen", toon: "rood" });
+  assert.deepEqual(vervalPil(rij({ eind: iso(2027, 6, 1) }), NU), { label: "over 6 mnd", toon: "groen" });
+  assert.deepEqual(vervalPil(rij({ eind: iso(2029, 1, 1) }), NU), { label: "over 2 jaar", toon: "groen" });
+  assert.deepEqual(vervalPil(rij({ eind: null, duur: "4 maanden met verlenging" }), NU), {
     label: "4 maanden met verlenging",
     toon: "grijs",
   });
-  assert.deepEqual(periodePil(rij({ eind: null, duur: "  " }), NU), { label: "Geen einddatum", toon: "grijs" });
+  assert.deepEqual(vervalPil(rij({ eind: null, duur: "  " }), NU), { label: "Geen einddatum", toon: "grijs" });
+});
 
-  assert.equal(looptAf(rij({ eind: iso(2026, 12, 20) }), NU), true);
-  assert.equal(looptAf(rij({ eind: iso(2026, 12, 1) }), NU), false); // al voorbij
-  assert.equal(looptAf(rij({ eind: iso(2027, 6, 1) }), NU), false);
-  assert.equal(looptAf(rij({ eind: null }), NU), false);
-  assert.equal(inWeergave(rij({ eind: iso(2026, 12, 20) }), "loopt", NU), true);
+test("verlopen vraagt alleen aandacht als het stuk nog lijkt te gelden", () => {
+  const voorbij = { eind: iso(2026, 11, 1) };
+  assert.equal(geldend(rij({ status: "SIGNED" })), true);
+  assert.equal(geldend(rij({ status: "SENT" })), true);
+  assert.equal(geldend(rij({ status: "DRAFT" })), false);
+  assert.equal(geldend(rij({ status: null, dossier: { contract: true, kvk: false, id: false } })), true);
+
+  assert.equal(verlopenEnGeldend(rij({ ...voorbij, status: "SIGNED" }), NU), true);
+  assert.equal(verlopenEnGeldend(rij({ ...voorbij, status: "DRAFT" }), NU), false);
+  assert.equal(verlopenEnGeldend(rij({ eind: iso(2027, 6, 1), status: "SIGNED" }), NU), false);
+
+  assert.equal(vervaltBinnenkort(rij({ eind: iso(2026, 12, 20) }), NU), true);
+  assert.equal(vervaltBinnenkort(rij({ eind: iso(2026, 12, 1) }), NU), false); // al voorbij
+  assert.equal(vervaltBinnenkort(rij({ eind: null }), NU), false);
+
+  // De weergave pakt beide: bijna om, of al om terwijl het nog geldt.
+  assert.equal(vraagtAandacht(rij({ eind: iso(2026, 12, 20), status: "DRAFT" }), NU), true);
+  assert.equal(vraagtAandacht(rij({ ...voorbij, status: "SIGNED" }), NU), true);
+  assert.equal(vraagtAandacht(rij({ ...voorbij, status: "DRAFT" }), NU), false);
+  assert.equal(inWeergave(rij({ eind: iso(2026, 12, 20) }), "vervalt", NU), true);
+  assert.equal(inWeergave(rij({ eind: iso(2027, 6, 1) }), "vervalt", NU), false);
+});
+
+test("een met de hand getypte einddatum wordt gelezen, onmogelijke datums niet", () => {
+  assert.equal(vrijeDatum("31-10-2027"), iso(2027, 10, 31));
+  assert.equal(vrijeDatum(" 1/11/2026 "), iso(2026, 11, 1));
+  assert.equal(vrijeDatum("2027-10-31"), iso(2027, 10, 31));
+  assert.equal(vrijeDatum("31.10.2027"), iso(2027, 10, 31));
+  assert.equal(vrijeDatum("31-02-2027"), null); // bestaat niet
+  assert.equal(vrijeDatum("ergens in 2027"), null);
+  assert.equal(vrijeDatum(""), null);
+  assert.equal(vrijeDatum(undefined), null);
+  assert.equal(vrijeDatum("31-10-27"), null); // tweecijferig jaar is te onzeker
 });
 
 test("dossiersignaal: drie stukken bij ZZP, alleen het contract bij eigen personeel", () => {
@@ -98,6 +190,35 @@ test("dossiersignaal: drie stukken bij ZZP, alleen het contract bij eigen person
   assert.deepEqual(ontbreekt(rij({ soort: "personeel", status: null })), ["Contract"]);
 });
 
+test("offerte en arbeidsovereenkomst: het gaat alleen om het getekende exemplaar", () => {
+  assert.deepEqual(dossierSignaal(rij({ soort: "offerte", status: "DRAFT" })), {
+    label: "Nog niet verstuurd",
+    toon: "grijs",
+  });
+  assert.deepEqual(dossierSignaal(rij({ soort: "offerte", status: "SENT" })), {
+    label: "Wacht op handtekening",
+    toon: "amber",
+  });
+  assert.deepEqual(
+    dossierSignaal(rij({ soort: "arbeid", status: "SIGNED", dossier: { contract: true, kvk: false, id: false } })),
+    { label: "Getekend pakket", toon: "groen" },
+  );
+  assert.deepEqual(ontbreekt(rij({ soort: "offerte", status: "SENT" })), ["Getekend exemplaar"]);
+  assert.deepEqual(
+    ontbreekt(rij({ soort: "arbeid", dossier: { contract: true, kvk: false, id: false } })),
+    [],
+  );
+
+  assert.equal(SOORT_LABEL.los, "Nieuw persoon");
+  assert.equal(SOORT_LABEL.offerte, "Offerte");
+  assert.equal(SOORT_BADGE.zzp, null);
+  assert.equal(SOORT_BADGE.arbeid, "arbeidscontract");
+  assert.equal(tariefLabel("zzp"), "Dagtarief");
+  assert.equal(tariefLabel("offerte"), "Uurtarief");
+  assert.equal(tariefLabel("arbeid"), "Salaris");
+  assert.equal(tariefLabel("personeel"), "Salaris");
+});
+
 test("zoeken kijkt naar persoon, bedrijf, KvK, nummer, klant, soort en status", () => {
   const t = zoekTekst(rij());
   assert.ok(t.includes("piotr nowak"));
@@ -107,20 +228,71 @@ test("zoeken kijkt naar persoon, bedrijf, KvK, nummer, klant, soort en status", 
   assert.ok(t.includes("shell pernis"));
   assert.ok(t.includes("zzp / gedetacheerd"));
   assert.ok(t.includes("concept"));
-  assert.equal(SOORT_LABEL.los, "Nieuw persoon");
 });
 
-test("sorteren op periode: wat het eerst afloopt bovenaan, zonder einddatum onderaan", () => {
+test("sorteren op verval: wat het eerst afloopt bovenaan, zonder einddatum onderaan", () => {
   const snel = rij({ sleutel: "a", eind: iso(2026, 12, 20) });
   const laat = rij({ sleutel: "b", eind: iso(2027, 6, 1) });
   const geen = rij({ sleutel: "c", eind: null });
   assert.deepEqual(
-    [laat, geen, snel].sort((x, y) => periodeRang(x, NU) - periodeRang(y, NU)).map((r) => r.sleutel),
+    [laat, geen, snel].sort((x, y) => vervalRang(x, NU) - vervalRang(y, NU)).map((r) => r.sleutel),
     ["a", "b", "c"],
   );
 });
 
-test("totalen: opgestelde contracten, wat nog getekend moet en wie er geen heeft", () => {
-  const rijen = [rij(), rij({ sleutel: "b", status: "SENT" }), rij({ sleutel: "c", contractId: null, status: null })];
-  assert.deepEqual(totalen(rijen, NU), { contracten: 2, tekenen: 1, zonder: 1 });
+test("totalen: opgesteld, te tekenen, zonder contract, en wat (bijna) verlopen is", () => {
+  const rijen = [
+    rij(),
+    rij({ sleutel: "b", status: "SENT", eind: iso(2026, 12, 20) }),
+    rij({ sleutel: "c", contractId: null, status: null }),
+    rij({ sleutel: "d", status: "SIGNED", eind: iso(2026, 10, 1) }),
+  ];
+  assert.deepEqual(totalen(rijen, NU), {
+    documenten: 3, tekenen: 1, zonder: 1, binnenkort: 1, verlopen: 1,
+  });
+  assert.deepEqual(vervalTellers(rijen, NU), { binnenkort: 1, verlopen: 1 });
+
+  // Een persoon zonder contract is geen document; een geüpload exemplaar wel.
+  assert.equal(isDocument(rij({ contractId: null, status: null })), false);
+  assert.equal(isDocument(rij({ contractId: null, status: null, soort: "offerte" })), true);
+  assert.equal(
+    isDocument(rij({ contractId: null, status: null, soort: "personeel", dossier: { contract: true, kvk: false, id: false } })),
+    true,
+  );
+});
+
+// ---------------------------------------------------------------------------
+// De melding in het belletje
+// ---------------------------------------------------------------------------
+
+test("melding: 29/30 dagen waarschuwt, 31 niet, verlopen is te laat", () => {
+  const item = (eind: string | null, o: { geldend?: boolean; href?: string } = {}) => ({
+    href: o.href ?? "/contracten/x",
+    eind,
+    geldend: o.geldend ?? true,
+  });
+
+  assert.deepEqual(vervalMelding([item(iso(2027, 1, 6))], NU), {
+    verlopen: 0, binnenkort: 1, href: "/contracten/x",
+  });
+  assert.deepEqual(vervalMelding([item(iso(2027, 1, 7))], NU).binnenkort, 1);
+  assert.deepEqual(vervalMelding([item(iso(2027, 1, 8))], NU), {
+    verlopen: 0, binnenkort: 0, href: VERVAL_LIJST_HREF,
+  });
+  assert.deepEqual(vervalMelding([item(iso(2026, 12, 1))], NU), {
+    verlopen: 1, binnenkort: 0, href: "/contracten/x",
+  });
+
+  // Concepten en onbepaalde tijd tellen niet mee.
+  assert.deepEqual(vervalMelding([item(iso(2026, 12, 1), { geldend: false })], NU), {
+    verlopen: 0, binnenkort: 0, href: VERVAL_LIJST_HREF,
+  });
+  assert.deepEqual(vervalMelding([item(null)], NU), { verlopen: 0, binnenkort: 0, href: VERVAL_LIJST_HREF });
+
+  // Meerdere stukken → naar de lijst met de weergave al goed gezet.
+  assert.deepEqual(
+    vervalMelding([item(iso(2026, 12, 20), { href: "/a" }), item(iso(2026, 11, 1), { href: "/b" })], NU),
+    { verlopen: 1, binnenkort: 1, href: VERVAL_LIJST_HREF },
+  );
+  assert.deepEqual(vervalMelding([], NU), { verlopen: 0, binnenkort: 0, href: VERVAL_LIJST_HREF });
 });
