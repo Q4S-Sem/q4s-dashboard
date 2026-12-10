@@ -6,7 +6,7 @@ import { Check, Eraser, Save } from "lucide-react";
 import { bewaarDoc } from "../../actions";
 import { meldOpgeslagen, useOpslaanVerzoek } from "@/components/unsaved-guard";
 import { Button, ICOON_GROEP, ICOON_KNOP } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InvulBalk, InvulSectie } from "@/components/contract/InvulLayout";
 import { Field, Input, Select, fieldBase } from "@/components/ui/field";
 import { WordKnop } from "@/components/contract/WordKnop";
 import { InvulTabs } from "@/components/contract/InvulTabs";
@@ -310,7 +310,7 @@ export function DocInvullen({
         // data-no-persist: altijd een schone pagina; bewaren gaat via Opslaan.
         <form onSubmit={(e) => e.preventDefault()} className="space-y-6" data-no-persist data-autosave>
           {waarschuwingen.length > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-[13px] text-amber-900">
+            <div className="rounded-[10px] border border-amber-200 bg-amber-50/70 px-4 py-3 text-[13px] text-amber-900">
               <p className="flex items-center gap-2 font-semibold">
                 <AlertTriangle className="h-4 w-4" /> Klopt niet met de wet — pas aan vóór je verstuurt
               </p>
@@ -322,39 +322,43 @@ export function DocInvullen({
             </div>
           )}
           {VELDEN[soort].map(([titel, uitleg, velden], i) => (
-            <Card key={titel}>
-              <CardHeader className="flex flex-row items-center justify-start gap-3">
-                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-ink-900 text-xs font-bold text-white">{i + 1}</span>
-                <div>
-                  <CardTitle>{titel}</CardTitle>
-                  <p className="text-sm text-ink-500">{uitleg}</p>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-                  {velden.map(([k, label, type, breed, voorbeeld]) => (
-                    <Field key={k} label={label} htmlFor={k} className={breed ? "sm:col-span-2" : undefined}>
-                      {Array.isArray(type) ? (
-                        // key met de waarde: na "Leegmaken" (of concept-herstel) toont hij weer de juiste keuze.
-                        <Select key={`${k}:${w[k] ?? ""}`} id={k} name={k} defaultValue={w[k] ?? ""} onValueChange={(v) => zet(k, v)}>
-                          <option value="">— kies —</option>
-                          {type.map((o) => (
-                            <option key={o} value={o}>
-                              {o}
-                            </option>
-                          ))}
-                        </Select>
-                      ) : type === "date" ? (
-                        <input id={k} name={k} type="date" value={w[k] ?? ""} onChange={(e) => zet(k, e.target.value)} className={fieldBase} />
-                      ) : (
-                        <Input id={k} name={k} value={w[k] ?? ""} placeholder={voorbeeld} onChange={(e) => zet(k, e.target.value)} />
-                      )}
-                    </Field>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+            <InvulSectie key={titel} nummer={i + 1} titel={titel} uitleg={uitleg}>
+              <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-3">
+                {velden.map(([k, label, type, breed, voorbeeld]) => (
+                  <Field key={k} label={label} htmlFor={k} className={breed ? "sm:col-span-2" : undefined}>
+                    {Array.isArray(type) ? (
+                      // key met de waarde: na "Leegmaken" (of concept-herstel) toont hij weer de juiste keuze.
+                      <Select key={`${k}:${w[k] ?? ""}`} id={k} name={k} defaultValue={w[k] ?? ""} onValueChange={(v) => zet(k, v)}>
+                        <option value="">— kies —</option>
+                        {type.map((o) => (
+                          <option key={o} value={o}>
+                            {o}
+                          </option>
+                        ))}
+                      </Select>
+                    ) : type === "date" ? (
+                      <input id={k} name={k} type="date" value={w[k] ?? ""} onChange={(e) => zet(k, e.target.value)} className={fieldBase} />
+                    ) : (
+                      <Input id={k} name={k} value={w[k] ?? ""} placeholder={voorbeeld} onChange={(e) => zet(k, e.target.value)} />
+                    )}
+                  </Field>
+                ))}
+              </div>
+            </InvulSectie>
           ))}
+
+          {/* Blijft onderaan in beeld: een lang formulier scrolt, Opslaan niet weg. */}
+          {soort !== "persoonsgegevens" && (
+            <InvulBalk>
+              {bewaardOm && <span className="mr-auto text-xs text-ink-400">Bewaard {bewaardOm}</span>}
+              <Button type="button" variant="outline" size="sm" onClick={() => opslaan(false)} disabled={bezig}>
+                <Save className="h-4 w-4" /> {bezig ? "Opslaan…" : melding ?? "Opslaan als concept"}
+              </Button>
+              <Button type="button" variant="success" size="sm" onClick={() => opslaan(true)} disabled={bezig}>
+                <Check className="h-4 w-4" /> Klaar
+              </Button>
+            </InvulBalk>
+          )}
         </form>
       }
       voorbeeld={vel}

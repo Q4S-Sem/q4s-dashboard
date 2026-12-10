@@ -1,47 +1,67 @@
+import { Fragment } from "react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ArrowRight, ChevronRight, FileSignature, Receipt, BriefcaseBusiness } from "lucide-react";
+import {
+  ArrowRight, FileSignature, Receipt, BriefcaseBusiness, Trash2, FileCheck2, Send, Undo2, Upload,
+  type LucideIcon,
+} from "lucide-react";
 import { db } from "@/lib/db";
-import { Card } from "@/components/ui/card";
-import { formatDate } from "@/lib/utils";
-import { PageHeader } from "@/components/ui/page-header";
+import { cn, formatDate } from "@/lib/utils";
+import { sinds } from "@/lib/lijst";
+import { Pil, WeergavenLinks, LIJST_ICOON, LIJST_TABEL, LIJST_TD as TD, LIJST_TH as TH } from "@/components/ui/lijst";
 import { TabelZoek } from "@/components/ui/tabel-zoek";
 import { ConfirmSubmit } from "@/components/confirm-submit";
-import { verwijderDoc } from "../actions";
-import { Trash2, Hourglass, CheckCircle2, Send, FileCheck2, Upload, Undo2, PenLine } from "lucide-react";
-import { mapTabVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
-import { markeerVerstuurd, terugNaarKlaar, getekendTerug } from "../actions";
+import { FASES, beginFase, faseToon, faseVan, type Fase } from "@/lib/contracten-lijst";
+import { verwijderDoc, markeerVerstuurd, terugNaarKlaar, getekendTerug } from "../actions";
 
 export const metadata = { title: "Nieuw contract" };
 export const dynamic = "force-dynamic";
 
-const SOORTEN = [
+/** Het aantal kolommen — de uploadregel loopt er in één cel onderdoor. */
+const KOLOMMEN = 6;
+
+const SOORTEN: { href: string; titel: string; uitleg: string; volledig: string; icon: LucideIcon }[] = [
   {
     href: "/contracten/nieuw/overeenkomst",
     titel: "Overeenkomst van opdracht",
-    uitleg: "Het contract met de opdrachtnemer: partijen, opdracht, duur en tarieven. Wordt opgeslagen en staat hieronder bij de opgestelde contracten.",
+    uitleg: "ZZP of gedetacheerd — partijen, duur en tarieven",
+    volledig:
+      "Het contract met de opdrachtnemer: partijen, opdracht, duur en tarieven. Wordt opgeslagen en staat hieronder bij de opgestelde contracten.",
     icon: FileSignature,
-    tone: "bg-ink-100 text-ink-600",
   },
   {
     href: "/contracten/nieuw/offerte",
     titel: "Offerte",
-    uitleg: "Een offerte voor de klant met de inspecteur, locatie en tarieven.",
+    uitleg: "Voor een klant — inspecteur, locatie en tarieven",
+    volledig: "Een offerte voor de klant met de inspecteur, locatie en tarieven.",
     icon: Receipt,
-    tone: "bg-ink-100 text-ink-600",
   },
   {
     href: "/contracten/nieuw/arbeidsovereenkomst",
     titel: "Arbeidsovereenkomst",
-    uitleg: "Voor iemand in loondienst: bepaalde of onbepaalde tijd, salaris, proeftijd en verlof. Controleert de wettelijke grenzen.",
+    uitleg: "Loondienst — salaris, proeftijd en verlof",
+    volledig:
+      "Voor iemand in loondienst: bepaalde of onbepaalde tijd, salaris, proeftijd en verlof. Controleert de wettelijke grenzen.",
     icon: BriefcaseBusiness,
-    tone: "bg-ink-100 text-ink-600",
   },
 ];
 
-/** Beginscherm: kies welk document je gaat invullen. */
+const FOUTEN: Record<string, string> = {
+  bestand: "Kies het getekende bestand.",
+  eigenaar: "Kies bij wie het pakket bewaard moet worden.",
+  groot: "De bestanden zijn samen te groot.",
+  pakket: "Deze bestanden konden niet samengevoegd worden — gebruik PDF, JPG of PNG.",
+  onbekend: "Dit document bestaat niet meer.",
+};
+
+/**
+ * Beginscherm: kies welk document je gaat invullen (de tegels bovenaan), en
+ * werk de opgestelde stukken af — per fase van de ronde (concept → klaar om te
+ * versturen → wacht op handtekening → getekend) in dezelfde tabelstijl als de
+ * contractenlijst, met de acties in vaste cellen.
+ */
 export default async function NieuwContractPage({
   searchParams,
 }: {
@@ -92,8 +112,6 @@ export default async function NieuwContractPage({
   /** Beste gok voor "bewaren bij" op basis van het label (klant- of persoonsnaam). */
   const raad = (label: string, soort: "client" | "employee") =>
     eigenaren.find((e) => e.v.startsWith(soort) && e.zoek.trim() && label.toLowerCase().includes(e.zoek.toLowerCase().trim()))?.v ?? "";
-  const fase = (status: string) =>
-    status === "SIGNED" ? "getekend" : status === "SENT" ? "wacht" : status === "DRAFT" ? "concepten" : "klaar";
 
   // Eén lijst: overeenkomsten (Contract) + opgeslagen offertes/arbeidsovereenkomsten.
   const rijen = [
@@ -102,10 +120,10 @@ export default async function NieuwContractPage({
       doc: false,
       href: `/contracten/${c.id}`,
       Icon: FileSignature,
-      soort: "contract",
+      soortLabel: "Overeenkomst van opdracht",
       titel: c.contractorName,
-      sub: ["Overeenkomst van opdracht", c.number, c.thirdParty, c.rateDay].filter(Boolean).join(" · "),
-      fase: fase(c.status),
+      sub: [c.number, c.thirdParty, c.rateDay].filter(Boolean).join(" · "),
+      fase: faseVan(c.status),
       sentAt: c.sentAt,
       signedHref: c.signedDocumentId ? `/api/documents/${c.signedDocumentId}` : null,
       signedFor: c.consultant ? `${c.consultant.firstName} ${c.consultant.lastName}` : null,
@@ -117,10 +135,10 @@ export default async function NieuwContractPage({
       doc: true,
       href: `/contracten/nieuw/${d.soort}?doc=${d.id}`,
       Icon: d.soort === "offerte" ? Receipt : BriefcaseBusiness,
-      soort: d.soort,
+      soortLabel: d.soort === "offerte" ? "Offerte" : "Arbeidsovereenkomst",
       titel: d.label,
-      sub: d.soort === "offerte" ? "Offerte" : "Arbeidsovereenkomst",
-      fase: fase(d.status === "READY" ? "FINAL" : d.status),
+      sub: "",
+      fase: faseVan(d.status),
       sentAt: d.sentAt,
       signedHref: d.signedHref,
       signedFor: d.signedFor,
@@ -128,98 +146,116 @@ export default async function NieuwContractPage({
       datum: d.updatedAt,
     })),
   ].sort((x, y) => y.datum.getTime() - x.datum.getTime());
-  const MAPPEN = [
-    { key: "concepten", label: "Concepten", Icon: Hourglass, uitleg: "Nog niet af — klik om verder te gaan." },
-    { key: "klaar", label: "Klaar om te versturen", Icon: PenLine, uitleg: "Stuur het zelf op (mail) en zet het dan op Verstuurd." },
-    { key: "wacht", label: "Wacht op handtekening", Icon: Send, uitleg: "Verstuurd. Komt het getekend terug, upload het: het wordt één pakket in het dossier." },
-    { key: "getekend", label: "Getekend", Icon: CheckCircle2, uitleg: "Getekend terug en bewaard bij de juiste persoon of klant." },
-  ] as const;
-  const telling = (k: string) => rijen.filter((r) => r.fase === k).length;
-  const gekozen = MAPPEN.find((m) => m.key === sp.map)?.key;
-  const map = gekozen ?? MAPPEN.find((m) => m.key !== "getekend" && telling(m.key) > 0)?.key ?? "klaar";
+
+  const telling = (f: Fase) => rijen.filter((r) => r.fase === f).length;
+  const map = beginFase(sp.map, telling);
+  const huidige = FASES.find((f) => f.id === map)!;
   const zichtbaar = rijen.filter((r) => r.fase === map);
-  const FOUTEN: Record<string, string> = {
-    bestand: "Kies het getekende bestand.",
-    eigenaar: "Kies bij wie het pakket bewaard moet worden.",
-    groot: "De bestanden zijn samen te groot.",
-    pakket: "Deze bestanden konden niet samengevoegd worden — gebruik PDF, JPG of PNG.",
-    onbekend: "Dit document bestaat niet meer.",
-  };
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Nieuw contract"
-        description="Kies wat je wilt opstellen — je begint altijd met een leeg formulier. Opslaan als concept of als klaar; je vindt het hieronder terug."
-      />
-      <div className="grid gap-4 md:grid-cols-3">
-        {SOORTEN.map(({ href, titel, uitleg, icon: Icon, tone }) => (
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
+      {/* Kop */}
+      <div className="px-6 pt-6 pb-3.5">
+        <h1 className="text-[22px] font-bold tracking-[-0.025em] text-ink-900">Nieuw contract</h1>
+        <p className="mt-1 text-[13.5px] text-ink-500">
+          Kies wat je opstelt — je begint altijd met een leeg formulier. Opslaan als concept of als klaar; hieronder vind
+          je het terug en werk je het af tot het getekend is.
+        </p>
+      </div>
+
+      {/* De drie keuzetegels: op één rij, gelijke hoogte. */}
+      <div className="grid gap-2 px-6 pb-4 sm:grid-cols-3">
+        {SOORTEN.map(({ href, titel, uitleg, volledig, icon: Icon }) => (
           <Link
             key={href}
             href={href}
-            className="group flex flex-col rounded-lg border border-ink-200 bg-white p-6 transition hover:border-ink-900 hover:shadow-md"
+            title={volledig}
+            className="group flex items-center gap-2.5 rounded-[10px] border border-ink-200 bg-white px-3 py-2.5 transition-colors hover:border-ink-900"
           >
-            <span className={`flex h-12 w-12 items-center justify-center rounded-lg ${tone} transition-transform group-hover:scale-110`}>
-              <Icon className="h-6 w-6" />
+            <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-ink-100 text-ink-600 transition-colors group-hover:bg-ink-200 [&_svg]:h-4 [&_svg]:w-4">
+              <Icon />
             </span>
-            <h2 className="mt-5 text-lg font-bold text-ink-900">{titel}</h2>
-            <p className="mt-1.5 flex-1 text-sm text-ink-500">{uitleg}</p>
-            <span className="mt-5 inline-flex items-center gap-1.5 text-sm font-semibold text-ink-900">
-              Invullen <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[13px] font-semibold text-ink-900">{titel}</span>
+              <span className="block truncate text-[11.5px] text-ink-400">{uitleg}</span>
             </span>
+            <ArrowRight className="h-4 w-4 shrink-0 text-ink-300 transition-transform group-hover:translate-x-0.5 group-hover:text-ink-900" />
           </Link>
         ))}
       </div>
 
-      <div className="space-y-3 pt-2">
-        <div className="flex flex-wrap items-end justify-between gap-3 shadow-[inset_0_-1px_0_var(--color-ink-200)]">
-          <nav aria-label="Opgestelde documenten" className="flex flex-wrap items-end gap-1">
-            {MAPPEN.map(({ key, label, Icon }) => (
-              <Link
-                key={key}
-                href={`/contracten/nieuw?map=${key}${q ? `&q=${encodeURIComponent(q)}` : ""}`}
-                aria-current={map === key ? "true" : undefined}
-                className={mapTabVariants(map === key)}
-              >
-                <Icon className="h-4 w-4 text-ink-500" />
-                {label}
-                <span className="rounded-sm bg-ink-100 px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-ink-600">
-                  {telling(key)}
-                </span>
-              </Link>
-            ))}
-          </nav>
-          <p className="mb-2 text-xs text-ink-500">{MAPPEN.find((m) => m.key === map)?.uitleg}</p>
+      {sp.fout && (
+        <div className="px-6 pb-3">
+          <p className="rounded-[10px] border border-red-200 bg-red-50/70 px-3.5 py-2.5 text-[13px] font-semibold text-red-800">
+            {FOUTEN[sp.fout] ?? "Uploaden mislukt."}
+          </p>
         </div>
-        {sp.fout && (
-          <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{FOUTEN[sp.fout] ?? "Uploaden mislukt."}</p>
-        )}
-        <TabelZoek basePath="/contracten/nieuw" behoud={{ map }} q={q} placeholder="Zoek op naam, contractnummer of klant…" />
-        <Card className="overflow-hidden">
-          {zichtbaar.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-ink-400">{q ? `Niets gevonden voor “${q}”.` : "Hier staat niets."}</p>
-          ) : (
-            <ul className="divide-y divide-ink-100">
-              {zichtbaar.map((r) => {
-                const soort = r.doc ? "doc" : "contract";
-                const ICOON = "inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-ink-200 bg-white text-ink-600 hover:border-ink-400 hover:text-ink-900";
-                return (
-                  <li key={r.id} className="group">
-                    <div className="flex items-center gap-2 pr-3 hover:bg-ink-50">
-                      <Link href={r.href} className="flex min-w-0 flex-1 items-center gap-4 px-5 py-3 text-sm">
+      )}
+
+      {/* Werkbalk: de fases van de ronde, zoeken, en wat deze fase betekent. */}
+      <div className="flex flex-wrap items-center gap-2.5 border-b border-ink-100 px-6 pb-3">
+        <WeergavenLinks
+          label="Opgestelde documenten"
+          actief={map}
+          opties={FASES.map((f) => ({
+            id: f.id,
+            label: f.label,
+            aantal: telling(f.id),
+            href: `/contracten/nieuw?map=${f.id}${q ? `&q=${encodeURIComponent(q)}` : ""}`,
+          }))}
+        />
+        <div className="w-full sm:w-72">
+          <TabelZoek basePath="/contracten/nieuw" behoud={{ map }} q={q} placeholder="Zoek op naam, contractnummer of klant…" />
+        </div>
+        <p className="text-[12.5px] text-ink-500">{huidige.uitleg}</p>
+      </div>
+
+      {/* Lijst */}
+      <div className="overflow-x-auto">
+        <table className={LIJST_TABEL}>
+          <thead>
+            <tr>
+              <th className={cn(TH, "pl-6")}>Document</th>
+              <th className={TH}>Soort</th>
+              <th className={TH}>Status</th>
+              <th className={TH}>Bijgewerkt</th>
+              <th className={cn(TH, "w-[138px]")}>Volgende stap</th>
+              <th className={cn(TH, "w-[108px] pr-6")} />
+            </tr>
+          </thead>
+          <tbody>
+            {zichtbaar.map((r) => {
+              const soort = r.doc ? "doc" : "contract";
+              return (
+                <Fragment key={r.id}>
+                  <tr className="group hover:[&>td]:bg-ink-50">
+                    <td className={cn(TD, "max-w-[360px] pl-6")}>
+                      <Link href={r.href} className="flex items-center gap-2.5">
                         <r.Icon className="h-4 w-4 shrink-0 text-ink-400" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate font-medium text-ink-900">{r.titel || "Naamloos"}</span>
-                          <span className="block truncate text-xs text-ink-400">
-                            {r.sub}
-                            {r.fase === "wacht" && r.sentAt ? ` · verstuurd ${formatDate(r.sentAt)}` : ""}
-                            {r.fase === "getekend" && r.signedFor ? ` · bewaard bij ${r.signedFor}` : ""}
-                          </span>
+                        <span className="min-w-0">
+                          <span className="block truncate font-semibold text-ink-900">{r.titel || "Naamloos"}</span>
+                          {r.sub && <span className="block truncate text-[12px] font-medium text-ink-400">{r.sub}</span>}
                         </span>
-                        <span className="hidden w-24 text-right text-xs text-ink-400 sm:block">{formatDate(r.datum)}</span>
-                        <ChevronRight className="h-4 w-4 shrink-0 text-ink-400" />
                       </Link>
-                      {r.fase === "klaar" && (
+                    </td>
+                    <td className={cn(TD, "text-ink-700")}>{r.soortLabel}</td>
+                    <td className={TD}>
+                      <span className="flex items-center gap-2">
+                        <Pil toon={faseToon(r.fase)}>{huidige.label}</Pil>
+                        {r.fase === "wacht" && r.sentAt && (
+                          <span className="text-[12px] text-ink-400">verstuurd {formatDate(r.sentAt)}</span>
+                        )}
+                        {r.fase === "getekend" && r.signedFor && (
+                          <span className="truncate text-[12px] text-ink-400">bij {r.signedFor}</span>
+                        )}
+                      </span>
+                    </td>
+                    <td className={cn(TD, "text-ink-500")} title={formatDate(r.datum)}>
+                      {sinds(r.datum.toISOString())}
+                    </td>
+                    {/* Vaste cel: de stap die deze fase van je vraagt. */}
+                    <td className={cn(TD, "w-[138px]")}>
+                      {r.fase === "klaar" ? (
                         <form action={markeerVerstuurd}>
                           <input type="hidden" name="id" value={r.id} />
                           <input type="hidden" name="soort" value={soort} />
@@ -227,55 +263,109 @@ export default async function NieuwContractPage({
                             <Send className="h-4 w-4" /> Verstuurd
                           </SubmitButton>
                         </form>
-                      )}
-                      {r.fase === "wacht" && (
-                        <form action={terugNaarKlaar}>
+                      ) : r.fase === "wacht" ? (
+                        <span className="text-[12px] text-ink-400">getekend terug ↓</span>
+                      ) : null}
+                    </td>
+                    {/* Vaste cellen: ontbreekt een actie, dan blijft het vakje leeg. */}
+                    <td className={cn(TD, "w-[108px] pr-6 text-right")}>
+                      <span className="inline-grid grid-cols-3 gap-0.5">
+                        {r.fase === "getekend" && r.signedHref ? (
+                          <a
+                            href={r.signedHref}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className={LIJST_ICOON}
+                            title="Getekend pakket openen"
+                            aria-label="Getekend pakket openen"
+                          >
+                            <FileCheck2 />
+                          </a>
+                        ) : r.fase === "wacht" ? (
+                          <form action={terugNaarKlaar}>
+                            <input type="hidden" name="id" value={r.id} />
+                            <input type="hidden" name="soort" value={soort} />
+                            <button
+                              type="submit"
+                              className={LIJST_ICOON}
+                              title="Toch nog niet verstuurd"
+                              aria-label="Terug naar klaar om te versturen"
+                            >
+                              <Undo2 />
+                            </button>
+                          </form>
+                        ) : (
+                          <span />
+                        )}
+                        {r.doc ? (
+                          <ConfirmSubmit
+                            action={verwijderDoc}
+                            id={r.id}
+                            message="Dit document verwijderen?"
+                            icon={<Trash2 />}
+                            iconClassName={LIJST_ICOON}
+                          >
+                            Verwijderen
+                          </ConfirmSubmit>
+                        ) : (
+                          <span />
+                        )}
+                        <Link href={r.href} title="Openen" aria-label="Openen" className={LIJST_ICOON}>
+                          <ArrowRight />
+                        </Link>
+                      </span>
+                    </td>
+                  </tr>
+                  {/* Verstuurd en nog niet terug: hier upload je het getekende pakket. */}
+                  {r.fase === "wacht" && (
+                    <tr>
+                      <td colSpan={KOLOMMEN} className="border-b border-ink-100 bg-ink-50/60 px-6 py-2.5">
+                        <form action={getekendTerug} className="flex flex-wrap items-end gap-3">
                           <input type="hidden" name="id" value={r.id} />
                           <input type="hidden" name="soort" value={soort} />
-                          <button type="submit" className={ICOON} title="Toch nog niet verstuurd" aria-label="Terug naar klaar om te versturen">
-                            <Undo2 className="h-4 w-4" />
-                          </button>
+                          <label className="min-w-[16rem] flex-1 text-[12px] font-semibold text-ink-600">
+                            Getekend exemplaar (+ bijlagen = één pakket)
+                            <input
+                              name="file"
+                              type="file"
+                              multiple
+                              required
+                              accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*"
+                              className="mt-1 block w-full text-[13px] text-ink-700 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-[13px] file:font-medium file:text-ink-800 file:ring-1 file:ring-ink-200"
+                            />
+                          </label>
+                          <div className="min-w-[16rem] text-[12px] font-semibold text-ink-600">
+                            Bewaren bij
+                            <Select name="eigenaar" defaultValue={r.eigenaar} aria-label="Bewaren bij" className="mt-1">
+                              <option value="">Kies persoon of klant…</option>
+                              {eigenaren.map((e) => (
+                                <option key={e.v} value={e.v}>{e.l}</option>
+                              ))}
+                            </Select>
+                          </div>
+                          <SubmitButton size="sm" pendingLabel="Pakket maken…">
+                            <Upload className="h-4 w-4" /> Getekend terug
+                          </SubmitButton>
                         </form>
-                      )}
-                      {r.fase === "getekend" && r.signedHref && (
-                        <a href={r.signedHref} target="_blank" rel="noopener noreferrer" className={ICOON} title="Getekend pakket openen" aria-label="Getekend pakket openen">
-                          <FileCheck2 className="h-4 w-4" />
-                        </a>
-                      )}
-                      {r.doc && (
-                        <ConfirmSubmit action={verwijderDoc} id={r.id} message="Dit document verwijderen?" variant="ghost" size="sm">
-                          <Trash2 className="h-4 w-4" />
-                        </ConfirmSubmit>
-                      )}
-                    </div>
-                    {r.fase === "wacht" && (
-                      <form action={getekendTerug} className="flex flex-wrap items-end gap-3 border-t border-dashed border-ink-200 bg-ink-50/60 px-5 py-3">
-                        <input type="hidden" name="id" value={r.id} />
-                        <input type="hidden" name="soort" value={soort} />
-                        <label className="min-w-[14rem] flex-1 text-xs font-medium text-ink-600">
-                          Getekend exemplaar (+ bijlagen = één pakket)
-                          <input name="file" type="file" multiple required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/*" className="mt-1 block w-full text-sm text-ink-700 file:mr-3 file:rounded-md file:border-0 file:bg-white file:px-3 file:py-1.5 file:text-sm file:font-medium file:text-ink-800 file:ring-1 file:ring-ink-200" />
-                        </label>
-                        <div className="min-w-[16rem] text-xs font-medium text-ink-600">
-                          Bewaren bij
-                          <Select name="eigenaar" defaultValue={r.eigenaar} aria-label="Bewaren bij" className="mt-1">
-                            <option value="">Kies persoon of klant…</option>
-                            {eigenaren.map((e) => (
-                              <option key={e.v} value={e.v}>{e.l}</option>
-                            ))}
-                          </Select>
-                        </div>
-                        <SubmitButton size="sm" pendingLabel="Pakket maken…">
-                          <Upload className="h-4 w-4" /> Getekend terug
-                        </SubmitButton>
-                      </form>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </Card>
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+        {zichtbaar.length === 0 && (
+          <p className="px-6 py-10 text-center text-[13.5px] text-ink-500">
+            {q ? `Niets gevonden voor “${q}”.` : "Hier staat niets."}
+          </p>
+        )}
+      </div>
+
+      <div className="flex h-10 items-center px-6 text-[12.5px] text-ink-500">
+        {zichtbaar.length} van {rijen.length}
+        {rijen.length === 1 ? " document" : " documenten"}
+        {q && ` · gezocht op “${q}”`}
       </div>
     </div>
   );

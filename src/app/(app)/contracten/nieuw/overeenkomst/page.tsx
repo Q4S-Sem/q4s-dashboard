@@ -1,6 +1,6 @@
 import { ICOON_GROEP } from "@/components/ui/button";
-import { BackLink } from "@/components/back-link";
-import { PageHeader } from "@/components/ui/page-header";
+import { cn } from "@/lib/utils";
+import { INVUL_BREEDTE, InvulKop } from "@/components/contract/InvulLayout";
 import { TaalSchakelaar } from "@/components/contract/TaalSchakelaar";
 import { WordKnop } from "@/components/contract/WordKnop";
 import { getCompanySettings } from "@/lib/settings";
@@ -10,7 +10,6 @@ import { PrintKnop } from "../../[id]/print/PrintBar";
 import { createContract } from "../../actions";
 import { db } from "@/lib/db";
 import { contractUitPlaatsing } from "@/lib/contract-tarieven";
-import { Card, CardContent } from "@/components/ui/card";
 import { buttonVariants } from "@/components/ui/button";
 import { Select } from "@/components/ui/field";
 import type { Contract } from "@prisma/client";
@@ -63,36 +62,38 @@ export default async function NieuwContractPage({
     return `/contracten/nieuw/overeenkomst${s ? `?${s}` : ""}`;
   };
   return (
-    <div className="space-y-6">
-      <BackLink href="/contracten/nieuw">Terug naar nieuw contract</BackLink>
-      <PageHeader
-        title="Overeenkomst van opdracht"
-        description="Vul het formulier in en bekijk het resultaat onder Voorbeeld. Opslaan als concept, of Klaar als alles is ingevuld — ontbreekt er iets, dan krijg je een melding."
+    <div className={cn(INVUL_BREEDTE, "space-y-6")}>
+      <InvulKop
+        terug={{ href: "/contracten/nieuw", label: "Terug naar nieuw contract" }}
+        titel="Overeenkomst van opdracht"
+        uitleg="Vul het formulier in en bekijk het resultaat onder Voorbeeld. Opslaan als concept, of Klaar als alles is ingevuld — ontbreekt er iets, dan krijg je een melding."
       />
       {keuzes.length > 0 && (
-        <Card>
-          <CardContent>
-            {/* Native GET-formulier: kies een plaatsing → pagina herlaadt voor-ingevuld. */}
-            <form method="get" className="flex flex-wrap items-end gap-3">
-              {taal === "en" && <input type="hidden" name="taal" value="en" />}
-              <label className="min-w-0 flex-1 text-sm">
-                <span className="mb-1 block font-medium text-ink-900">Voor wie? Kies een plaatsing — dan vullen we alles in</span>
-                <Select name="placementId" required aria-label="Plaatsing">
-                  <option value="">Kies een persoon / plaatsing…</option>
-                  {keuzes.map((k) => (
-                    <option key={k.id} value={k.id}>
-                      {`${k.consultant.firstName} ${k.consultant.lastName} — ${k.title}${k.client ? ` · ${k.client.companyName}` : ""}`}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              <button type="submit" className={buttonVariants({ variant: "success" })}>
-                Invullen
-              </button>
-            </form>
-            <p className="mt-2 text-xs text-ink-500">Nieuw persoon (nog geen plaatsing)? Vul het formulier hieronder gewoon zelf in.</p>
-          </CardContent>
-        </Card>
+        <div className="no-print rounded-[10px] border border-ink-200 bg-ink-50/60 px-4 py-3.5">
+          {/* Native GET-formulier: kies een plaatsing → pagina herlaadt voor-ingevuld. */}
+          <form method="get" className="flex flex-wrap items-end gap-3">
+            {taal === "en" && <input type="hidden" name="taal" value="en" />}
+            <label className="min-w-0 flex-1">
+              <span className="mb-1 block text-[13px] font-semibold text-ink-900">
+                Voor wie? Kies een plaatsing — dan vullen we alles in
+              </span>
+              <Select name="placementId" required aria-label="Plaatsing">
+                <option value="">Kies een persoon / plaatsing…</option>
+                {keuzes.map((k) => (
+                  <option key={k.id} value={k.id}>
+                    {`${k.consultant.firstName} ${k.consultant.lastName} — ${k.title}${k.client ? ` · ${k.client.companyName}` : ""}`}
+                  </option>
+                ))}
+              </Select>
+            </label>
+            <button type="submit" className={buttonVariants({ variant: "success" })}>
+              Invullen
+            </button>
+          </form>
+          <p className="mt-2 text-[12.5px] text-ink-500">
+            Nieuw persoon (nog geen plaatsing)? Vul het formulier hieronder gewoon zelf in.
+          </p>
+        </div>
       )}
       <ContractForm
         key={defaults?.placementId ?? defaults?.consultantId ?? "leeg"}

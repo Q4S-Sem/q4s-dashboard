@@ -44,6 +44,16 @@ export function Pil({ toon, children }: { toon: Toon; children: React.ReactNode 
   );
 }
 
+/** De rail en de segmentjes van de weergaven — één opmaak voor beide varianten. */
+const RAIL = "flex flex-wrap gap-0.5 rounded-[9px] bg-ink-100 p-[3px]";
+const segment = (actief: boolean) =>
+  cn(
+    "flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12.5px] font-semibold transition-colors",
+    actief
+      ? "bg-white text-ink-900 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--color-ink-200)]"
+      : "text-ink-500 hover:text-ink-900",
+  );
+
 /** Opgeslagen weergaven als gesegmenteerde knop, met aantal per weergave. */
 export function Weergaven<T extends string>({
   opties,
@@ -55,7 +65,7 @@ export function Weergaven<T extends string>({
   onKies: (id: T) => void;
 }) {
   return (
-    <div role="tablist" className="flex gap-0.5 rounded-[9px] bg-ink-100 p-[3px]">
+    <div role="tablist" className={RAIL}>
       {opties.map((o) => (
         <button
           key={o.id}
@@ -63,10 +73,7 @@ export function Weergaven<T extends string>({
           role="tab"
           aria-selected={o.id === actief}
           onClick={() => onKies(o.id)}
-          className={cn(
-            "flex h-[26px] items-center gap-1.5 whitespace-nowrap rounded-md px-2.5 text-[12.5px] font-semibold transition-colors",
-            o.id === actief ? "bg-white text-ink-900 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--color-ink-200)]" : "text-ink-500 hover:text-ink-900",
-          )}
+          className={segment(o.id === actief)}
         >
           {o.label}
           <span className="text-[11px] font-medium text-ink-400 tabular-nums">{o.aantal}</span>
@@ -75,6 +82,49 @@ export function Weergaven<T extends string>({
     </div>
   );
 }
+
+/**
+ * Dezelfde weergaven, maar als links — voor pagina's die server-side filteren
+ * (de keuze staat in de URL en is dus te delen). Zelfde opmaak als `Weergaven`.
+ */
+export function WeergavenLinks({
+  opties,
+  actief,
+  label,
+}: {
+  opties: readonly { id: string; label: string; aantal: number; href: string }[];
+  actief: string;
+  /** Het aria-label van de rij, bv. "Opgestelde documenten". */
+  label: string;
+}) {
+  return (
+    <nav aria-label={label} className={RAIL}>
+      {opties.map((o) => (
+        <Link
+          key={o.id}
+          href={o.href}
+          aria-current={o.id === actief ? "page" : undefined}
+          className={segment(o.id === actief)}
+        >
+          {o.label}
+          <span className="text-[11px] font-medium text-ink-400 tabular-nums">{o.aantal}</span>
+        </Link>
+      ))}
+    </nav>
+  );
+}
+
+/**
+ * Kop-, cel- en tabelklassen van een lijsttabel (de grote lijst zelf; de kleine
+ * tabellen in een dossier gebruiken `SECTIE_*` hieronder) en de icoonknop in de
+ * actiecel. Eén maat, zodat elke lijst dezelfde regelhoogte houdt.
+ */
+export const LIJST_TABEL = "w-full border-separate border-spacing-0 text-[13.5px]";
+export const LIJST_TH =
+  "sticky top-0 z-[1] h-9 border-b border-ink-200 bg-white px-3 text-left text-[11.5px] font-semibold whitespace-nowrap text-ink-500";
+export const LIJST_TD = "h-[46px] border-b border-ink-100 px-3 whitespace-nowrap";
+export const LIJST_ICOON =
+  "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
 
 // ---------------------------------------------------------------------------
 // Bouwstenen van de dossier-overzichten: de KPI-strook, een sectie met kop en

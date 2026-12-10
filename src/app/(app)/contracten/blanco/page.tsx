@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { Contract } from "@prisma/client";
-import { PageHeader } from "@/components/ui/page-header";
+import { INVUL_BREEDTE, InvulKop } from "@/components/contract/InvulLayout";
 import { ContractVel } from "@/components/contract/ContractVel";
 import { PersoonsgegevensVel } from "@/components/contract/PersoonsgegevensVel";
 import { OfferteVel } from "@/components/contract/OfferteVel";
@@ -50,10 +50,11 @@ export default async function BlancoPage({ searchParams }: { searchParams: Promi
   const handtekening = q4sHandtekeningDataUri();
 
   return (
-    <div className="space-y-6">
-      <div className="no-print">
-        <PageHeader title="Blanco" description="Lege Q4S-documenten om te printen, als PDF te bewaren of als Word te bewerken." />
-      </div>
+    <div className={cn(INVUL_BREEDTE, "space-y-6")}>
+      <InvulKop
+        titel="Blanco"
+        uitleg="Lege Q4S-documenten om te printen, als PDF te bewaren of als Word te bewerken. Een echt stuk vul je in bij Nieuw contract."
+      />
 
       {/* Mapjes zoals bij een plaatsing; taal en downloads rechts op dezelfde lijn. */}
       <div className="no-print flex flex-wrap items-end gap-3 shadow-[inset_0_-1px_0_var(--color-ink-200)]">

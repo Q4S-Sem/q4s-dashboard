@@ -128,6 +128,54 @@ export function groepVan(r: ContractRij): string {
   return r.klant?.trim() || r.sub?.trim() || "Zonder klant";
 }
 
+// ---------------------------------------------------------------------------
+// De ronde op "Nieuw contract": in welke fase een opgesteld stuk zit. Dat is
+// iets anders dan de mappen hierboven — die gaan over het sóórt document.
+// ---------------------------------------------------------------------------
+
+export type Fase = "concepten" | "klaar" | "wacht" | "getekend";
+
+export const FASES = [
+  { id: "concepten", label: "Concepten", uitleg: "Nog niet af — klik om verder te gaan." },
+  { id: "klaar", label: "Klaar om te versturen", uitleg: "Stuur het zelf op (mail) en zet het dan op Verstuurd." },
+  {
+    id: "wacht",
+    label: "Wacht op handtekening",
+    uitleg: "Verstuurd. Komt het getekend terug, upload het: het wordt één pakket in het dossier.",
+  },
+  { id: "getekend", label: "Getekend", uitleg: "Getekend terug en bewaard bij de juiste persoon of klant." },
+] as const;
+
+export function isFase(v: string | null | undefined): v is Fase {
+  return FASES.some((f) => f.id === v);
+}
+
+/**
+ * In welke fase een document zit. `READY` (een opgeslagen offerte of
+ * arbeidsovereenkomst) en `FINAL` (een overeenkomst) betekenen hetzelfde:
+ * klaar om te versturen.
+ */
+export function faseVan(status: string | null | undefined): Fase {
+  if (status === "SIGNED") return "getekend";
+  if (status === "SENT") return "wacht";
+  if (status === "DRAFT") return "concepten";
+  return "klaar";
+}
+
+/** De toon van de fasepil: getekend is af, de rest wacht nog op werk. */
+export function faseToon(f: Fase): Toon {
+  return f === "getekend" ? "groen" : f === "concepten" ? "grijs" : "amber";
+}
+
+/**
+ * Welke fase open staat als de URL er geen noemt: de eerste waar nog werk ligt
+ * (getekend is geen werk), en anders "klaar om te versturen".
+ */
+export function beginFase(gekozen: string | null | undefined, aantal: (f: Fase) => number): Fase {
+  if (isFase(gekozen)) return gekozen;
+  return FASES.find((f) => f.id !== "getekend" && aantal(f.id) > 0)?.id ?? "klaar";
+}
+
 export const WEERGAVEN = [
   { id: "alle", label: "Alle" },
   { id: "vervalt", label: "Verloopt binnen 30 dagen" },

@@ -10,7 +10,10 @@ import {
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
-import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
+import {
+  Initiaal, Pil, Weergaven, Eigenschap,
+  LIJST_ICOON as ICOON, LIJST_TABEL, LIJST_TD as TD, LIJST_TH as TH,
+} from "@/components/ui/lijst";
 import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { sinds } from "@/lib/lijst";
 import {
@@ -21,9 +24,6 @@ import {
 
 type Sleutel = "naam" | "nummer" | "status" | "vervalt" | "laatsteWijziging";
 
-const TH = "sticky top-0 z-[1] h-9 border-b border-ink-200 bg-white px-3 text-left text-[11.5px] font-semibold whitespace-nowrap text-ink-500";
-const TD = "h-[46px] border-b border-ink-100 px-3 whitespace-nowrap";
-const ICOON = "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
 /** Het aantal kolommen — de groepskop loopt er in één cel onderdoor. */
 const KOLOMMEN = 9;
 
@@ -250,7 +250,7 @@ export function ContractenTable({
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className={LIJST_TABEL}>
           <thead>
             <tr>
               <SortKop k="naam" label={naamKop} pl6 sort={sort} setSort={setSort} />

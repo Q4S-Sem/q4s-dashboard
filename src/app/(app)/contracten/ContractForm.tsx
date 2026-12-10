@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useRef, useState } from "react";
 import { fromRateText, toRateText, type RateUnit } from "@/lib/contract-tarief";
 import type { Contract } from "@prisma/client";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { InvulBalk, InvulSectie } from "@/components/contract/InvulLayout";
 import { Field, Input, Textarea, Select } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { Button } from "@/components/ui/button";
@@ -206,124 +206,111 @@ export function ContractForm({
       )}
 
       {/* Contract */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Contract</CardTitle>
-          <span className="text-sm text-ink-400">
-            {d?.consultantId
-              ? "Voor-ingevuld uit de persoon en zijn plaatsing — controleer en vul aan."
-              : "Nieuw persoon: alles staat op het contract zelf."}
-          </span>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-5 sm:grid-cols-3">
-            <Field
-              label="Naam opdrachtnemer"
-              htmlFor="contractorName"
-              required
-              error={e.contractorName}
-              hint="Zoals het op het contract komt (persoon of zijn bedrijf)"
+      <InvulSectie
+        nummer={1}
+        titel="Contract"
+        uitleg={
+          d?.consultantId
+            ? "Voor-ingevuld uit de persoon en zijn plaatsing — controleer en vul aan."
+            : "Nieuw persoon: alles staat op het contract zelf."
+        }
+      >
+        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-3">
+          <Field
+            label="Naam opdrachtnemer"
+            htmlFor="contractorName"
+            required
+            error={e.contractorName}
+            hint="Zoals het op het contract komt (persoon of zijn bedrijf)"
+          >
+            <Input
+              id="contractorName"
+              name="contractorName"
+              defaultValue={c?.contractorName ?? d?.contractorName ?? ""}
+              required placeholder="Jan de Vries"
+            />
+          </Field>
+          <Field
+            label="Contractnummer / referentie"
+            htmlFor="number"
+            error={e.number}
+            hint="Bijv. Q4S-OVO-2025-001"
+          >
+            <Input id="number" name="number" defaultValue={c?.number ?? ""} placeholder="Q4S-2026-001" />
+          </Field>
+          <Field label="Status" htmlFor="status" error={e.status}>
+            <Select
+              id="status"
+              name="status"
+              defaultValue={c?.status ?? "DRAFT"}
             >
-              <Input
-                id="contractorName"
-                name="contractorName"
-                defaultValue={c?.contractorName ?? d?.contractorName ?? ""}
-                required placeholder="Jan de Vries"
-              />
-            </Field>
-            <Field
-              label="Contractnummer / referentie"
-              htmlFor="number"
-              error={e.number}
-              hint="Bijv. Q4S-OVO-2025-001"
-            >
-              <Input id="number" name="number" defaultValue={c?.number ?? ""} placeholder="Q4S-2026-001" />
-            </Field>
-            <Field label="Status" htmlFor="status" error={e.status}>
-              <Select
-                id="status"
-                name="status"
-                defaultValue={c?.status ?? "DRAFT"}
-              >
-                {CONTRACT_STATUSES.map((s) => (
-                  <option key={s.value} value={s.value}>
-                    {s.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-        </CardContent>
-      </Card>
+              {CONTRACT_STATUSES.map((s) => (
+                <option key={s.value} value={s.value}>
+                  {s.label}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+      </InvulSectie>
 
       {/* Opdrachtnemer */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Opdrachtnemer (partij 2)</CardTitle>
-          <span className="text-sm text-ink-400">
-            Zoals het op het contract komt te staan.
-          </span>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-5 sm:grid-cols-2">
-            <Field
-              label="Gevestigd te"
-              htmlFor="contractorAddress"
-              error={e.contractorAddress}
-            >
-              <Input
-                id="contractorAddress"
-                name="contractorAddress"
-                defaultValue={
-                  c?.contractorAddress ?? d?.contractorAddress ?? ""
-                } placeholder="Industrieweg 12, 3044 AS Rotterdam"
-              />
-            </Field>
-            <Field
-              label="KvK-nummer"
-              htmlFor="contractorKvk"
-              error={e.contractorKvk}
-            >
-              <Input
-                id="contractorKvk"
-                name="contractorKvk"
-                defaultValue={c?.contractorKvk ?? d?.contractorKvk ?? ""} placeholder="12345678"
-              />
-            </Field>
-            <Field
-              label="BTW-nummer"
-              htmlFor="contractorVat"
-              error={e.contractorVat}
-            >
-              <Input
-                id="contractorVat"
-                name="contractorVat"
-                defaultValue={c?.contractorVat ?? d?.contractorVat ?? ""} placeholder="NL001234567B01"
-              />
-            </Field>
-            <Field
-              label="IBAN"
-              htmlFor="contractorIban"
-              error={e.contractorIban}
-            >
-              <Input
-                id="contractorIban"
-                name="contractorIban"
-                defaultValue={c?.contractorIban ?? d?.contractorIban ?? ""}
-                placeholder="NL00 BANK 0000 0000 00"
-              />
-            </Field>
-          </div>
-        </CardContent>
-      </Card>
+      <InvulSectie nummer={2} titel="Opdrachtnemer (partij 2)" uitleg="Zoals het op het contract komt te staan.">
+        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
+          <Field
+            label="Gevestigd te"
+            htmlFor="contractorAddress"
+            error={e.contractorAddress}
+          >
+            <Input
+              id="contractorAddress"
+              name="contractorAddress"
+              defaultValue={
+                c?.contractorAddress ?? d?.contractorAddress ?? ""
+              } placeholder="Industrieweg 12, 3044 AS Rotterdam"
+            />
+          </Field>
+          <Field
+            label="KvK-nummer"
+            htmlFor="contractorKvk"
+            error={e.contractorKvk}
+          >
+            <Input
+              id="contractorKvk"
+              name="contractorKvk"
+              defaultValue={c?.contractorKvk ?? d?.contractorKvk ?? ""} placeholder="12345678"
+            />
+          </Field>
+          <Field
+            label="BTW-nummer"
+            htmlFor="contractorVat"
+            error={e.contractorVat}
+          >
+            <Input
+              id="contractorVat"
+              name="contractorVat"
+              defaultValue={c?.contractorVat ?? d?.contractorVat ?? ""} placeholder="NL001234567B01"
+            />
+          </Field>
+          <Field
+            label="IBAN"
+            htmlFor="contractorIban"
+            error={e.contractorIban}
+          >
+            <Input
+              id="contractorIban"
+              name="contractorIban"
+              defaultValue={c?.contractorIban ?? d?.contractorIban ?? ""}
+              placeholder="NL00 BANK 0000 0000 00"
+            />
+          </Field>
+        </div>
+      </InvulSectie>
 
       {/* Opdracht */}
-      <Card>
-        <CardHeader>
-          <CardTitle>De opdracht</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-5 sm:grid-cols-2">
+      <InvulSectie nummer={3} titel="De opdracht" uitleg="Waarvoor hij komt, en bij welke derde het werk zit.">
+        <div className="space-y-4">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field
               label="Vakgebied Opdrachtgever"
               htmlFor="fieldOfWork"
@@ -373,68 +360,61 @@ export function ContractForm({
               defaultValue={c?.workDescription ?? ""} placeholder="Uitvoeren van lasinspecties en rapportage conform ISO 5817 …"
             />
           </Field>
-        </CardContent>
-      </Card>
+        </div>
+      </InvulSectie>
 
       {/* Duur */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Duur &amp; opzegging (artikel 3 &amp; 5)</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-4">
-            <Field label="Aanvang" htmlFor="startDate" error={e.startDate}>
-              <Input
-                id="startDate"
-                name="startDate"
-                type="date"
-                defaultValue={toDateInput(c?.startDate ?? null)}
-              />
-            </Field>
-            <Field label="Tot" htmlFor="endDate" error={e.endDate}>
-              <Input
-                id="endDate"
-                name="endDate"
-                type="date"
-                defaultValue={toDateInput(c?.endDate ?? null)}
-              />
-            </Field>
-            <Field
-              label="Contractduur"
-              htmlFor="projectDuration"
-              error={e.projectDuration}
-              hint="Bijv. 4 maanden met optie tot verlenging"
-            >
-              <Input
-                id="projectDuration"
-                name="projectDuration"
-                defaultValue={c?.projectDuration ?? ""} placeholder="6 maanden"
-              />
-            </Field>
-            <Field
-              label="Opzegtermijn"
-              htmlFor="noticePeriod"
-              error={e.noticePeriod}
-            >
-              <Input
-                id="noticePeriod"
-                name="noticePeriod"
-                defaultValue={c?.noticePeriod ?? "twee (2) weken"} placeholder="2 weken"
-              />
-            </Field>
-          </div>
-        </CardContent>
-      </Card>
+      <InvulSectie nummer={4} titel="Duur & opzegging (artikel 3 & 5)" uitleg="Laat de einddatum leeg bij onbepaalde tijd.">
+        <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Field label="Aanvang" htmlFor="startDate" error={e.startDate}>
+            <Input
+              id="startDate"
+              name="startDate"
+              type="date"
+              defaultValue={toDateInput(c?.startDate ?? null)}
+            />
+          </Field>
+          <Field label="Tot" htmlFor="endDate" error={e.endDate}>
+            <Input
+              id="endDate"
+              name="endDate"
+              type="date"
+              defaultValue={toDateInput(c?.endDate ?? null)}
+            />
+          </Field>
+          <Field
+            label="Contractduur"
+            htmlFor="projectDuration"
+            error={e.projectDuration}
+            hint="Bijv. 4 maanden met optie tot verlenging"
+          >
+            <Input
+              id="projectDuration"
+              name="projectDuration"
+              defaultValue={c?.projectDuration ?? ""} placeholder="6 maanden"
+            />
+          </Field>
+          <Field
+            label="Opzegtermijn"
+            htmlFor="noticePeriod"
+            error={e.noticePeriod}
+          >
+            <Input
+              id="noticePeriod"
+              name="noticePeriod"
+              defaultValue={c?.noticePeriod ?? "twee (2) weken"} placeholder="2 weken"
+            />
+          </Field>
+        </div>
+      </InvulSectie>
 
       {/* Vergoeding */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Vergoeding (artikel 6)</CardTitle>
-          <span className="text-sm text-ink-400">
-            Kies per tarief € (bedrag) of % (percentage) en vul het getal in.
-          </span>
-        </CardHeader>
-        <CardContent className="space-y-5">
+      <InvulSectie
+        nummer={5}
+        titel="Vergoeding (artikel 6)"
+        uitleg="Kies per tarief € (bedrag) of % (percentage) en vul het getal in."
+      >
+        <div className="space-y-5">
           {/* Zelfde tabel als artikel 6 op het contract: per rij (uurtarief, overuren, dagtarief) vijf kolommen. */}
           <div className="space-y-4">
             {TARIEF_RIJEN.map(([rij, namen]) => (
@@ -461,7 +441,7 @@ export function ContractForm({
               </div>
             ))}
           </div>
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-3">
             <Field
               label="Voor overuren gelden uren"
               htmlFor="overtimeApplies"
@@ -495,7 +475,7 @@ export function ContractForm({
               <RateInput name="kmRate" defaultValue={c?.kmRate ?? "€ 0,45"} />
             </Field>
           </div>
-          <div className="grid gap-5 sm:grid-cols-3">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-3">
             <Field
               label="Factuur-e-mail"
               htmlFor="invoiceEmail"
@@ -530,15 +510,16 @@ export function ContractForm({
               BTW verlegd (reverse charge)
             </label>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </InvulSectie>
 
       {/* Verzekering + aanvullende artikelen */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Verzekering &amp; aanvullende artikelen</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
+      <InvulSectie
+        nummer={6}
+        titel="Verzekering & aanvullende artikelen"
+        uitleg="De WA-dekking, en welke artikelen je optioneel meeneemt."
+      >
+        <div className="space-y-5">
           <Field
             label="WA-verzekering dekking (artikel 8)"
             htmlFor="insuranceCover"
@@ -583,16 +564,13 @@ export function ContractForm({
               Artikel 14 — Intellectueel eigendom
             </label>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </InvulSectie>
 
       {/* Ondertekening */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Ondertekening</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="grid gap-5 sm:grid-cols-2">
+      <InvulSectie nummer={7} titel="Ondertekening" uitleg="De opdrachtnemer tekent zelf — zijn blok blijft open op het contract.">
+        <div className="space-y-4">
+          <div className="grid gap-x-5 gap-y-4 sm:grid-cols-2">
             <Field
               label="Ondertekenaar Opdrachtgever (Q4S)"
               htmlFor="signerClient"
@@ -641,13 +619,14 @@ export function ContractForm({
               defaultValue={c?.notes ?? ""} placeholder="Alleen intern zichtbaar"
             />
           </Field>
-        </CardContent>
-      </Card>
+        </div>
+      </InvulSectie>
 
-      <div className="flex justify-end gap-3">
+      {/* Blijft onderaan in beeld: een lang formulier scrolt, Opslaan niet weg. */}
+      <InvulBalk>
         <ConfirmCancel href={cancelHref} />
         <SubmitButton pendingLabel="Opslaan…">Opslaan</SubmitButton>
-      </div>
+      </InvulBalk>
     </form>
   );
   if (!voorbeeld) return form;

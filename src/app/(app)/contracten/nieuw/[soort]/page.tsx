@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
-import { BackLink } from "@/components/back-link";
-import { PageHeader } from "@/components/ui/page-header";
+import { cn } from "@/lib/utils";
+import { INVUL_BREEDTE, InvulKop } from "@/components/contract/InvulLayout";
 import { TaalSchakelaar } from "@/components/contract/TaalSchakelaar";
 import { getCompanySettings } from "@/lib/settings";
 import { contractFooterLine } from "@/lib/contract-doc";
@@ -39,14 +39,12 @@ export default async function DocInvullenPage({
   }
 
   return (
-    <div className="space-y-6">
-      <div className="no-print space-y-4">
-        <BackLink href="/contracten/nieuw">Terug naar nieuw contract</BackLink>
-        <PageHeader
-          title={TITELS[soort]}
-          description="Vul het formulier in en bekijk het document onder Voorbeeld. Klik Opslaan om het te bewaren (staat dan bij Nieuw contract). Download Word of print / sla op als PDF."
-        />
-      </div>
+    <div className={cn(INVUL_BREEDTE, "space-y-6")}>
+      <InvulKop
+        terug={{ href: "/contracten/nieuw", label: "Terug naar nieuw contract" }}
+        titel={TITELS[soort]}
+        uitleg="Vul het formulier in en bekijk het document onder Voorbeeld. Opslaan bewaart het bij Nieuw contract; Word of printen staat rechtsboven."
+      />
       <DocInvullen taalKeuze={<TaalSchakelaar taal={taal} href={(t) => `/contracten/nieuw/${soort}?taal=${t}${doc ? `&doc=${doc.id}` : ""}`} />} opgeslagen={opgeslagen} key={doc?.id ?? "nieuw"} soort={soort} taal={taal} logoSrc={contractLogoDataUri()} handtekening={q4sHandtekeningDataUri()} footerLine={footerLine} />
     </div>
   );

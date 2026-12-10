@@ -146,13 +146,13 @@ const HUB_LIST: NavHub[] = [
     // Eigen werkplek: contracten invullen, controleren, printen en opslaan.
     label: "Contracten",
     href: "/contracten",
-    start: "/contracten/nieuw",
     icon: FileSignature,
     illustration: "contract",
     items: [
+      // Volgorde zoals je ermee werkt: eerst de mappen met alles, dan opstellen.
+      { href: "/contracten", label: "Contracten", icon: FileSignature, exact: true },
       { href: "/contracten/nieuw", label: "Nieuw contract", icon: Plus },
       { href: "/contracten/blanco", label: "Blanco", icon: FileText },
-      { href: "/contracten", label: "Contracten", icon: FileSignature, exact: true },
     ],
   },
   {

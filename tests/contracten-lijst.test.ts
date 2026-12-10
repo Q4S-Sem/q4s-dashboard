@@ -5,7 +5,8 @@ import {
   inWeergave, statusPil, vervalPil, vervalStand, vervaltBinnenkort, verlopenEnGeldend, vraagtAandacht,
   geldend, compleet, dagenTot, vrijeDatum, docWaarden, mapVan, isMap, isWeergave, groepVan, mapTellers, tariefLabel,
   dossierSignaal, ontbreekt, zoekTekst, vervalRang, totalen, vervalTellers, isDocument, vervalMelding,
-  type ContractRij,
+  FASES, isFase, faseVan, faseToon, beginFase,
+  type ContractRij, type Fase,
 } from "../src/lib/contracten-lijst";
 
 const NU = new Date(2026, 11, 8, 15, 30); // di 8 dec 2026, middag
@@ -107,6 +108,40 @@ test("maptellers: aantal per map, met wat bijna om is en wat al om is", () => {
     offerte: { aantal: 1, binnenkort: 0, verlopen: 0 },
     arbeidsovereenkomst: { aantal: 2, binnenkort: 0, verlopen: 1 },
   });
+});
+
+// ---------------------------------------------------------------------------
+// De fases op "Nieuw contract"
+// ---------------------------------------------------------------------------
+
+test("fases: van concept naar getekend, READY en FINAL zijn hetzelfde", () => {
+  assert.deepEqual(FASES.map((f) => f.id), ["concepten", "klaar", "wacht", "getekend"]);
+  assert.equal(isFase("wacht"), true);
+  assert.equal(isFase("verstuurd"), false);
+  assert.equal(isFase(undefined), false);
+
+  assert.equal(faseVan("DRAFT"), "concepten");
+  assert.equal(faseVan("FINAL"), "klaar");
+  assert.equal(faseVan("READY"), "klaar");
+  assert.equal(faseVan("SENT"), "wacht");
+  assert.equal(faseVan("SIGNED"), "getekend");
+  assert.equal(faseVan(null), "klaar");
+
+  assert.equal(faseToon("concepten"), "grijs");
+  assert.equal(faseToon("klaar"), "amber");
+  assert.equal(faseToon("wacht"), "amber");
+  assert.equal(faseToon("getekend"), "groen");
+});
+
+test("zonder ?map= staat de eerste fase met werk open, getekend nooit vanzelf", () => {
+  const alleen = (fase: Fase) => (f: Fase) => (f === fase ? 3 : 0);
+  assert.equal(beginFase("wacht", () => 0), "wacht"); // keuze uit de URL gaat voor
+  assert.equal(beginFase(null, () => 0), "klaar"); // niets te doen
+  assert.equal(beginFase(undefined, alleen("wacht")), "wacht");
+  assert.equal(beginFase("onzin", alleen("concepten")), "concepten");
+  assert.equal(beginFase(null, alleen("getekend")), "klaar");
+  // Ligt er in twee fases werk, dan opent de vroegste.
+  assert.equal(beginFase(null, (f) => (f === "concepten" || f === "wacht" ? 1 : 0)), "concepten");
 });
 
 // ---------------------------------------------------------------------------
