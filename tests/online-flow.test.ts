@@ -42,10 +42,10 @@ function rij(extra: Partial<OnlineRij> = {}): OnlineRij {
 
 // --- Stap 1: de vacature ----------------------------------------------------
 
-test("vacature is klaar met opdrachtgever én vakgebied, anders bezig", () => {
+test("vacature is klaar met vakgebied, anders bezig; opdrachtgever telt niet mee", () => {
   assert.equal(stapVacature(rij()), "klaar");
   assert.equal(stapVacature(rij({ discipline: null })), "bezig");
-  assert.equal(stapVacature(rij({ opdrachtgever: null })), "bezig");
+  assert.equal(stapVacature(rij({ opdrachtgever: null })), "klaar");
   // Plaats weegt niet mee: een vacature zonder standplaats is uit te werken.
   assert.equal(stapVacature(rij({ plaats: null })), "klaar");
 });

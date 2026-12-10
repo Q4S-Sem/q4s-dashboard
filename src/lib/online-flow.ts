@@ -68,10 +68,11 @@ export function websiteFase(vac: { status: string } | null): "concept" | "gereed
   return "gereed";
 }
 
-/** Stap 1 — de vacature zelf: zonder opdrachtgever en vakgebied valt er geen
- *  goede tekst van te maken. De rij bestaat altijd, dus nooit "leeg". */
+/** Stap 1 — de vacature zelf: klaar zodra het vakgebied bekend is. De
+ *  opdrachtgever telt bewust NIET mee (eigenaar: vaak onbekend of geheim).
+ *  De rij bestaat altijd, dus nooit "leeg". */
 export function stapVacature(r: OnlineRij): Stand {
-  return r.opdrachtgever && r.discipline ? "klaar" : "bezig";
+  return r.discipline ? "klaar" : "bezig";
 }
 
 /** Stap 2 — de tekst: alle drie de website-secties gevuld is klaar. */
