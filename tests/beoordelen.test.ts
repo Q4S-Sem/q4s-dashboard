@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   MAPPEN,
   afwijsBericht,
+  beoordeelSpoorVan,
   binnenkomstLabel,
   dubbelMelding,
   kerngegevens,
@@ -53,6 +54,15 @@ test("drie mappen: wachtrij, twijfel en buiten EU", () => {
   assert.equal(mapVan(undefined), "wachtrij");
   assert.equal(mapVan("twijfel"), "twijfel");
   assert.equal(mapVan("bestaat-niet"), "wachtrij");
+});
+
+test("het spoor komt uit de URL, met Projecten als terugval", () => {
+  assert.equal(beoordeelSpoorVan(undefined), "PROJECT");
+  assert.equal(beoordeelSpoorVan("VAST"), "VAST");
+  assert.equal(beoordeelSpoorVan("ALLES"), "ALLES");
+  // Een onbekende of oude waarde mag nooit een lege lijst opleveren.
+  assert.equal(beoordeelSpoorVan("vast"), "PROJECT");
+  assert.equal(beoordeelSpoorVan("PROJECT"), "PROJECT");
 });
 
 test("buiten de EU gaat altijd naar de eigen map, ook met een oordeel erop", () => {
