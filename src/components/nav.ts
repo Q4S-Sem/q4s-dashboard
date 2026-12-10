@@ -65,6 +65,11 @@ export type NavItem = {
    *  BackLink zijn label vindt), maar NIET in het menu zelf. Voor schermen die
    *  je alleen vanuit een ander scherm opent. */
   hidden?: boolean;
+  /** Wijst naar een pagina van een ÁNDERE werkplek — de laatste stap van een
+   *  flow die daar woont (Recruitment → "Geplaatst" = Gegevens → Plaatsingen).
+   *  Staat wel in het menu, maar doet niet mee aan de werkplek-bepaling en niet
+   *  aan de rechten: die horen bij de werkplek die de pagina bezit. */
+  elders?: boolean;
 };
 
 // A hub = an "app" on the launcher. `href` is its landing page; `items` are its
@@ -182,16 +187,23 @@ const HUB_LIST: NavHub[] = [
     icon: Sparkles,
     illustration: "team",
     items: [
+      // ÉÉN FLOW, ÉÉN RICHTING: binnen (al gefilterd op EU) → beoordelen →
+      // talentpool → match op vacature → pipeline → geplaatst. Geen aparte
+      // menu-sectie meer voor het spoor WNS+Deta vast: dat is een chip "Vast"
+      // op Beoordelen/Talentpool/Pipeline (?spoor=VAST), zodat de recruiter één
+      // werkplek heeft in plaats van twee kolommen met dezelfde namen.
       { href: "/recruitment", label: "Overzicht", icon: LayoutDashboard, exact: true },
-      { href: "/kandidaten", label: "Binnen (24 uur)", icon: Inbox, section: "Projecten", exact: true, badge: "binnenProject" },
-      { href: "/kandidaten/alle", label: "Talentpool", icon: Users, section: "Projecten" },
-      { href: "/crm", label: "Pipeline", icon: Kanban, section: "Projecten", exact: true },
-      { href: "/vast", label: "Binnen (24 uur)", icon: Inbox, section: "WNS+Deta vast", exact: true, badge: "binnenVast" },
-      { href: "/vast/alle", label: "Talentpool", icon: Users, section: "WNS+Deta vast" },
-      { href: "/vast/pipeline", label: "Pipeline", icon: Kanban, section: "WNS+Deta vast" },
+      { href: "/kandidaten", label: "Beoordelen", icon: ClipboardCheck, exact: true, badge: "beoordelen" },
+      { href: "/kandidaten/alle", label: "Talentpool", icon: Users },
+      { href: "/crm", label: "Pipeline", icon: Kanban, exact: true },
+      // De laatste stap woont bij Gegevens → Plaatsingen (vandaar `elders`).
+      { href: "/plaatsingen?weergave=actief", label: "Geplaatst", icon: Briefcase, elders: true },
       // De vacatures zelf staan niet meer hier maar in de werkplek Online
       // (vacature → tekst → website → social). Recruitment houdt de kandidaten.
       // Niet meer in het menu (route blijft bereikbaar):
+      { href: "/vast", label: "Beoordelen — vast", icon: Inbox, exact: true, hidden: true },
+      { href: "/vast/alle", label: "Talentpool — vast", icon: Users, hidden: true },
+      { href: "/vast/pipeline", label: "Pipeline — vast", icon: Kanban, hidden: true },
       { href: "/kandidaten/beschikbaar", label: "Beschikbaar", icon: UserCheck, hidden: true },
       { href: "/sollicitaties", label: "Sollicitaties", icon: ClipboardList, hidden: true },
       { href: "/crm/opvolging", label: "Opvolging", icon: CalendarClock, hidden: true },
@@ -323,6 +335,9 @@ export function hubForPath(pathname: string): NavHub | null {
     // bedoeld om te bepalen welk item oplicht, niet in welke werkplek je zit.
     // /website/cv-inbox/importeren hoort bij CV's, ook al is het item zelf exact.
     for (const it of hub.items) {
+      // Een `elders`-item is een doorsteekje naar een andere werkplek en zegt
+      // dus niets over wie dit pad bezit.
+      if (it.elders) continue;
       const raakt = pathname === it.href || pathname.startsWith(`${it.href}/`);
       if (!raakt) continue;
       const s = it.href.length + 1000; // items gaan vóór het hub-pad zelf
@@ -378,10 +393,22 @@ export function canSeeHub(hub: NavHub, access: UserAccess | null | undefined): b
  */
 export function visibleItems(hub: NavHub, access: UserAccess | null | undefined): NavItem[] {
   if (isFullAccess(access)) return hub.items;
-  const hubPageHrefs = hub.items.map((it) => it.href);
-  const explicit = access!.allowedPages.filter((p) => hubPageHrefs.includes(p));
+  const explicit = expliciet(hub, access!);
   if (explicit.length === 0) return hub.items;
-  return hub.items.filter((it) => explicit.includes(it.href));
+  // Een `elders`-item blijft staan: het hoort bij de flow van deze werkplek, en
+  // of je de pagina erachter mag openen beslist die andere werkplek.
+  return hub.items.filter((it) => it.elders || explicit.includes(it.href));
+}
+
+/** De pagina's van déze hub die expliciet zijn aangevinkt (`elders` doet niet mee). */
+function expliciet(hub: NavHub, access: UserAccess): string[] {
+  const eigen = eigenHrefs(hub);
+  return access.allowedPages.filter((p) => eigen.includes(p));
+}
+
+/** De hrefs die deze hub écht bezit — dus zonder de doorsteekjes (`elders`). */
+function eigenHrefs(hub: NavHub): string[] {
+  return hub.items.filter((it) => !it.elders).map((it) => it.href);
 }
 
 /** De hubs die op het startscherm/menu zichtbaar zijn voor deze gebruiker. */
@@ -402,8 +429,8 @@ export function canAccessPath(pathname: string, access: UserAccess | null | unde
   if (!hub) return true; // geen hub → buiten het model (home, login, account)
   if (!canSeeHub(hub, access)) return false;
 
-  const hubPageHrefs = hub.items.map((it) => it.href);
-  const explicit = access!.allowedPages.filter((p) => hubPageHrefs.includes(p));
+  const hubPageHrefs = eigenHrefs(hub);
+  const explicit = expliciet(hub, access!);
   if (explicit.length === 0) return true; // hele hub toegestaan
 
   // Het pad hoort bij het LANGST passende menu-item (zoals hubForPath): anders geeft
@@ -445,6 +472,12 @@ const LEGACY_HREFS: Record<string, string> = {
   // De vacatures stonden onder /crm (werkplek Recruitment) en wonen nu bij
   // Online: een bewaard recht op die pagina verhuist mee.
   "/crm/vacatures": "/online/vacatures",
+  // Het spoor WNS+Deta vast heeft geen eigen menu-sectie meer: het is een chip
+  // "Vast" op Beoordelen/Talentpool/Pipeline (?spoor=VAST). Wie recht had op een
+  // van die pagina's houdt dus recht op het scherm waar dat werk nu gebeurt.
+  "/vast": "/kandidaten",
+  "/vast/alle": "/kandidaten/alle",
+  "/vast/pipeline": "/crm",
   "/website/sollicitaties": "/sollicitaties",
   "/verzenden": "/facturatie/verkoop",
   "/ontvangen-facturen": "/facturatie/inkoop",
@@ -483,7 +516,9 @@ export function navTree(): NavTreeHub[] {
     href: h.href,
     label: h.label,
     items: h.items
-      .filter((it) => !it.hidden)
+      // Verborgen items kies je niet los; een `elders`-item hoort bij de
+      // werkplek die de pagina bezit, dus daar vink je het aan.
+      .filter((it) => !it.hidden && !it.elders)
       .map((it) => ({ href: it.href, label: it.label, section: it.section })),
   }));
 }

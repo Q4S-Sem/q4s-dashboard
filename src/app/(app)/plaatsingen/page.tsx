@@ -6,7 +6,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { isDagtarief } from "@/lib/toeslag";
 import { isAdminSession } from "@/lib/session";
 import { getoondeStatus, ontbrekendVoorActief } from "@/lib/ontbrekende-gegevens";
-import { aantalToeslagen, type ConceptRij, type PlaatsingLijstRij } from "@/lib/plaatsingen-lijst";
+import { aantalToeslagen, weergaveVan, type ConceptRij, type PlaatsingLijstRij } from "@/lib/plaatsingen-lijst";
 import { PlaatsingenTable } from "./PlaatsingenTable";
 
 export const metadata = { title: "Plaatsingen" };
@@ -14,9 +14,9 @@ export const metadata = { title: "Plaatsingen" };
 export default async function PlaatsingenPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; client?: string; concept?: string; gearchiveerd?: string }>;
+  searchParams: Promise<{ error?: string; client?: string; concept?: string; gearchiveerd?: string; weergave?: string }>;
 }) {
-  const { error, client: clientId, concept, gearchiveerd } = await searchParams;
+  const { error, client: clientId, concept, gearchiveerd, weergave } = await searchParams;
 
   const filterClient = clientId
     ? await db.client.findUnique({ where: { id: clientId }, select: { id: true, companyName: true } })
@@ -141,6 +141,7 @@ export default async function PlaatsingenPage({
           concepten={concepten}
           gearchiveerd={gearchiveerdAantal}
           admin={admin}
+          beginWeergave={weergaveVan(weergave)}
         />
       )}
     </div>

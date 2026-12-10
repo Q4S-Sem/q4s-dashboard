@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { canAccessPath, hubForPath, migrateAccessHrefs } from "../src/components/nav";
+import { HUBS, canAccessPath, hubForPath, migrateAccessHrefs, navTree, visibleItems } from "../src/components/nav";
 
 const user = (pages: string[]) => ({ role: "GEBRUIKER", allowedHubs: ["/facturatie"], allowedPages: pages });
 
@@ -87,6 +87,65 @@ test("de oude agenda-adressen horen nog bij de werkplek Agenda", () => {
   assert.equal(hubForPath("/agenda/taken")?.label, "Agenda");
   assert.equal(hubForPath("/agenda/afwezigheid")?.label, "Agenda");
   assert.equal(hubForPath("/agenda/dag/2026-12-10")?.label, "Agenda");
+});
+
+// --- Recruitment is één platte flow (geen sectie "WNS+Deta vast" meer) ------
+
+const recruitment = () => HUBS.find((h) => h.href === "/recruitment")!;
+
+test("het Recruitment-menu is de flow van binnen tot geplaatst, zonder secties", () => {
+  const menu = recruitment().items.filter((it) => !it.hidden);
+  assert.deepEqual(
+    menu.map((it) => it.label),
+    ["Overzicht", "Beoordelen", "Talentpool", "Pipeline", "Geplaatst"],
+  );
+  // Geen enkel menu-item hoort nog in een sectie: het is één rij.
+  assert.deepEqual(menu.filter((it) => it.section), []);
+  // De /vast-routes bestaan nog wél (bij deze werkplek), alleen niet in het menu.
+  const verborgen = recruitment().items.filter((it) => it.hidden).map((it) => it.href);
+  for (const href of ["/vast", "/vast/alle", "/vast/pipeline"]) assert.ok(verborgen.includes(href), href);
+});
+
+test("de /vast-routes houden hun werkplek en hun zijbalk", () => {
+  assert.equal(hubForPath("/vast")?.label, "Recruitment");
+  assert.equal(hubForPath("/vast/alle")?.label, "Recruitment");
+  assert.equal(hubForPath("/vast/pipeline")?.label, "Recruitment");
+});
+
+test("bewaarde rechten op het spoor vast verhuizen naar het scherm waar dat werk nu gebeurt", () => {
+  assert.deepEqual(migrateAccessHrefs(["/vast"]), ["/kandidaten"]);
+  assert.deepEqual(migrateAccessHrefs(["/vast/alle"]), ["/kandidaten/alle"]);
+  assert.deepEqual(migrateAccessHrefs(["/vast/pipeline"]), ["/crm"]);
+  // Dubbel recht (project én vast) blijft één pagina, niet twee.
+  assert.deepEqual(migrateAccessHrefs(["/kandidaten", "/vast"]), ["/kandidaten"]);
+  const u = { role: "GEBRUIKER", allowedHubs: ["/recruitment"], allowedPages: migrateAccessHrefs(["/vast"]) };
+  assert.equal(canAccessPath("/kandidaten", u), true);
+  assert.equal(canAccessPath("/kandidaten/alle", u), false);
+});
+
+test("Geplaatst wijst naar Plaatsingen zonder die pagina van Gegevens af te pakken", () => {
+  const geplaatst = recruitment().items.find((it) => it.label === "Geplaatst")!;
+  assert.equal(geplaatst.elders, true);
+  assert.ok(geplaatst.href.startsWith("/plaatsingen"));
+  // De pagina blijft van Gegevens: daar staat hij in het menu en daar vink je hem aan.
+  assert.equal(hubForPath("/plaatsingen")?.label, "Gegevens");
+  assert.equal(hubForPath("/plaatsingen/abc")?.label, "Gegevens");
+  const inKiezer = navTree()
+    .find((h) => h.href === "/recruitment")!
+    .items.map((it) => it.href);
+  assert.deepEqual(inKiezer.filter((h) => h.startsWith("/plaatsingen")), []);
+  // Eén los recht binnen Recruitment knijpt het menu dicht, maar het
+  // doorsteekje naar de laatste stap blijft staan.
+  const u = { role: "GEBRUIKER", allowedHubs: ["/recruitment"], allowedPages: ["/kandidaten"] };
+  assert.deepEqual(
+    visibleItems(recruitment(), u).map((it) => it.label),
+    ["Beoordelen", "Geplaatst"],
+  );
+  // Andersom knijpt een recht op Plaatsingen (een pagina van Gegevens) deze
+  // werkplek niet dicht: er is binnen Recruitment niets los aangevinkt.
+  const alleen = { role: "GEBRUIKER", allowedHubs: ["/recruitment"], allowedPages: ["/plaatsingen"] };
+  assert.equal(canAccessPath("/crm", alleen), true);
+  assert.equal(visibleItems(recruitment(), alleen).length, recruitment().items.length);
 });
 
 test("de vacature-pagina's horen bij Online, de rest van CRM bij Recruitment", () => {

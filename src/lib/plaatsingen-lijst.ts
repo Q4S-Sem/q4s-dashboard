@@ -63,6 +63,11 @@ export const WEERGAVEN = [
 ] as const;
 export type Weergave = (typeof WEERGAVEN)[number]["id"];
 
+/** De weergave uit de URL (?weergave=), met "Alle" als terugval. */
+export function weergaveVan(v: string | undefined): Weergave {
+  return WEERGAVEN.find((w) => w.id === v)?.id ?? "alle";
+}
+
 export function inWeergave(r: PlaatsingLijstRij, w: Weergave, nu: Date = new Date()): boolean {
   if (w === "actief") return r.getoondeStatus === "ACTIVE";
   if (w === "voorbereiding") return r.getoondeStatus === "INCOMPLETE";

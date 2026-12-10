@@ -49,14 +49,18 @@ export function PlaatsingenTable({
   concepten,
   gearchiveerd,
   admin,
+  beginWeergave = "alle",
 }: {
   plaatsingen: PlaatsingLijstRij[];
   concepten: ConceptRij[];
   gearchiveerd: number;
   admin: boolean;
+  /** Beginstand uit de URL (?weergave=), zodat een link naar "wat er loopt"
+   *  — bijvoorbeeld Recruitment → Geplaatst — direct goed openklapt. */
+  beginWeergave?: Weergave;
 }) {
   const router = useRouter();
-  const [weergave, setWeergave] = useState<Weergave>("alle");
+  const [weergave, setWeergave] = useState<Weergave>(beginWeergave);
   const [q, setQ] = useState("");
   const [sort, setSort] = useState<{ k: Sleutel; op: boolean }>({ k: "start", op: false });
   const [gekozen, setGekozen] = useState<Set<string>>(new Set());
