@@ -12,6 +12,7 @@ schermafbeelding naar de eigenaar, push. Kleine dingen direct zelf. Plannen staa
 | 4 | Hub "Online": vacatures → tekst → website → social | 2026-12-09-online-hub.md | klaar (b42dde4, 621b219, 96ae4d0, 951dcd4, 8e3bb7e) |
 | 5 | Agenda: één pagina (menu al opgeschoond 875c08b), telefoonfeed, Outlook @q4s.nl, belangrijke lagen, te-doen | 2026-12-09-agenda-koppeling.md | wacht |
 | 6 | CV Layout: upload → Q4S-CV → in het CV werken → PDF; 2 menu-items weg | 2026-12-09-cv-layout.md | wacht |
+| 7 | Recruitment-flow: Overzicht, Beoordelen (EU-filter vooraf), Talentpool + AI-match, Pipeline → Geplaatst → Contract | 2026-12-10-recruitment-flow.md | wacht (T1+T2 na Agenda) |
 | — | Ronde 3 overige hubs (CRM, Analytics, Data, Audits, Instellingen) | nog te schrijven | later |
 
 Open vraag aan eigenaar: buiten-EU-kandidaten tonen op /kandidaten/beschikbaar? (nu verborgen, voetregel meldt aantal)
