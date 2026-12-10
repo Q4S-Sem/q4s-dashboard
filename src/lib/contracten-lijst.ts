@@ -137,10 +137,10 @@ export type Fase = "concepten" | "klaar" | "wacht" | "getekend";
 
 export const FASES = [
   { id: "concepten", label: "Concepten", uitleg: "Nog niet af — klik om verder te gaan." },
-  { id: "klaar", label: "Klaar om te versturen", uitleg: "Stuur het zelf op (mail) en zet het dan op Verstuurd." },
+  { id: "klaar", label: "Te versturen", uitleg: "Stuur het zelf op (mail) en zet het dan op Verstuurd." },
   {
     id: "wacht",
-    label: "Wacht op handtekening",
+    label: "Te tekenen",
     uitleg: "Verstuurd. Komt het getekend terug, upload het: het wordt één pakket in het dossier.",
   },
   { id: "getekend", label: "Getekend", uitleg: "Getekend terug en bewaard bij de juiste persoon of klant." },
@@ -178,7 +178,7 @@ export function beginFase(gekozen: string | null | undefined, aantal: (f: Fase) 
 
 export const WEERGAVEN = [
   { id: "alle", label: "Alle" },
-  { id: "vervalt", label: "Verloopt binnen 30 dagen" },
+  { id: "vervalt", label: "Verloopt" }, // = binnen 30 dagen (of al verlopen)
   { id: "concept", label: "Concept" },
   { id: "tekenen", label: "Te tekenen" },
   { id: "getekend", label: "Getekend" },

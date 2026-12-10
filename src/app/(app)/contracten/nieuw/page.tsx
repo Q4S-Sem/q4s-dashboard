@@ -8,7 +8,7 @@ import {
 import { db } from "@/lib/db";
 import { cn, formatDate } from "@/lib/utils";
 import { sinds } from "@/lib/lijst";
-import { Pil, WeergavenLinks, LIJST_ICOON, LIJST_TABEL, LIJST_TD as TD, LIJST_TH as TH } from "@/components/ui/lijst";
+import { Initiaal, Pil, WeergavenLinks, LIJST_ICOON, LIJST_TABEL, LIJST_TD as TD, LIJST_TH as TH } from "@/components/ui/lijst";
 import { TabelZoek } from "@/components/ui/tabel-zoek";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { Select } from "@/components/ui/field";
@@ -231,7 +231,8 @@ export default async function NieuwContractPage({
                   <tr className="group hover:[&>td]:bg-ink-50">
                     <td className={cn(TD, "max-w-[360px] pl-6")}>
                       <Link href={r.href} className="flex items-center gap-2.5">
-                        <r.Icon className="h-4 w-4 shrink-0 text-ink-400" />
+                        {/* Gekleurd blokje per bedrijf/persoon (deel vóór " — "), zoals in de andere lijsten. */}
+                        <Initiaal naam={(r.titel || "Naamloos").split(" — ")[0]} />
                         <span className="min-w-0">
                           <span className="block truncate font-semibold text-ink-900">{r.titel || "Naamloos"}</span>
                           {r.sub && <span className="block truncate text-[12px] font-medium text-ink-400">{r.sub}</span>}
