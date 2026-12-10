@@ -474,7 +474,7 @@ function VandaagStrook({
   ];
   return (
     <div className="flex flex-wrap items-stretch gap-px bg-ink-100">
-      <div className="flex min-w-0 flex-1 items-center gap-2 bg-white px-4 py-3">
+      <div className="flex min-w-[150px] flex-1 items-center gap-2 bg-white px-4 py-3">
         <Clock className="h-4 w-4 shrink-0 text-brand-600" />
         <div className="min-w-0">
           <div className="text-[12px] font-semibold text-ink-500">Vandaag</div>
@@ -489,13 +489,13 @@ function VandaagStrook({
           title={`Alleen ${c.label.toLowerCase()} in de lijst`}
           className="min-w-[132px] flex-1 bg-white px-4 py-3 text-left transition-colors hover:bg-ink-50"
         >
-          <div className="text-[12px] font-semibold text-ink-500">{c.label}</div>
-          <div className="mt-0.5 flex items-center gap-1.5">
+          <div className="truncate text-[12px] font-semibold text-ink-500">{c.label}</div>
+          <div className="mt-0.5 flex min-w-0 items-center gap-1.5">
             <span className={cn("h-2 w-2 shrink-0 rounded-full", c.aantal > 0 ? DOT[c.kleur] : "bg-ink-200")} />
             <span
               className={cn(
-                "text-[15px] font-bold tabular-nums",
-                c.aantal > 0 ? "text-ink-900" : "text-ink-300",
+                "truncate tabular-nums",
+                c.aantal > 0 ? "text-[15px] font-bold text-ink-900" : "text-[12.5px] font-medium text-ink-400",
               )}
             >
               {c.aantal > 0 ? c.aantal : c.leeg}
