@@ -21,7 +21,7 @@ import { pauseVacancy } from "../vacatures/actions";
 import { CloudUpload, Pencil } from "lucide-react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { websiteFase } from "@/lib/online-flow";
-import { VacatureTabs } from "../crm/vacatures/VacatureTabs";
+import { VacatureTabs } from "../online/vacatures/VacatureTabs";
 import { AllesNaarGereed, NaarGereedKnop } from "./TekstVoortgang";
 
 /** Vierkante icoon-knop (uniform met de outline-knoppen). */
@@ -128,8 +128,8 @@ export default async function WebsitePage({
                 <ExternalLink className="h-3.5 w-3.5 text-ink-400" />
               </a>
             )}
-            {/* Nieuwe vacatures ontstaan in Recruitment (die blijft leidend). */}
-            <Link href="/crm/vacatures/nieuw" className={buttonVariants()}>
+            {/* Nieuwe vacatures ontstaan bij Online → Vacatures (die blijft leidend). */}
+            <Link href="/online/vacatures/nieuw" className={buttonVariants()}>
               <Plus className="h-4 w-4" /> Vacature plaatsen
             </Link>
           </div>

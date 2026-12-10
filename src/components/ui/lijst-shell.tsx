@@ -71,6 +71,7 @@ export function Lijst<T extends { id: string }, W extends string>({
   acties,
   balk,
   tegels,
+  filters,
   rijen,
   kolommen,
   weergaven,
@@ -92,6 +93,10 @@ export function Lijst<T extends { id: string }, W extends string>({
    *  werkplek Online). Krijgt de gekozen weergave en de kiesknop mee, zodat de
    *  tegels en de `Weergaven`-schakelaar altijd hetzelfde filter tonen. */
   tegels?: (p: { weergave: W; kies: (w: W) => void }) => React.ReactNode;
+  /** Extra keuzelijsten rechts in de werkbalk (vakgebied/opdrachtgever bij
+   *  Vacatures). De lijst zelf filtert daar NIET op: geef `rijen` al gefilterd
+   *  mee, dan tellen de weergaven en "n van m" mee met wat je gekozen hebt. */
+  filters?: React.ReactNode;
   rijen: T[];
   kolommen: Kolom<T>[];
   weergaven: readonly { id: W; label: string }[];
@@ -189,6 +194,7 @@ export function Lijst<T extends { id: string }, W extends string>({
             {zichtbaar.length} van {rijen.length}
           </span>
         )}
+        {filters && <div className="flex flex-wrap items-center gap-2 sm:ml-auto">{filters}</div>}
       </div>
 
       {/* Tabel */}

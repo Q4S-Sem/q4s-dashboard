@@ -96,7 +96,7 @@ export default async function BedrijfWerkruimtePage({
           </span>
         }
         actions={
-          <Link href={`/crm/vacatures/nieuw?company=${encodeURIComponent(client.companyName)}`} className={buttonVariants()}>
+          <Link href={`/online/vacatures/nieuw?company=${encodeURIComponent(client.companyName)}`} className={buttonVariants()}>
             <Briefcase className="h-4 w-4" /> Nieuwe vacature
           </Link>
         }
@@ -115,7 +115,7 @@ export default async function BedrijfWerkruimtePage({
           <h2 className="text-sm font-semibold uppercase tracking-wide text-ink-500">
             Vacatures & matches
           </h2>
-          <Link href={`/crm/vacatures/nieuw?company=${encodeURIComponent(client.companyName)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href={`/online/vacatures/nieuw?company=${encodeURIComponent(client.companyName)}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
             <Plus className="h-4 w-4" /> Nieuwe vacature
           </Link>
         </div>
@@ -157,7 +157,7 @@ export default async function BedrijfWerkruimtePage({
                   Openen <ArrowRight className="h-3.5 w-3.5" />
                 </Link>
                 {!d.candidateId && (
-                  <Link href={`/crm/vacatures/${d.id}/match`} className={buttonVariants({ variant: "primary", size: "sm" })}>
+                  <Link href={`/online/vacatures/${d.id}/match`} className={buttonVariants({ variant: "primary", size: "sm" })}>
                     <Sparkles className="h-4 w-4" /> Zoek match
                   </Link>
                 )}
@@ -173,7 +173,7 @@ export default async function BedrijfWerkruimtePage({
               title="Nog geen vacatures"
               description="Plaats een vacature bij dit bedrijf; daarna zoek je met één klik de best passende kandidaten uit de talentpool."
               action={
-                <Link href={`/crm/vacatures/nieuw?company=${encodeURIComponent(client.companyName)}`} className={buttonVariants()}>
+                <Link href={`/online/vacatures/nieuw?company=${encodeURIComponent(client.companyName)}`} className={buttonVariants()}>
                   <Plus className="h-4 w-4" /> Nieuwe vacature
                 </Link>
               }

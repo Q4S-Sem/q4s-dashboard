@@ -14,7 +14,7 @@ import { person } from "@/lib/people";
 import { cn } from "@/lib/utils";
 import { DISCIPLINES, CANDIDATE_RATINGS } from "@/lib/domain";
 import { matchDealCandidates } from "@/lib/ai-match";
-import { assignCandidateToDeal } from "../../../deals/actions";
+import { assignCandidateToDeal } from "@/app/(app)/crm/deals/actions";
 
 export const metadata = { title: "AI-match" };
 export const dynamic = "force-dynamic";
@@ -60,11 +60,11 @@ export default async function VacatureMatchPage({
     : [];
   const byId = new Map(candidates.map((c) => [c.id, c]));
 
-  const backToVac = "/crm/vacatures";
+  const backToVac = "/online/vacatures";
 
   return (
     <div className="space-y-6">
-      <BackLink href={`/crm/vacatures/${deal.id}`}>Terug naar de vacature</BackLink>
+      <BackLink href={`/online/vacatures/${deal.id}`}>Terug naar de vacature</BackLink>
 
       <PageHeader
         title={`AI-match: ${deal.title}`}

@@ -2,16 +2,16 @@ import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui/page-header";
-import { DealForm } from "../../../deals/DealForm";
-import { updateDeal } from "../../../deals/actions";
-import { loadDealFormOptions } from "../../../deals/options";
+import { DealForm } from "@/app/(app)/crm/deals/DealForm";
+import { updateDeal } from "@/app/(app)/crm/deals/actions";
+import { loadDealFormOptions } from "@/app/(app)/crm/deals/options";
 
 export const metadata = { title: "Vacature bewerken" };
 export const dynamic = "force-dynamic";
 
 /**
  * Zelfde bewerkformulier als /crm/deals/[id]/bewerken, maar in de
- * vacature-context: Terug/Annuleren en Opslaan blijven op /crm/vacatures.
+ * vacature-context: Terug/Annuleren en Opslaan blijven op /online/vacatures.
  */
 export default async function EditVacaturePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -23,7 +23,7 @@ export default async function EditVacaturePage({ params }: { params: Promise<{ i
 
   return (
     <div className="space-y-6">
-      <BackLink href={`/crm/vacatures/${deal.id}`}>
+      <BackLink href={`/online/vacatures/${deal.id}`}>
         Terug naar vacature
       </BackLink>
       <PageHeader title={titel} description={deal.title} />
@@ -31,8 +31,8 @@ export default async function EditVacaturePage({ params }: { params: Promise<{ i
         action={updateDeal}
         deal={deal}
         submitLabel="Wijzigingen opslaan"
-        cancelHref={`/crm/vacatures/${deal.id}`}
-        returnTo={`/crm/vacatures/${deal.id}`}
+        cancelHref={`/online/vacatures/${deal.id}`}
+        returnTo={`/online/vacatures/${deal.id}`}
         currentRecruiterId={opts.currentId}
         stages={opts.stages}
         recruiters={opts.recruiters}

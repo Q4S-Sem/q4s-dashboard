@@ -34,7 +34,7 @@ test("een bewaard recht op /socials werkt op /online", () => {
   assert.equal(canAccessPath("/online", u), true);
   // Geen enkele pagina los aangevinkt = de hele werkplek, dus ook de vacatures
   // die uit Recruitment naar Online zijn verhuisd.
-  assert.equal(canAccessPath("/crm/vacatures", u), true);
+  assert.equal(canAccessPath("/online/vacatures", u), true);
   assert.equal(canAccessPath("/website", u), true);
   assert.equal(canAccessPath("/vacatures", u), true);
   // En niet de rest van Recruitment.
@@ -51,10 +51,22 @@ test("het recht op de pagina Website blijft op /website staan", () => {
   assert.equal(canAccessPath("/online", u), false);
 });
 
+test("een bewaard recht op /crm/vacatures werkt op /online/vacatures", () => {
+  assert.deepEqual(migrateAccessHrefs(["/crm/vacatures"]), ["/online/vacatures"]);
+  const u = { role: "GEBRUIKER", allowedHubs: ["/online"], allowedPages: migrateAccessHrefs(["/crm/vacatures"]) };
+  assert.equal(canAccessPath("/online/vacatures", u), true);
+  assert.equal(canAccessPath("/online/vacatures/abc/match", u), true);
+  // Eén pagina expliciet = alleen die pagina, niet de rest van de werkplek.
+  assert.equal(canAccessPath("/online", u), false);
+  assert.equal(canAccessPath("/website", u), false);
+  // En zeker niet de pipeline, die bij Recruitment bleef.
+  assert.equal(canAccessPath("/crm", u), false);
+});
+
 test("de vacature-pagina's horen bij Online, de rest van CRM bij Recruitment", () => {
   assert.equal(hubForPath("/online")?.label, "Online");
-  assert.equal(hubForPath("/crm/vacatures")?.label, "Online");
-  assert.equal(hubForPath("/crm/vacatures/abc/match")?.label, "Online");
+  assert.equal(hubForPath("/online/vacatures")?.label, "Online");
+  assert.equal(hubForPath("/online/vacatures/abc/match")?.label, "Online");
   assert.equal(hubForPath("/vacatures/abc")?.label, "Online");
   assert.equal(hubForPath("/website?tab=gereed".split("?")[0])?.label, "Online");
   assert.equal(hubForPath("/crm")?.label, "Recruitment");

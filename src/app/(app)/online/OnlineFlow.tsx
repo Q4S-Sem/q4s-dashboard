@@ -65,7 +65,7 @@ const STAND_TEKST: Record<Stand, string> = { klaar: "klaar", bezig: "bezig", lee
 
 /** Waar je voor deze vacature de gegevens vindt (de deal of de vacature zelf). */
 function gegevensHref(r: OnlineRij): string | null {
-  if (r.dealId) return `/crm/vacatures/${r.dealId}`;
+  if (r.dealId) return `/online/vacatures/${r.dealId}`;
   return r.vacatureId ? `/vacatures/${r.vacatureId}` : null;
 }
 
@@ -170,7 +170,7 @@ export function OnlineFlow({ rijen }: { rijen: OnlineRij[] }) {
       titel="Online"
       uitleg="Van vacature naar tekst, naar de website en naar social. Klik op een stap om te zien wat daar wacht."
       acties={
-        <Link href="/crm/vacatures/nieuw" className={buttonVariants({ size: "sm" })}>
+        <Link href="/online/vacatures/nieuw" className={buttonVariants({ size: "sm" })}>
           <Plus className="h-4 w-4" /> Nieuwe vacature
         </Link>
       }
@@ -324,7 +324,9 @@ function paneelVan(r: OnlineRij) {
       wat:
         st.vacature === "klaar"
           ? [vakgebied(r.discipline), r.opdrachtgever].filter(Boolean).join(" · ")
-          : `Nog nodig: ${[!r.opdrachtgever && "opdrachtgever", !r.discipline && "vakgebied"].filter(Boolean).join(" en ")}`,
+          // Alleen het vakgebied houdt deze stap tegen; de opdrachtgever telt
+          // bewust niet mee (zie stapVacature in src/lib/online-flow.ts).
+          : "Nog nodig: het vakgebied",
       href: gegevensHref(r),
       knop: "Gegevens",
     },

@@ -66,7 +66,7 @@ function Stars({ n }: { n: number }) {
 
 /**
  * Gedeelde deal/vacature-detailkaart. Dezelfde inhoud wordt op twee plekken
- * getoond: onder /crm/deals (pipeline-context) en onder /crm/vacatures
+ * getoond: onder /crm/deals (pipeline-context) en onder /online/vacatures
  * (vacature-context). `basePath` bepaalt waar Bewerken en Terug heen wijzen,
  * zodat je in de werkplek blijft waar je vandaan kwam.
  */
@@ -75,9 +75,9 @@ export async function DealDetail({
   basePath = "/crm/deals",
 }: {
   id: string;
-  basePath?: "/crm/deals" | "/crm/vacatures";
+  basePath?: "/crm/deals" | "/online/vacatures";
 }) {
-  const isVacatureContext = basePath === "/crm/vacatures";
+  const isVacatureContext = basePath === "/online/vacatures";
 
   const deal = await db.deal.findUnique({
     where: { id },
@@ -149,7 +149,7 @@ export async function DealDetail({
     ];
     return (
       <div className="space-y-6">
-        <BackLink href="/crm/vacatures">Vacatures</BackLink>
+        <BackLink href="/online/vacatures">Vacatures</BackLink>
         <PageHeader
           title={deal.title}
           description={[deal.discipline ? labelFor(DISCIPLINES, deal.discipline) : null, deal.location].filter(Boolean).join(" · ")}
@@ -199,7 +199,7 @@ export async function DealDetail({
 
   return (
     <div className="space-y-6">
-      <BackLink href={isVacatureContext ? "/crm/vacatures" : "/crm"}>
+      <BackLink href={isVacatureContext ? "/online/vacatures" : "/crm"}>
         {isVacatureContext ? "Terug naar vacatures" : "Terug naar CRM"}
       </BackLink>
 

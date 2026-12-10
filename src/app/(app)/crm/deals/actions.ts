@@ -250,10 +250,10 @@ export async function createDeal(_prev: FormState, formData: FormData): Promise<
   }
 
   revalidatePath("/crm");
-  revalidatePath("/crm/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath("/website");
   revalidatePath("/website/vacatures");
-  redirect("/crm/vacatures");
+  redirect("/online/vacatures");
 }
 
 export async function updateDeal(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -287,9 +287,9 @@ export async function updateDeal(_prev: FormState, formData: FormData): Promise<
   revalidatePath(`/crm/deals/${id}`);
   revalidatePath("/crm/inzichten");
   // Terug naar waar je vandaan kwam: het vacature-bewerkscherm stuurt een
-  // returnTo mee (bijv. /crm/vacatures/<id>), anders de gewone deal-pagina.
+  // returnTo mee (bijv. /online/vacatures/<id>), anders de gewone deal-pagina.
   const returnTo = String(formData.get("returnTo") ?? "");
-  if (returnTo.startsWith("/crm/")) {
+  if (returnTo.startsWith("/crm/") || returnTo.startsWith("/online/vacatures/")) {
     revalidatePath(returnTo);
     redirect(returnTo);
   }
@@ -746,7 +746,7 @@ export async function assignCandidateToDeal(formData: FormData) {
   });
 
   revalidatePath("/crm");
-  revalidatePath("/crm/vacatures");
+  revalidatePath("/online/vacatures");
   const back = returnTo && returnTo.startsWith("/") ? returnTo : `/crm/deals/${dealId}`;
   redirect(back);
 }

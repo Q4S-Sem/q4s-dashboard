@@ -117,6 +117,11 @@ const nextConfig: NextConfig = {
       // (/socials/talentpool, /socials/vakproef, /socials/cv-generator — die
       // laatste is een eigen werkplek) houden hun adres, dus geen catch-all.
       { source: "/socials", destination: "/online", permanent: false },
+      // De vacatures stonden onder /crm (werkplek Recruitment) en wonen nu bij
+      // Online. Detailroutes (/<id>, /<id>/match, /<id>/linkedin, /nieuw) gaan
+      // één op één mee, dus wél een catch-all — en die staat ónder zijn lijst.
+      { source: "/crm/vacatures", destination: "/online/vacatures", permanent: false },
+      { source: "/crm/vacatures/:path*", destination: "/online/vacatures/:path*", permanent: false },
 
       // --- Audits (verhuisd uit Instellingen) ------------------------------
       { source: "/gebruikers/dossiercheck", destination: "/audits/nen-4400", permanent: false },

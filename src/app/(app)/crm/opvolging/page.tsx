@@ -218,7 +218,7 @@ export default async function OpvolgingPage({
                   <CardTitle className="flex items-center gap-2">
                     <Briefcase className="h-4 w-4 text-brand-600" /> Vacatures te vullen ({vacatures.length})
                   </CardTitle>
-                  <Link href="/crm/vacatures" className="text-sm text-brand-700 hover:underline">
+                  <Link href="/online/vacatures" className="text-sm text-brand-700 hover:underline">
                     Alle vacatures
                   </Link>
                 </CardHeader>

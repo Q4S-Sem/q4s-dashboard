@@ -1,8 +1,8 @@
 import { BackLink } from "@/components/back-link";
 import { PageHeader } from "@/components/ui/page-header";
-import { DealForm } from "../../deals/DealForm";
-import { createDeal } from "../../deals/actions";
-import { loadDealFormOptions } from "../../deals/options";
+import { DealForm } from "@/app/(app)/crm/deals/DealForm";
+import { createDeal } from "@/app/(app)/crm/deals/actions";
+import { loadDealFormOptions } from "@/app/(app)/crm/deals/options";
 
 export const metadata = { title: "Nieuwe vacature" };
 export const dynamic = "force-dynamic";
@@ -18,7 +18,7 @@ export default async function NewVacaturePage({
 
   return (
     <div className="space-y-6">
-      <BackLink href="/crm/vacatures">Terug naar vacatures</BackLink>
+      <BackLink href="/online/vacatures">Terug naar vacatures</BackLink>
       <PageHeader
         title={<>Nieuwe vacature <span id="vacature-titel-live" className="text-ink-500" /></>}
         description="Lees een vacature in (bestand, foto of link) of vul hem zelf in. In vier korte stappen; opslaan kan altijd."
@@ -26,7 +26,7 @@ export default async function NewVacaturePage({
       <DealForm
         action={createDeal}
         submitLabel="Vacature vastleggen"
-        cancelHref="/crm/vacatures"
+        cancelHref="/online/vacatures"
         currentRecruiterId={opts.currentId}
         stages={opts.stages}
         recruiters={opts.recruiters}

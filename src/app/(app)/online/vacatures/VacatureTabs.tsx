@@ -5,10 +5,10 @@ import { cn } from "@/lib/utils";
 import { websiteFase } from "@/lib/online-flow";
 
 // ---------------------------------------------------------------------------
-// Eén mappenbalk voor ALLE vacatures in Recruitment: eerst de werving
+// Eén mappenbalk voor ALLE vacatures in de werkplek Online: eerst de werving
 // (openstaand / in pipeline), dan de website-fase (concept / gereed / online).
-// Zo zit alles van een vacature op één plek; /crm/vacatures en /website delen
-// deze balk.
+// Zo zit alles van een vacature op één plek; /online/vacatures en /website
+// delen deze balk.
 // ---------------------------------------------------------------------------
 
 export type VacatureTab = "open" | "pipeline" | "concept" | "gereed" | "online";
@@ -26,8 +26,8 @@ const GROEPEN: { titel: string; tabs: { key: VacatureTab; label: string; hint: s
   {
     titel: "Werving",
     tabs: [
-      { key: "open", label: "Openstaand", hint: "nog geen kandidaat", icon: <Briefcase className="h-4 w-4" />, href: "/crm/vacatures?view=open" },
-      { key: "pipeline", label: "In pipeline", hint: "kandidaat gekoppeld", icon: <Kanban className="h-4 w-4" />, href: "/crm/vacatures?view=pipeline" },
+      { key: "open", label: "Openstaand", hint: "nog geen kandidaat", icon: <Briefcase className="h-4 w-4" />, href: "/online/vacatures?weergave=open" },
+      { key: "pipeline", label: "In pipeline", hint: "kandidaat gekoppeld", icon: <Kanban className="h-4 w-4" />, href: "/online/vacatures?weergave=pipeline" },
     ],
   },
   {

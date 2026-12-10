@@ -211,7 +211,7 @@ const HUB_LIST: NavHub[] = [
     items: [
       { href: "/online", label: "Overzicht", icon: LayoutDashboard, exact: true },
       // De vier stappen in dezelfde volgorde als de flow op het overzicht.
-      { href: "/crm/vacatures", label: "Vacatures", icon: Briefcase, section: "Van vacature naar online" },
+      { href: "/online/vacatures", label: "Vacatures", icon: Briefcase, section: "Van vacature naar online" },
       { href: "/vacatures", label: "Teksten", icon: PencilLine, section: "Van vacature naar online" },
       { href: "/website", label: "Website", icon: Globe, section: "Van vacature naar online" },
       { href: "/website/linkedin", label: "LinkedIn", icon: Sparkles, section: "Van vacature naar online" },
@@ -439,6 +439,9 @@ const LEGACY_HREFS: Record<string, string> = {
   // die pagina moet dus blijven staan zoals het is. Wie nog een recht op de
   // ópgeheven Vacatures-wérkplek had, moet één keer "Online" aangevinkt krijgen.
   "/socials": "/online",
+  // De vacatures stonden onder /crm (werkplek Recruitment) en wonen nu bij
+  // Online: een bewaard recht op die pagina verhuist mee.
+  "/crm/vacatures": "/online/vacatures",
   "/website/sollicitaties": "/sollicitaties",
   "/verzenden": "/facturatie/verkoop",
   "/ontvangen-facturen": "/facturatie/inkoop",

@@ -130,7 +130,7 @@ export function VacatureFilterList({ vacatures }: { vacatures: VacatureItem[] })
                   )}
                 </div>
                 <Link
-                  href={`/crm/vacatures/${v.id}/match`}
+                  href={`/online/vacatures/${v.id}/match`}
                   title="Laat AI de best passende kandidaten uit de talentpool zoeken"
                   className={cn(buttonVariants({ variant: "primary", size: "sm" }), "relative z-10 shrink-0")}
                 >
