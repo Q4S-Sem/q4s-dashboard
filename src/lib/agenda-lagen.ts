@@ -31,6 +31,7 @@ import type { NotifGroup } from "./notifications";
 /** De iconen die een item kan vragen; de kalender maakt er een lucide-icoon van. */
 export type IcoonNaam =
   | "afspraak"
+  | "outlook"
   | "telefoon"
   | "bezoek"
   | "interview"
@@ -69,6 +70,7 @@ export type Laag = {
 export const LAGEN = [
   { id: "tedoen", label: "Te doen", kleur: "red", icoon: "tedoen", hub: "/agenda", gevoelig: false },
   { id: "afspraak", label: "Afspraken", kleur: "blue", icoon: "afspraak", hub: "/agenda", gevoelig: false },
+  { id: "outlook", label: "Mijn Outlook", kleur: "cyan", icoon: "outlook", hub: "/agenda", gevoelig: false },
   { id: "taak", label: "Taken", kleur: "slate", icoon: "taak", hub: "/agenda", gevoelig: false },
   { id: "afwezig", label: "Afwezig", kleur: "green", icoon: "afwezig", hub: "/agenda", gevoelig: false },
   { id: "verjaardag", label: "Verjaardagen", kleur: "violet", icoon: "verjaardag", hub: "/agenda", gevoelig: false },
@@ -88,6 +90,7 @@ export const LAGEN = [
 export type LaagId =
   | "tedoen"
   | "afspraak"
+  | "outlook"
   | "taak"
   | "afwezig"
   | "verjaardag"
@@ -112,6 +115,9 @@ export function laagVan(id: LaagId): Laag {
 
 /** De lagen waarin werk ligt dat opgepakt moet worden (de rail "Te doen"). */
 export const TE_DOEN_LAGEN: readonly LaagId[] = ["tedoen", "taak"];
+
+/** Wat als een afspraak in je dag telt: uit het dashboard én uit je Outlook. */
+export const AFSPRAAK_LAGEN: readonly LaagId[] = ["afspraak", "outlook"];
 
 /** De lagen van "Deze week": wat er aankomt zonder dat iemand het inplande. */
 export const WEEK_LAGEN: readonly LaagId[] = [
@@ -255,6 +261,24 @@ export type BronAfspraak = {
   notitie?: string | null;
 };
 
+/**
+ * Een afspraak uit de eigen Outlook-agenda (@q4s.nl, via Microsoft Graph).
+ * Alleen-lezen: het dashboard schrijft nooit in Outlook.
+ */
+export type BronOutlook = {
+  id: string;
+  titel: string;
+  /** Lokale ISO-tijd zónder zone-achtervoegsel ("2026-12-11T09:00:00"). */
+  start: string;
+  /** Bij een afspraak de eindtijd; bij hele dagen de LAATSTE dag (t/m). */
+  eind: string | null;
+  heleDag: boolean;
+  locatie: string | null;
+  /** De afspraak in Outlook zelf (webLink); daar kun je hem wél wijzigen. */
+  href: string | null;
+  geannuleerd: boolean;
+};
+
 export type BronVerlof = {
   id: string;
   naam: string;
@@ -337,6 +361,8 @@ export type BronInterview = { id: string; naam: string; href: string; datum: str
  */
 export type LagenBron = {
   afspraken?: readonly BronAfspraak[];
+  /** De eigen Outlook-agenda van de ingelogde gebruiker; nooit die van collega's. */
+  outlook?: readonly BronOutlook[];
   verlof?: readonly BronVerlof[];
   taken?: readonly BronTaak[];
   /** De groepen uit het belletje (`getNotifications().groups`). */
@@ -451,6 +477,28 @@ export function bouwLagen(bron: LagenBron, v: Venster, nu: Date = new Date()): A
         telaat: a.status === "PLANNED" && dag < vandaag,
         gedaan: a.status !== "PLANNED",
         persoonId: a.toegewezenId,
+      }),
+    );
+  }
+
+  // --- Mijn Outlook (@q4s.nl, via Graph) -----------------------------------
+  // Alleen de agenda van de ingelogde gebruiker zelf; de laag staat los van
+  // "Afspraken" zodat je ziet wat uit Outlook komt en wat uit het dashboard.
+  for (const o of bron.outlook ?? []) {
+    const dag = dagKey(o.start);
+    const totDag = o.heleDag && o.eind ? dagKey(o.eind) : dag;
+    if (!raaktVenster(dag, totDag, v)) continue;
+    uit.push(
+      item("outlook", {
+        sleutel: `outlook:${o.id}`,
+        titel: o.titel,
+        sub: o.locatie,
+        dag,
+        totDag,
+        tijd: o.heleDag ? null : tijdVan(o.start, o.eind),
+        minuut: o.heleDag ? -1 : minuutVan(o.start),
+        href: o.href,
+        gedaan: o.geannuleerd,
       }),
     );
   }
@@ -799,7 +847,7 @@ export function tellingen(items: readonly AgendaItem[], vandaag: string) {
   const dezeWeek = items.filter((it) => it.dag <= tot && it.totDag >= vandaag);
   const telaat = items.filter((it) => it.telaat && !it.gedaan);
   return {
-    afspraken: vandaagItems.filter((it) => it.laag === "afspraak" && !it.gedaan).length,
+    afspraken: vandaagItems.filter((it) => AFSPRAAK_LAGEN.includes(it.laag) && !it.gedaan).length,
     afwezig: vandaagItems.filter((it) => it.laag === "afwezig").length,
     jarig: vandaagItems.filter((it) => it.laag === "verjaardag").length,
     teDoen: vandaagItems.filter((it) => TE_DOEN_LAGEN.includes(it.laag) && !it.gedaan).length,

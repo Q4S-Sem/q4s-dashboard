@@ -18,6 +18,7 @@ import {
   Hourglass,
   ListChecks,
   ListTodo,
+  Mail,
   MapPin,
   Pencil,
   Phone,
@@ -43,6 +44,7 @@ import { ZijPaneel } from "@/components/ui/zij-paneel";
 import { Eigenschap } from "@/components/ui/lijst";
 import { EVENT_TYPES, EVENT_STATUSES, type BadgeColor } from "@/lib/domain";
 import {
+  AFSPRAAK_LAGEN,
   LAGEN,
   laagVan,
   perDag,
@@ -71,6 +73,7 @@ import { quickCreateEvent, setEventStatus, deleteEventStay } from "./actions";
 /** Het icoon per laag-icoonnaam; de lagen zelf staan in `agenda-lagen.ts`. */
 const ICOON: Record<IcoonNaam, LucideIcon> = {
   afspraak: CalendarDays,
+  outlook: Mail,
   telefoon: Phone,
   bezoek: Briefcase,
   interview: UserCheck,
@@ -464,7 +467,7 @@ function VandaagStrook({
 }) {
   const cellen: { label: string; aantal: number; leeg: string; lagen: readonly LaagId[]; kleur: BadgeColor }[] = [
     { label: "Op te pakken", aantal: som.teDoen, leeg: "niets open", lagen: ["tedoen", "taak"], kleur: "red" },
-    { label: "Afspraken vandaag", aantal: som.afspraken, leeg: "geen afspraken", lagen: ["afspraak"], kleur: "blue" },
+    { label: "Afspraken vandaag", aantal: som.afspraken, leeg: "geen afspraken", lagen: AFSPRAAK_LAGEN, kleur: "blue" },
     { label: "Afwezig", aantal: som.weekAfwezig, leeg: "iedereen aanwezig", lagen: ["afwezig"], kleur: "green" },
     { label: "Jarig deze week", aantal: som.weekJarig, leeg: "niemand jarig", lagen: ["verjaardag"], kleur: "violet" },
     { label: "Vervalt deze week", aantal: som.weekVervalt, leeg: "niets vervalt", lagen: ["contract", "certificaat", "factuur", "betaaldag", "plaatsing", "evaluatie", "urenstaat", "interview", "feestdag", "jubileum"], kleur: "amber" },

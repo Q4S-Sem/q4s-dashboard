@@ -8,6 +8,7 @@ import { duurInMaanden } from "@/lib/arbeidsovereenkomst";
 import { cadansVanKlant } from "@/lib/facturatie-flow";
 import { herinneringVandaag } from "@/lib/inleverritme";
 import { periodeVan } from "@/lib/factuur-periode";
+import { outlookAgenda, type OutlookStand } from "@/lib/graph-agenda";
 import {
   bouwLagen,
   dagKey,
@@ -51,6 +52,8 @@ export type AgendaData = {
   gebruikerId: string | null;
   /** De lagen die deze gebruiker mag zien. */
   lagen: LaagId[];
+  /** De stand van de eigen Outlook-agenda (laag "Mijn Outlook"). */
+  outlook: OutlookStand;
   /** De hele takenlijst (open + de laatste 50 afgeronde) voor het zijpaneel. */
   taakRijen: TaakRij[];
   /** Vakantie/verlof vanaf vandaag, voor het verlofoverzicht in het zijpaneel. */
@@ -66,6 +69,12 @@ export type AgendaDataOpties = {
    * token, en geeft de gebruiker daarom zelf mee.
    */
   gebruiker?: SessionUser | null;
+  /**
+   * De eigen Outlook-agenda meenemen (laag "Mijn Outlook"). Uit voor de
+   * telefoonfeed: die abonneer je júist IN Outlook, dus dan zou je je eigen
+   * afspraken dubbel zien.
+   */
+  outlook?: boolean;
 };
 
 /**
@@ -215,6 +224,14 @@ export async function agendaData(
       )?.id ?? null
     : null;
 
+  // --- Mijn Outlook: alleen het eigen @q4s.nl-adres, nooit dat van een
+  // collega. Staat de koppeling er niet, dan komt dit meteen leeg terug (geen
+  // netwerk); verder zit er een cache van vijf minuten op.
+  const outlook: OutlookStand =
+    (opties?.outlook ?? true)
+      ? await outlookAgenda(gebruiker?.email, vanaf, tot, nu)
+      : { ok: false, gekoppeld: false, melding: null, afspraken: [] };
+
   const afspraken: BronAfspraak[] = events.map((ev) => ({
     id: ev.id,
     titel: ev.title,
@@ -333,6 +350,7 @@ export async function agendaData(
 
   const bron: LagenBron = {
     afspraken,
+    outlook: outlook.afspraken,
     verlof: leaves.map((lv) => ({
       id: lv.id,
       naam: naam(lv.employee),
@@ -414,6 +432,7 @@ export async function agendaData(
     mij,
     gebruikerId: gebruiker?.id ?? null,
     lagen: zichtbareLagen(isFullAccess(gebruiker) ? null : gebruiker!.allowedHubs),
+    outlook,
     taakRijen: [...openTaken, ...klaarTaken].map((t) => ({
       id: t.id,
       titel: t.title,

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   FEED_REGEL,
+  FEED_UIT,
   feedItems,
   feedLagen,
   feedSub,
@@ -78,7 +79,34 @@ test("de geld-lagen gaan nooit mee in de feed, ook niet voor een beheerder", () 
   for (const l of LAGEN) {
     if (l.gevoelig) assert.equal(mee.includes(l.id), false, `${l.id} hoort niet in de feed`);
   }
-  assert.equal(mee.length, LAGEN.filter((l) => !l.gevoelig).length);
+  assert.equal(mee.length, LAGEN.filter((l) => !l.gevoelig && !FEED_UIT.includes(l.id)).length);
+});
+
+test("je eigen Outlook-afspraken gaan niet mee (anders zie je ze dubbel)", () => {
+  // De feed abonneer je júist IN Outlook; dezelfde afspraken terugsturen zou
+  // ze op je telefoon twee keer zetten.
+  assert.ok(FEED_UIT.includes("outlook"));
+  assert.equal(feedLagen(zichtbareLagen(null)).includes("outlook"), false);
+  const bron: LagenBron = {
+    outlook: [
+      {
+        id: "o1",
+        titel: "Teamoverleg",
+        start: "2026-12-11T09:00:00",
+        eind: "2026-12-11T10:00:00",
+        heleDag: false,
+        locatie: "Teams",
+        href: "https://outlook.office.com/calendar/item/o1",
+        geannuleerd: false,
+      },
+    ],
+  };
+  const items = bouwLagen(bron, V, NU);
+  assert.ok(items.some((i) => i.laag === "outlook"), "wel in de agenda zelf");
+  const mee = feedItems(items, zichtbareLagen(null));
+  assert.equal(mee.some((i) => i.laag === "outlook"), false);
+  const ics = naarIcs(mee, { basisUrl: "https://dash.q4s.nl", nu: NU });
+  assert.equal(ics.includes("Teamoverleg"), false);
 });
 
 test("de feed volgt de werkplekken van de gebruiker", () => {

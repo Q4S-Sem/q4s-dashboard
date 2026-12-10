@@ -32,6 +32,21 @@ export function isMailIntakeConnected(): boolean {
   return mailConfig() !== null;
 }
 
+/** Staan de MS_*-gegevens van de Entra-app er? (mail, OneDrive én de agenda). */
+export function isGraphAppConfigured(): boolean {
+  return mailConfig() !== null;
+}
+
+/**
+ * Het app-token van dezelfde Entra-app, voor andere alleen-lezen Graph-lezers
+ * (zie `graph-agenda.ts`). Eén cache, dus niet elk onderdeel zijn eigen token.
+ * Null zonder MS_*-gegevens of als het ophalen mislukt.
+ */
+export async function graphAppToken(): Promise<string | null> {
+  const cfg = mailConfig();
+  return cfg ? getToken(cfg) : null;
+}
+
 // App-only token-cache (~1u geldig). .default-scope = alle verleende app-permissies,
 // dus zodra Mail.Read is geconsent, mag ditzelfde token mail lezen.
 let cachedToken: { token: string; exp: number } | null = null;

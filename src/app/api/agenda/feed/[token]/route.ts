@@ -53,7 +53,9 @@ export async function GET(_req: Request, ctx: { params: Promise<{ token: string 
   const vanaf = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() - FEED_DAGEN_TERUG);
   const tot = new Date(nu.getFullYear(), nu.getMonth(), nu.getDate() + FEED_DAGEN_VOORUIT + 1);
 
-  const { items } = await agendaData(vanaf, tot, nu, { gebruiker });
+  // `outlook: false` — de feed abonneer je júist IN Outlook; die afspraken
+  // terugsturen zou ze op je telefoon dubbel zetten.
+  const { items } = await agendaData(vanaf, tot, nu, { gebruiker, outlook: false });
   const mag = zichtbareLagen(isFullAccess(gebruiker) ? null : gebruiker.allowedHubs);
   const ics = naarIcs(feedItems(items, mag), {
     basisUrl: dashboardBaseUrl(),

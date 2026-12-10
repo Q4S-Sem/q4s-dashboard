@@ -41,7 +41,7 @@ export default async function AgendaPage({
   const laatste = weken[weken.length - 1][6];
   const roosterEind = new Date(laatste.getFullYear(), laatste.getMonth(), laatste.getDate() + 1);
 
-  const { items, afspraken, mij, gebruikerId, lagen, taakRijen, verlofRijen, collegas } = await agendaData(
+  const { items, afspraken, mij, gebruikerId, lagen, outlook, taakRijen, verlofRijen, collegas } = await agendaData(
     roosterStart,
     roosterEind,
     nu,
@@ -124,6 +124,7 @@ export default async function AgendaPage({
               melding={feedMelding}
               basisUrl={dashboardBaseUrl()}
               lagen={feedLagen(lagen).map((id) => laagVan(id).label)}
+              outlook={{ gekoppeld: outlook.ok, melding: outlook.melding }}
             />
           }
         />

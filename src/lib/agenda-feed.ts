@@ -71,11 +71,18 @@ export const FEED_DAGEN_TERUG = 30;
 export const FEED_DAGEN_VOORUIT = 365;
 
 /**
+ * Lagen die om een andere reden dan "gevoelig" buiten de feed blijven.
+ * "Mijn Outlook" komt al uit Outlook: die afspraken terugsturen naar de agenda
+ * waar ze vandaan komen geeft alleen dubbele regels op je telefoon.
+ */
+export const FEED_UIT: readonly LaagId[] = ["outlook"];
+
+/**
  * De lagen die in de feed komen: wat de gebruiker mag zien, min de gevoelige
- * (geld) lagen.
+ * (geld) lagen en min wat elders al in zijn agenda staat.
  */
 export function feedLagen(toegestaan: readonly LaagId[]): LaagId[] {
-  return toegestaan.filter((id) => !laagVan(id).gevoelig);
+  return toegestaan.filter((id) => !laagVan(id).gevoelig && !FEED_UIT.includes(id));
 }
 
 /** De items die in de feed mogen, in de volgorde waarin ze binnenkwamen. */
@@ -105,6 +112,9 @@ export const FEED_REGEL: Record<LaagId, FeedRegel> = {
   tedoen: { sub: "nee" },
   // Je eigen werkagenda: titel, klant/locatie en van wie — daar is de agenda voor.
   afspraak: { sub: "ja" },
+  // Zit in FEED_UIT (komt uit Outlook zelf), maar de regel staat er voor als
+  // iemand dat ooit omzet.
+  outlook: { sub: "ja" },
   taak: { sub: "naam" },
   // "Vakantie" mag mee, de opmerking erachter niet (kan over gezondheid gaan).
   afwezig: { naamInTitel: true, sub: "eerste" },
