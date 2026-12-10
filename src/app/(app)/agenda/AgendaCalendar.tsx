@@ -3,89 +3,95 @@
 import * as React from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  Award,
+  Briefcase,
+  Cake,
+  CalendarDays,
+  Check,
   ChevronLeft,
   ChevronRight,
-  Plus,
-  X,
-  MapPin,
-  AlertTriangle,
-  Check,
-  RotateCcw,
-  Pencil,
-  Trash2,
-  CalendarDays,
+  ClipboardCheck,
+  Clock,
+  Coins,
+  FileSignature,
+  Hourglass,
   ListChecks,
   ListTodo,
+  MapPin,
+  Pencil,
+  Phone,
   Plane,
+  Plus,
+  PartyPopper,
+  Receipt,
+  RotateCcw,
+  Thermometer,
+  Trash2,
+  Trophy,
   User,
+  UserCheck,
+  X,
+  type LucideIcon,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
-import { buttonVariants, BEWERK_ICOON } from "@/components/ui/button";
+import { cn, formatDate, getISOWeek } from "@/lib/utils";
+import { buttonVariants, BEWERK_ICOON, SEGMENT_GROEP, segmentVariants } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { StatusBadge } from "@/components/ui/badge";
 import { Input, Select } from "@/components/ui/field";
+import { ZijPaneel } from "@/components/ui/zij-paneel";
+import { Eigenschap } from "@/components/ui/lijst";
+import { EVENT_TYPES, EVENT_STATUSES, type BadgeColor } from "@/lib/domain";
 import {
-  EVENT_TYPES,
-  EVENT_STATUSES,
-  LEAVE_TYPES,
-  TASK_PRIORITIES,
-  colorFor,
-  type BadgeColor,
-} from "@/lib/domain";
+  LAGEN,
+  laagVan,
+  perDag,
+  tellingen,
+  uitDagKey,
+  type AgendaItem,
+  type BronAfspraak,
+  type IcoonNaam,
+  type LaagId,
+  type Venster,
+} from "@/lib/agenda-lagen";
 import { quickCreateEvent, setEventStatus, deleteEventStay } from "./actions";
 
-export type CalEvent = {
-  id: string;
-  title: string;
-  type: string;
-  status: string;
-  allDay: boolean;
-  dateKey: string; // lokale startdag "YYYY-MM-DD"
-  sortKey: number; // epoch ms voor sorteren
-  timeLabel: string; // "Hele dag" | "14:30" | "14:30–15:00"
-  timeShort: string; // "" bij hele dag, anders "14:30"
-  location: string | null;
-  linked: string | null;
-  notes: string | null;
-  assignee: string | null; // toegewezen medewerker (volledige naam)
+// ---------------------------------------------------------------------------
+// DE KALENDER van de agenda-pagina. Alles wat erin staat komt als één lijst
+// `AgendaItem[]` binnen uit `src/lib/agenda-lagen.ts` — deze component beslist
+// alleen hoe het eruitziet: Maand · Week · Lijst, de filterchips per laag
+// (onthouden in localStorage), "Iedereen / Alleen ik" en de strook met wat er
+// vandaag en deze week speelt.
+//
+// Klik op een item = het gedeelde snel-paneel (`ui/zij-paneel`); klik op een
+// dagnummer = de dagplanning; klik op een lege plek in een dagvakje = snel een
+// afspraak toevoegen (zoals het was).
+// ---------------------------------------------------------------------------
+
+/** Het icoon per laag-icoonnaam; de lagen zelf staan in `agenda-lagen.ts`. */
+const ICOON: Record<IcoonNaam, LucideIcon> = {
+  afspraak: CalendarDays,
+  telefoon: Phone,
+  bezoek: Briefcase,
+  interview: UserCheck,
+  tedoen: AlertTriangle,
+  taak: ListTodo,
+  afwezig: Plane,
+  ziek: Thermometer,
+  verjaardag: Cake,
+  feestdag: PartyPopper,
+  contract: FileSignature,
+  proeftijd: Hourglass,
+  certificaat: Award,
+  plaatsing: Briefcase,
+  evaluatie: ClipboardCheck,
+  factuur: Receipt,
+  betaaldag: Coins,
+  urenstaat: Clock,
+  jubileum: Trophy,
 };
 
-export type CalDeadline = {
-  dateKey: string;
-  sortKey: number;
-  dateLabel: string;
-  title: string;
-  href: string;
-  overdue: boolean;
-};
-
-/** Een taak met deadline, getoond op de kalender op z'n vervaldag. */
-export type CalTask = {
-  id: string;
-  dateKey: string;
-  sortKey: number;
-  title: string;
-  priority: string;
-  assignee: string | null;
-  overdue: boolean;
-};
-
-/** Eén afwezigheidsdag van een medewerker (uit EmployeeLeave), per kalenderdag. */
-export type CalAbsence = {
-  dateKey: string;
-  name: string;
-  type: string; // VAKANTIE | ZIEK | BIJZONDER | ONBETAALD
-  color: BadgeColor;
-};
-
-/** Voornaam + achternaam → initialen ("Sem de Snoo" → "SS"). */
-function initialsOf(name: string): string {
-  const parts = name.trim().split(/\s+/).filter((p) => !/^(de|den|van|der|het|te|ten|ter)$/i.test(p));
-  const pick = parts.length ? parts : name.trim().split(/\s+/);
-  return `${pick[0]?.[0] ?? ""}${pick.length > 1 ? pick[pick.length - 1][0] : ""}`.toUpperCase();
-}
-
-/** Kalenderbalk zoals de referentie: bleke vulling met een gekleurde linkerrand. */
+/** Kalenderbalk: bleke vulling met een gekleurde linkerrand. */
 const BAR: Record<BadgeColor, string> = {
   slate: "bg-ink-50 text-ink-700 border-ink-400 hover:bg-ink-100",
   blue: "bg-blue-50 text-blue-800 border-blue-500 hover:bg-blue-100",
@@ -106,218 +112,327 @@ const DOT: Record<BadgeColor, string> = {
   cyan: "bg-cyan-500",
   orange: "bg-orange-500",
 };
-const ICON_TEXT: Record<BadgeColor, string> = {
-  slate: "text-ink-500",
-  blue: "text-blue-600",
-  green: "text-emerald-600",
-  amber: "text-amber-600",
-  red: "text-red-600",
-  violet: "text-violet-600",
-  cyan: "text-cyan-600",
-  orange: "text-orange-600",
+const VLAK: Record<BadgeColor, string> = {
+  slate: "bg-ink-100 text-ink-600",
+  blue: "bg-blue-100 text-blue-700",
+  green: "bg-emerald-100 text-emerald-700",
+  amber: "bg-amber-100 text-amber-700",
+  red: "bg-red-100 text-red-700",
+  violet: "bg-violet-100 text-violet-700",
+  cyan: "bg-cyan-100 text-cyan-700",
+  orange: "bg-orange-100 text-orange-700",
 };
 
-const WEEKDAYS = ["ma", "di", "wo", "do", "vr", "za", "zo"];
-// Tijd afgerond op het kwartier — geen native minuut-voor-minuut wheel meer.
-const HOUR_OPTIONS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
-const MINUTE_OPTIONS = ["00", "15", "30", "45"];
-const dayHeaderFmt = new Intl.DateTimeFormat("nl-NL", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-});
+const WEEKDAGEN = ["ma", "di", "wo", "do", "vr", "za", "zo"];
+// Tijd afgerond op het kwartier — geen native minuut-voor-minuut wheel.
+const UREN = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
+const MINUTEN = ["00", "15", "30", "45"];
+const dagKop = new Intl.DateTimeFormat("nl-NL", { weekday: "long", day: "numeric", month: "long" });
+const dagKort = new Intl.DateTimeFormat("nl-NL", { weekday: "short", day: "numeric", month: "short" });
 
 /** "maandag 7 juli" voor een "YYYY-MM-DD"-sleutel. */
-function dayHeaderLabel(dateKey: string): string {
-  const [y, m, d] = dateKey.split("-").map(Number);
-  return dayHeaderFmt.format(new Date(y, m - 1, d));
+function dagLabel(dag: string): string {
+  return dagKop.format(uitDagKey(dag));
 }
 
-/** Relatief label zoals de referentie: "Vandaag" / "Morgen" / "Gisteren" + de datum. */
-function relativeDayHeader(dateKey: string, todayKey: string): { rel: string | null; label: string } {
-  const parse = (k: string) => {
-    const [y, m, d] = k.split("-").map(Number);
-    return new Date(y, m - 1, d);
-  };
-  const diff = Math.round((parse(dateKey).getTime() - parse(todayKey).getTime()) / 86_400_000);
-  const rel = diff === 0 ? "Vandaag" : diff === 1 ? "Morgen" : diff === -1 ? "Gisteren" : null;
-  return { rel, label: dayHeaderLabel(dateKey) };
+/** Relatief label: "Vandaag" / "Morgen" / "Gisteren", of niets. */
+function relatief(dag: string, vandaag: string): string | null {
+  const verschil = Math.round((uitDagKey(dag).getTime() - uitDagKey(vandaag).getTime()) / 86_400_000);
+  return verschil === 0 ? "Vandaag" : verschil === 1 ? "Morgen" : verschil === -1 ? "Gisteren" : null;
 }
 
-type Pop =
-  | { kind: "event"; ev: CalEvent; rect: DOMRect }
-  | { kind: "add"; dateKey: string; rect: DOMRect }
-  | null;
+// --- Onthouden keuzes (de opslag kan geblokkeerd zijn: dan gewoon standaard) --
 
-/** Vaste positie vlak bij het aangeklikte element; klapt naar boven als er
- *  onder te weinig ruimte is. `withMax` begrenst de hoogte (voor de scrollbare
- *  event-popover); bij het snel-toevoegen laten we 'm los zodat de dropdowns er
- *  bovenuit mogen komen. */
-function anchorStyle(rect: DOMRect, withMax = true): React.CSSProperties {
-  const W = 320;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const left = Math.min(Math.max(rect.left, 8), Math.max(8, vw - W - 8));
+const SLEUTEL_UIT = "q4s-agenda-lagen-uit";
+const SLEUTEL_WEERGAVE = "q4s-agenda-weergave";
+const SLEUTEL_IK = "q4s-agenda-alleen-ik";
 
-  // Snel-toevoegen: geen interne scroll (de dropdowns moeten eruit kunnen komen),
-  // dus de hele popover binnen het scherm klemmen op basis van de eigen hoogte.
-  if (!withMax) {
-    const H = 336;
-    const top = Math.max(8, Math.min(rect.bottom + 6, vh - H - 8));
-    return { top, left };
+function lees(sleutel: string): string | null {
+  try {
+    return window.localStorage.getItem(sleutel);
+  } catch {
+    return null;
   }
-
-  const spaceBelow = vh - rect.bottom;
-  if (spaceBelow > 260 || spaceBelow >= rect.top) {
-    return { top: rect.bottom + 6, left, maxHeight: vh - rect.bottom - 14 };
-  }
-  return { bottom: vh - rect.top + 6, left, maxHeight: rect.top - 14 };
 }
+function bewaar(sleutel: string, waarde: string) {
+  try {
+    window.localStorage.setItem(sleutel, waarde);
+  } catch {
+    // Privémodus: dan onthouden we het deze keer niet.
+  }
+}
+
+export type Weergave = "maand" | "week" | "lijst";
+const WEERGAVEN: { id: Weergave; label: string; icoon: LucideIcon }[] = [
+  { id: "maand", label: "Maand", icoon: CalendarDays },
+  { id: "week", label: "Week", icoon: ListChecks },
+  { id: "lijst", label: "Lijst", icoon: ListTodo },
+];
+
+type Nieuw = { dag: string; rect: DOMRect };
 
 export function AgendaCalendar({
-  monthLabel,
-  prevHref,
-  nextHref,
-  todayHref,
-  weeks,
-  monthNum,
-  todayKey,
-  events,
-  deadlines,
-  tasks = [],
-  absences = [],
+  maandLabel,
+  vorigeHref,
+  volgendeHref,
+  vandaagHref,
+  weken,
+  maandNummer,
+  vandaag,
+  items,
+  afspraken,
+  mij,
+  lagen,
 }: {
-  monthLabel: string;
-  prevHref: string;
-  nextHref: string;
-  todayHref: string;
-  weeks: string[][]; // ISO-datums per week
-  monthNum: number; // 0-based maand voor "in deze maand"-check
-  todayKey: string;
-  events: CalEvent[];
-  deadlines: CalDeadline[];
-  tasks?: CalTask[];
-  absences?: CalAbsence[];
+  maandLabel: string;
+  vorigeHref: string;
+  volgendeHref: string;
+  vandaagHref: string;
+  /** De dagsleutels van het zichtbare rooster, per week. */
+  weken: string[][];
+  /** 0-based maand, voor "hoort deze dag bij deze maand". */
+  maandNummer: number;
+  vandaag: string;
+  items: AgendaItem[];
+  /** De afspraken zelf, voor het snel-paneel (bewerken/afronden/verwijderen). */
+  afspraken: BronAfspraak[];
+  /** De medewerker achter de ingelogde gebruiker, of null als die er niet is. */
+  mij: string | null;
+  /** De lagen die deze gebruiker mag zien (uit zijn werkplek-rechten). */
+  lagen: LaagId[];
 }) {
-  const [view, setView] = React.useState<"maand" | "lijst">("maand");
-  const [pop, setPop] = React.useState<Pop>(null);
+  const [weergave, setWeergave] = React.useState<Weergave>("maand");
+  const [uit, setUit] = React.useState<LaagId[]>([]);
+  const [alleenIk, setAlleenIk] = React.useState(false);
+  const [weekIndex, setWeekIndex] = React.useState(() =>
+    Math.max(0, weken.findIndex((w) => w.includes(vandaag))),
+  );
+  const [open, setOpen] = React.useState<string | null>(null);
+  const [nieuw, setNieuw] = React.useState<Nieuw | null>(null);
 
+  // De keuzes pas ná de eerste render inlezen: de server weet niets van
+  // localStorage, dus anders loopt de HTML uiteen met de browser.
   React.useEffect(() => {
-    if (!pop) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setPop(null);
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [pop]);
+    const w = lees(SLEUTEL_WEERGAVE);
+    if (w === "maand" || w === "week" || w === "lijst") setWeergave(w);
+    const u = lees(SLEUTEL_UIT);
+    if (u) setUit(u.split(",").filter((x): x is LaagId => LAGEN.some((l) => l.id === x)));
+    if (lees(SLEUTEL_IK) === "1") setAlleenIk(true);
+  }, []);
 
-  const eventsByDay = React.useMemo(() => {
-    const m = new Map<string, CalEvent[]>();
-    for (const ev of events) (m.get(ev.dateKey) ?? m.set(ev.dateKey, []).get(ev.dateKey)!).push(ev);
-    return m;
-  }, [events]);
-  const deadlinesByDay = React.useMemo(() => {
-    const m = new Map<string, CalDeadline[]>();
-    for (const dl of deadlines) (m.get(dl.dateKey) ?? m.set(dl.dateKey, []).get(dl.dateKey)!).push(dl);
-    return m;
-  }, [deadlines]);
-  const tasksByDay = React.useMemo(() => {
-    const m = new Map<string, CalTask[]>();
-    for (const t of tasks) (m.get(t.dateKey) ?? m.set(t.dateKey, []).get(t.dateKey)!).push(t);
-    return m;
-  }, [tasks]);
-  const absencesByDay = React.useMemo(() => {
-    const m = new Map<string, CalAbsence[]>();
-    for (const a of absences) (m.get(a.dateKey) ?? m.set(a.dateKey, []).get(a.dateKey)!).push(a);
-    return m;
-  }, [absences]);
+  const kiesWeergave = (w: Weergave) => {
+    setWeergave(w);
+    bewaar(SLEUTEL_WEERGAVE, w);
+  };
+  const wisselLaag = (id: LaagId) => {
+    setUit((oud) => {
+      const nieuwUit = oud.includes(id) ? oud.filter((x) => x !== id) : [...oud, id];
+      bewaar(SLEUTEL_UIT, nieuwUit.join(","));
+      return nieuwUit;
+    });
+  };
+  const alleenDeze = (ids: readonly LaagId[]) => {
+    const nieuwUit = lagen.filter((l) => !ids.includes(l));
+    setUit(nieuwUit);
+    bewaar(SLEUTEL_UIT, nieuwUit.join(","));
+    kiesWeergave("lijst");
+  };
+  const allesAan = () => {
+    setUit([]);
+    bewaar(SLEUTEL_UIT, "");
+  };
+  const kiesIk = (aan: boolean) => {
+    setAlleenIk(aan);
+    bewaar(SLEUTEL_IK, aan ? "1" : "0");
+  };
 
-  const openEvent = (ev: CalEvent, el: HTMLElement) =>
-    setPop({ kind: "event", ev, rect: el.getBoundingClientRect() });
-  const openAdd = (dateKey: string, el: HTMLElement) =>
-    setPop({ kind: "add", dateKey, rect: el.getBoundingClientRect() });
+  const mag = React.useMemo(() => new Set(lagen), [lagen]);
+  // Wat de gebruiker mag zien (rechten), vóór de chips — zo blijven de
+  // aantallen op de chips staan ook als een laag uit staat.
+  const toegestaan = React.useMemo(
+    () => items.filter((it) => mag.has(it.laag) && (!alleenIk || !mij || it.persoonId === null || it.persoonId === mij)),
+    [items, mag, alleenIk, mij],
+  );
+  const zichtbaar = React.useMemo(() => toegestaan.filter((it) => !uit.includes(it.laag)), [toegestaan, uit]);
+
+  const venster: Venster = React.useMemo(
+    () => ({ van: weken[0][0], tot: weken[weken.length - 1][6] }),
+    [weken],
+  );
+  const dagen = React.useMemo(() => perDag(zichtbaar, venster), [zichtbaar, venster]);
+  const som = React.useMemo(() => tellingen(zichtbaar, vandaag), [zichtbaar, vandaag]);
+
+  // Chips: alleen de lagen waar deze maand iets in zit.
+  const chips = React.useMemo(() => {
+    const telling = new Map<LaagId, number>();
+    for (const it of toegestaan) telling.set(it.laag, (telling.get(it.laag) ?? 0) + 1);
+    return LAGEN.filter((l) => mag.has(l.id) && telling.has(l.id)).map((l) => ({
+      ...l,
+      aantal: telling.get(l.id) ?? 0,
+      aan: !uit.includes(l.id),
+    }));
+  }, [toegestaan, mag, uit]);
+
+  const gekozen = zichtbaar.find((it) => it.sleutel === open) ?? null;
+  const afspraakVan = (it: AgendaItem | null) =>
+    it && it.laag === "afspraak" ? (afspraken.find((a) => `afspraak:${a.id}` === it.sleutel) ?? null) : null;
+
+  const week = weken[Math.min(weekIndex, weken.length - 1)] ?? weken[0];
 
   return (
     <div className="min-w-0 overflow-hidden rounded-2xl border border-ink-200 bg-white shadow-sm">
-      {/* Toolbar — zoals de referentie: links navigatie + maand, rechts weergave-schakelaar */}
+      <VandaagStrook som={som} vandaag={vandaag} alleenDeze={alleenDeze} />
+
+      {/* Werkbalk: links navigatie + maand, rechts de weergave */}
       <div className="flex flex-wrap items-center gap-3 border-b border-ink-100 px-4 py-3">
         <div className="flex items-center gap-1">
-          <Link href={prevHref} aria-label="Vorige maand" className={buttonVariants({ variant: "ghost", size: "sm", className: "w-8 px-0" })}>
+          <Link
+            href={vorigeHref}
+            aria-label="Vorige maand"
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "w-8 px-0" })}
+          >
             <ChevronLeft className="h-5 w-5" />
           </Link>
-          <Link href={todayHref} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <Link href={vandaagHref} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Vandaag
           </Link>
-          <Link href={nextHref} aria-label="Volgende maand" className={buttonVariants({ variant: "ghost", size: "sm", className: "w-8 px-0" })}>
+          <Link
+            href={volgendeHref}
+            aria-label="Volgende maand"
+            className={buttonVariants({ variant: "ghost", size: "sm", className: "w-8 px-0" })}
+          >
             <ChevronRight className="h-5 w-5" />
           </Link>
-          <h2 className="ml-2 text-base font-semibold capitalize text-ink-900">{monthLabel}</h2>
+          <h2 className="ml-2 text-base font-semibold capitalize text-ink-900">{maandLabel}</h2>
         </div>
 
-        <div className="ml-auto flex items-center gap-2">
-          {/* Weergave-schakelaar — segmented, met icoontjes zoals de referentie */}
-          <div className="inline-flex items-center gap-1 rounded-xl border border-ink-200 bg-ink-50 p-1">
-            <button
-              type="button"
-              onClick={() => setView("maand")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                view === "maand" ? "border border-ink-200 bg-white text-ink-900 shadow-sm" : "border border-transparent text-ink-500 hover:text-ink-800",
-              )}
-            >
-              <CalendarDays className="h-4 w-4" /> Maand
-            </button>
-            <button
-              type="button"
-              onClick={() => setView("lijst")}
-              className={cn(
-                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors",
-                view === "lijst" ? "border border-ink-200 bg-white text-ink-900 shadow-sm" : "border border-transparent text-ink-500 hover:text-ink-800",
-              )}
-            >
-              <ListChecks className="h-4 w-4" /> Agenda
-            </button>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {/* Iedereen / Alleen ik — alleen zinvol als we weten wie je bent. */}
+          {mij && (
+            <div className={SEGMENT_GROEP}>
+              <button type="button" onClick={() => kiesIk(false)} className={segmentVariants(!alleenIk)}>
+                Iedereen
+              </button>
+              <button type="button" onClick={() => kiesIk(true)} className={segmentVariants(alleenIk)}>
+                <User /> Alleen ik
+              </button>
+            </div>
+          )}
+          <div className={SEGMENT_GROEP}>
+            {WEERGAVEN.map((w) => (
+              <button
+                key={w.id}
+                type="button"
+                onClick={() => kiesWeergave(w.id)}
+                aria-pressed={weergave === w.id}
+                className={segmentVariants(weergave === w.id)}
+              >
+                <w.icoon /> {w.label}
+              </button>
+            ))}
           </div>
         </div>
       </div>
 
-      {view === "maand" ? (
-        <MonthGrid
-          weeks={weeks}
-          monthNum={monthNum}
-          todayKey={todayKey}
-          eventsByDay={eventsByDay}
-          deadlinesByDay={deadlinesByDay}
-          tasksByDay={tasksByDay}
-          absencesByDay={absencesByDay}
-          onOpenEvent={openEvent}
-          onOpenAdd={openAdd}
+      {/* Filterchips per laag */}
+      {chips.length > 0 && (
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-ink-100 px-4 py-2.5">
+          {chips.map((c) => (
+            <button
+              key={c.id}
+              type="button"
+              onClick={() => wisselLaag(c.id)}
+              aria-pressed={c.aan}
+              title={c.aan ? `${c.label} verbergen` : `${c.label} tonen`}
+              className={cn(
+                "inline-flex h-[26px] items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] font-semibold transition-colors",
+                c.aan
+                  ? "border-ink-200 bg-white text-ink-800 hover:border-ink-300"
+                  : "border-transparent bg-ink-50 text-ink-400 hover:text-ink-600",
+              )}
+            >
+              <span className={cn("h-2 w-2 shrink-0 rounded-full", c.aan ? DOT[c.kleur] : "bg-ink-300")} />
+              {c.label}
+              <span className="text-[11px] font-medium text-ink-400 tabular-nums">{c.aantal}</span>
+            </button>
+          ))}
+          {uit.length > 0 && (
+            <button
+              type="button"
+              onClick={allesAan}
+              className="ml-1 text-[12.5px] font-semibold text-brand-700 hover:underline"
+            >
+              Alles tonen
+            </button>
+          )}
+        </div>
+      )}
+
+      {weergave === "week" && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-4 py-2.5">
+          <span className="text-[12.5px] font-semibold text-ink-500">Week</span>
+          <div className={SEGMENT_GROEP}>
+            {weken.map((w, i) => (
+              <button
+                key={w[0]}
+                type="button"
+                onClick={() => setWeekIndex(i)}
+                aria-pressed={i === Math.min(weekIndex, weken.length - 1)}
+                className={segmentVariants(i === Math.min(weekIndex, weken.length - 1))}
+              >
+                {getISOWeek(uitDagKey(w[0]))}
+              </button>
+            ))}
+          </div>
+          <span className="text-[12.5px] text-ink-400">
+            {dagKort.format(uitDagKey(week[0]))} – {dagKort.format(uitDagKey(week[6]))}
+          </span>
+        </div>
+      )}
+
+      {weergave === "maand" ? (
+        <MaandRooster
+          weken={weken}
+          maandNummer={maandNummer}
+          vandaag={vandaag}
+          dagen={dagen}
+          onItem={(it) => setOpen(it.sleutel)}
+          onNieuw={(dag, el) => setNieuw({ dag, rect: el.getBoundingClientRect() })}
         />
+      ) : weergave === "week" ? (
+        <WeekRooster week={week} vandaag={vandaag} dagen={dagen} onItem={(it) => setOpen(it.sleutel)} />
       ) : (
-        <AgendaList
-          events={events}
-          deadlines={deadlines}
-          tasks={tasks}
-          absences={absences}
-          todayKey={todayKey}
-          onOpenEvent={openEvent}
+        <AgendaLijst
+          weken={weken}
+          dagen={dagen}
+          vandaag={vandaag}
+          onItem={(it) => setOpen(it.sleutel)}
         />
       )}
 
-      {/* Popover-laag */}
-      {pop && (
+      {/* Snel-paneel van het aangeklikte item */}
+      {gekozen && (
+        <ZijPaneel
+          titel={gekozen.titel}
+          sub={[relatief(gekozen.dag, vandaag) ?? dagLabel(gekozen.dag), gekozen.tijd].filter(Boolean).join(" · ")}
+          icoon={<LaagVlak item={gekozen} />}
+          volledigHref={gekozen.href}
+          acties={<PaneelActies item={gekozen} afspraak={afspraakVan(gekozen)} sluit={() => setOpen(null)} />}
+          sluit={() => setOpen(null)}
+        >
+          <PaneelInhoud item={gekozen} afspraak={afspraakVan(gekozen)} vandaag={vandaag} />
+        </ZijPaneel>
+      )}
+
+      {/* Snel toevoegen op een dag */}
+      {nieuw && (
         <>
-          <div className="fixed inset-0 z-40" onClick={() => setPop(null)} aria-hidden />
+          <div className="fixed inset-0 z-40" onClick={() => setNieuw(null)} aria-hidden />
           <div
-            style={anchorStyle(pop.rect, pop.kind === "event")}
-            className={cn(
-              "fixed z-50 w-80 max-w-[calc(100vw-1rem)] rounded-xl border border-ink-200 bg-white p-4 shadow-xl",
-              pop.kind === "event" ? "overflow-y-auto" : "overflow-visible",
-            )}
+            style={ankerStijl(nieuw.rect)}
+            className="fixed z-50 w-80 max-w-[calc(100vw-1rem)] overflow-visible rounded-xl border border-ink-200 bg-white p-4 shadow-xl"
           >
-            {pop.kind === "event" ? (
-              <EventPopover ev={pop.ev} onClose={() => setPop(null)} />
-            ) : (
-              <AddPopover dateKey={pop.dateKey} onClose={() => setPop(null)} />
-            )}
+            <NieuwPopover dag={nieuw.dag} sluit={() => setNieuw(null)} />
           </div>
         </>
       )}
@@ -325,84 +440,129 @@ export function AgendaCalendar({
   );
 }
 
-function MonthGrid({
-  weeks,
-  monthNum,
-  todayKey,
-  eventsByDay,
-  deadlinesByDay,
-  tasksByDay,
-  absencesByDay,
-  onOpenEvent,
-  onOpenAdd,
+/** Vaste positie vlak bij het aangeklikte vakje, binnen het scherm geklemd. */
+function ankerStijl(rect: DOMRect): React.CSSProperties {
+  const B = 320;
+  const H = 336;
+  const left = Math.min(Math.max(rect.left, 8), Math.max(8, window.innerWidth - B - 8));
+  const top = Math.max(8, Math.min(rect.bottom + 6, window.innerHeight - H - 8));
+  return { top, left };
+}
+
+// ===========================================================================
+// De strook "Vandaag & deze week"
+// ===========================================================================
+
+function VandaagStrook({
+  som,
+  vandaag,
+  alleenDeze,
 }: {
-  weeks: string[][];
-  monthNum: number;
-  todayKey: string;
-  eventsByDay: Map<string, CalEvent[]>;
-  deadlinesByDay: Map<string, CalDeadline[]>;
-  tasksByDay: Map<string, CalTask[]>;
-  absencesByDay: Map<string, CalAbsence[]>;
-  onOpenEvent: (ev: CalEvent, el: HTMLElement) => void;
-  onOpenAdd: (dateKey: string, el: HTMLElement) => void;
+  som: ReturnType<typeof tellingen>;
+  vandaag: string;
+  alleenDeze: (ids: readonly LaagId[]) => void;
 }) {
+  const cellen: { label: string; aantal: number; leeg: string; lagen: readonly LaagId[]; kleur: BadgeColor }[] = [
+    { label: "Op te pakken", aantal: som.teDoen, leeg: "niets open", lagen: ["tedoen", "taak"], kleur: "red" },
+    { label: "Afspraken vandaag", aantal: som.afspraken, leeg: "geen afspraken", lagen: ["afspraak"], kleur: "blue" },
+    { label: "Afwezig", aantal: som.weekAfwezig, leeg: "iedereen aanwezig", lagen: ["afwezig"], kleur: "green" },
+    { label: "Jarig deze week", aantal: som.weekJarig, leeg: "niemand jarig", lagen: ["verjaardag"], kleur: "violet" },
+    { label: "Vervalt deze week", aantal: som.weekVervalt, leeg: "niets vervalt", lagen: ["contract", "certificaat", "factuur", "betaaldag", "plaatsing", "evaluatie", "urenstaat", "interview", "feestdag", "jubileum"], kleur: "amber" },
+  ];
+  return (
+    <div className="flex flex-wrap items-stretch gap-px bg-ink-100">
+      <div className="flex min-w-0 flex-1 items-center gap-2 bg-white px-4 py-3">
+        <Clock className="h-4 w-4 shrink-0 text-brand-600" />
+        <div className="min-w-0">
+          <div className="text-[12px] font-semibold text-ink-500">Vandaag</div>
+          <div className="truncate text-[13.5px] font-bold capitalize text-ink-900">{dagLabel(vandaag)}</div>
+        </div>
+      </div>
+      {cellen.map((c) => (
+        <button
+          key={c.label}
+          type="button"
+          onClick={() => alleenDeze(c.lagen)}
+          title={`Alleen ${c.label.toLowerCase()} in de lijst`}
+          className="min-w-[132px] flex-1 bg-white px-4 py-3 text-left transition-colors hover:bg-ink-50"
+        >
+          <div className="text-[12px] font-semibold text-ink-500">{c.label}</div>
+          <div className="mt-0.5 flex items-center gap-1.5">
+            <span className={cn("h-2 w-2 shrink-0 rounded-full", c.aantal > 0 ? DOT[c.kleur] : "bg-ink-200")} />
+            <span
+              className={cn(
+                "text-[15px] font-bold tabular-nums",
+                c.aantal > 0 ? "text-ink-900" : "text-ink-300",
+              )}
+            >
+              {c.aantal > 0 ? c.aantal : c.leeg}
+            </span>
+          </div>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+// ===========================================================================
+// Maand
+// ===========================================================================
+
+function MaandRooster({
+  weken,
+  maandNummer,
+  vandaag,
+  dagen,
+  onItem,
+  onNieuw,
+}: {
+  weken: string[][];
+  maandNummer: number;
+  vandaag: string;
+  dagen: Map<string, AgendaItem[]>;
+  onItem: (it: AgendaItem) => void;
+  onNieuw: (dag: string, el: HTMLElement) => void;
+}) {
+  const MAX = 3;
   return (
     <div className="min-w-0">
       <div className="grid grid-cols-7 border-b border-ink-100 bg-ink-50 text-center text-[11px] font-semibold uppercase tracking-wide text-ink-500">
-        {WEEKDAYS.map((w) => (
+        {WEEKDAGEN.map((w) => (
           <div key={w} className="py-2">
             {w}
           </div>
         ))}
       </div>
       <div className="divide-y divide-ink-100">
-        {weeks.map((week, wi) => (
+        {weken.map((week, wi) => (
           <div key={wi} className="grid grid-cols-7 divide-x divide-ink-100">
-            {week.map((day) => {
-              const [, mm, dd] = day.split("-").map(Number);
-              const inMonth = mm - 1 === monthNum;
-              const isToday = day === todayKey;
-              const dayAbsences = absencesByDay.get(day) ?? [];
-              const dayEvents = eventsByDay.get(day) ?? [];
-              const dayDeadlines = deadlinesByDay.get(day) ?? [];
-              const dayTasks = tasksByDay.get(day) ?? [];
-              const shownAbs = dayAbsences.slice(0, 2);
-              const hiddenAbs = dayAbsences.length - shownAbs.length;
-              const MAX = 3;
-              const shownEvents = dayEvents.slice(0, MAX);
-              let budget = MAX - shownEvents.length;
-              const shownDeadlines = dayDeadlines.slice(0, Math.max(0, budget));
-              budget -= shownDeadlines.length;
-              const shownTasks = dayTasks.slice(0, Math.max(0, budget));
-              const hidden =
-                dayEvents.length +
-                dayDeadlines.length +
-                dayTasks.length -
-                shownEvents.length -
-                shownDeadlines.length -
-                shownTasks.length;
-
+            {week.map((dag) => {
+              const [, mm, dd] = dag.split("-").map(Number);
+              const inMaand = mm - 1 === maandNummer;
+              const isVandaag = dag === vandaag;
+              const rij = dagen.get(dag) ?? [];
+              const tonen = rij.slice(0, MAX);
+              const rest = rij.length - tonen.length;
               return (
-                <div key={day} className={cn("group relative min-h-[132px]", inMonth ? "bg-white" : "bg-ink-50/60")}>
+                <div key={dag} className={cn("group relative min-h-[132px]", inMaand ? "bg-white" : "bg-ink-50/60")}>
                   {/* Klik op lege ruimte → snel toevoegen */}
                   <button
                     type="button"
-                    aria-label={`Snel afspraak toevoegen op ${day}`}
-                    onClick={(e) => onOpenAdd(day, e.currentTarget)}
+                    aria-label={`Snel afspraak toevoegen op ${dag}`}
+                    onClick={(e) => onNieuw(dag, e.currentTarget)}
                     className="absolute inset-0 z-0 transition-colors hover:bg-ink-50"
                   />
                   <div className="pointer-events-none relative z-10 p-1.5">
-                    {/* Referentie: dagnummer rechtsboven; + verschijnt links bij hover. */}
                     <div className="flex items-center justify-between px-1">
                       <Plus className="h-3.5 w-3.5 text-ink-300 opacity-0 transition-opacity group-hover:opacity-100" />
                       <Link
-                        href={`/agenda/dag/${day}`}
-                        aria-label={`Dagplanning ${day}`}
+                        href={`/agenda/dag/${dag}`}
+                        aria-label={`Dagplanning ${dag}`}
                         className={cn(
                           "pointer-events-auto flex h-6 min-w-6 items-center justify-center rounded-md px-1 text-xs font-semibold tabular-nums transition-colors",
-                          isToday
+                          isVandaag
                             ? "bg-ink-900 text-white"
-                            : inMonth
+                            : inMaand
                               ? "text-ink-700 hover:bg-ink-100"
                               : "text-ink-400 hover:bg-ink-100",
                         )}
@@ -412,74 +572,15 @@ function MonthGrid({
                     </div>
 
                     <div className="mt-1 space-y-1">
-                      {shownAbs.map((a, i) => (
-                        <div
-                          key={`abs-${i}`}
-                          title={`${a.name} — afwezig`}
-                          className={cn(
-                            "flex items-center gap-1 truncate rounded-sm border-l-2 px-1.5 py-0.5 text-[11px] font-medium",
-                            BAR[a.color],
-                          )}
-                        >
-                          <Plane className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{a.name}</span>
-                        </div>
+                      {tonen.map((it) => (
+                        <Balk key={it.sleutel} item={it} onItem={onItem} />
                       ))}
-                      {shownEvents.map((ev) => {
-                        const color = colorFor(EVENT_TYPES, ev.type);
-                        return (
-                          <button
-                            key={ev.id}
-                            type="button"
-                            title={ev.assignee ? `${ev.title} · ${ev.assignee}` : ev.title}
-                            onClick={(e) => onOpenEvent(ev, e.currentTarget)}
-                            className={cn(
-                              "pointer-events-auto block w-full truncate rounded-sm border-l-2 px-1.5 py-0.5 text-left text-[11px] font-medium transition-colors",
-                              BAR[color],
-                              ev.status === "CANCELLED" && "line-through opacity-60",
-                            )}
-                          >
-                            {ev.timeShort && <span className="tabular-nums opacity-70">{ev.timeShort} </span>}
-                            {ev.title}
-                            {ev.assignee && <span className="opacity-60"> · {initialsOf(ev.assignee)}</span>}
-                          </button>
-                        );
-                      })}
-                      {shownDeadlines.map((dl, i) => (
+                      {rest > 0 && (
                         <Link
-                          key={`d-${i}`}
-                          href={dl.href}
-                          title={dl.title}
-                          className={cn(
-                            "pointer-events-auto flex items-center gap-1 truncate rounded-sm border-l-2 px-1.5 py-0.5 text-[11px] font-medium transition-colors",
-                            dl.overdue ? BAR.red : BAR.amber,
-                          )}
-                        >
-                          <AlertTriangle className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{dl.title}</span>
-                        </Link>
-                      ))}
-                      {shownTasks.map((t) => (
-                        <Link
-                          key={`t-${t.id}`}
-                          href="/agenda/taken"
-                          title={t.assignee ? `Taak: ${t.title} · ${t.assignee}` : `Taak: ${t.title}`}
-                          className={cn(
-                            "pointer-events-auto flex items-center gap-1 truncate rounded-sm border-l-2 px-1.5 py-0.5 text-[11px] font-medium transition-colors",
-                            t.overdue ? BAR.red : BAR.slate,
-                          )}
-                        >
-                          <ListTodo className="h-3 w-3 shrink-0" />
-                          <span className="truncate">{t.title}</span>
-                          {t.assignee && <span className="shrink-0 opacity-70">· {initialsOf(t.assignee)}</span>}
-                        </Link>
-                      ))}
-                      {hidden + hiddenAbs > 0 && (
-                        <Link
-                          href={`/agenda/dag/${day}`}
+                          href={`/agenda/dag/${dag}`}
                           className="pointer-events-auto block px-1.5 text-[11px] font-medium text-ink-400 hover:text-brand-700"
                         >
-                          +{hidden + hiddenAbs} meer
+                          +{rest} meer
                         </Link>
                       )}
                     </div>
@@ -494,107 +595,163 @@ function MonthGrid({
   );
 }
 
-function AgendaList({
-  events,
-  deadlines,
-  tasks,
-  absences,
-  todayKey,
-  onOpenEvent,
-}: {
-  events: CalEvent[];
-  deadlines: CalDeadline[];
-  tasks: CalTask[];
-  absences: CalAbsence[];
-  todayKey: string;
-  onOpenEvent: (ev: CalEvent, el: HTMLElement) => void;
-}) {
-  const groups = React.useMemo(() => {
-    type Item =
-      | { t: "absence"; sortKey: number; dateKey: string; abs: CalAbsence }
-      | { t: "event"; sortKey: number; dateKey: string; ev: CalEvent }
-      | { t: "deadline"; sortKey: number; dateKey: string; dl: CalDeadline }
-      | { t: "task"; sortKey: number; dateKey: string; task: CalTask };
-    const items: Item[] = [
-      // Afwezigheid en all-day items eerst (sortKey -1), dan op tijd.
-      ...absences.map((abs) => ({ t: "absence" as const, sortKey: -1, dateKey: abs.dateKey, abs })),
-      ...events.map((ev) => ({ t: "event" as const, sortKey: ev.sortKey, dateKey: ev.dateKey, ev })),
-      ...deadlines.map((dl) => ({ t: "deadline" as const, sortKey: dl.sortKey, dateKey: dl.dateKey, dl })),
-      ...tasks.map((task) => ({ t: "task" as const, sortKey: task.sortKey, dateKey: task.dateKey, task })),
-    ].sort((a, b) => a.sortKey - b.sortKey);
-    const m = new Map<string, Item[]>();
-    for (const it of items) (m.get(it.dateKey) ?? m.set(it.dateKey, []).get(it.dateKey)!).push(it);
-    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
-  }, [events, deadlines, tasks, absences]);
+/** Eén item als balkje in een dagvakje. */
+function Balk({ item, onItem }: { item: AgendaItem; onItem: (it: AgendaItem) => void }) {
+  const Icoon = ICOON[item.icoon];
+  const kleur = item.telaat ? "red" : item.kleur;
+  return (
+    <button
+      type="button"
+      title={[item.titel, item.sub, item.tijd].filter(Boolean).join(" · ")}
+      onClick={() => onItem(item)}
+      className={cn(
+        "pointer-events-auto flex w-full items-center gap-1 truncate rounded-sm border-l-2 px-1.5 py-0.5 text-left text-[11px] font-medium transition-colors",
+        BAR[kleur],
+        item.gedaan && "line-through opacity-60",
+      )}
+    >
+      <Icoon className="h-3 w-3 shrink-0" />
+      {item.tijd && <span className="shrink-0 tabular-nums opacity-70">{item.tijd.slice(0, 5)}</span>}
+      <span className="truncate">{item.titel}</span>
+    </button>
+  );
+}
 
-  if (groups.length === 0) {
-    return <p className="px-4 py-16 text-center text-sm text-ink-400">Niets gepland deze maand.</p>;
+// ===========================================================================
+// Week
+// ===========================================================================
+
+function WeekRooster({
+  week,
+  vandaag,
+  dagen,
+  onItem,
+}: {
+  week: string[];
+  vandaag: string;
+  dagen: Map<string, AgendaItem[]>;
+  onItem: (it: AgendaItem) => void;
+}) {
+  return (
+    <div className="grid min-w-0 grid-cols-1 divide-y divide-ink-100 sm:grid-cols-7 sm:divide-x sm:divide-y-0">
+      {week.map((dag) => {
+        const rij = dagen.get(dag) ?? [];
+        const [, , dd] = dag.split("-").map(Number);
+        const isVandaag = dag === vandaag;
+        return (
+          <div key={dag} className={cn("min-h-[220px] min-w-0 p-2", isVandaag && "bg-brand-50/40")}>
+            <div className="mb-2 flex items-center gap-1.5 px-0.5">
+              <span className="text-[11px] font-semibold uppercase text-ink-400">
+                {WEEKDAGEN[(uitDagKey(dag).getDay() + 6) % 7]}
+              </span>
+              <Link
+                href={`/agenda/dag/${dag}`}
+                aria-label={`Dagplanning ${dag}`}
+                className={cn(
+                  "flex h-6 min-w-6 items-center justify-center rounded-md px-1 text-xs font-semibold tabular-nums transition-colors",
+                  isVandaag ? "bg-ink-900 text-white" : "text-ink-700 hover:bg-ink-100",
+                )}
+              >
+                {dd}
+              </Link>
+            </div>
+            <div className="space-y-1">
+              {rij.length === 0 ? (
+                <p className="px-1 text-[11.5px] text-ink-300">—</p>
+              ) : (
+                rij.map((it) => <Balk key={it.sleutel} item={it} onItem={onItem} />)
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ===========================================================================
+// Lijst
+// ===========================================================================
+
+function AgendaLijst({
+  weken,
+  dagen,
+  vandaag,
+  onItem,
+}: {
+  weken: string[][];
+  dagen: Map<string, AgendaItem[]>;
+  vandaag: string;
+  onItem: (it: AgendaItem) => void;
+}) {
+  const rijen = weken
+    .flat()
+    .map((dag) => [dag, dagen.get(dag) ?? []] as const)
+    .filter(([, rij]) => rij.length > 0);
+
+  if (rijen.length === 0) {
+    return <p className="px-4 py-16 text-center text-sm text-ink-400">Niets gepland in deze maand.</p>;
   }
 
   return (
     <div className="space-y-6 px-3 py-4 sm:px-5 sm:py-6">
-      {groups.map(([dateKey, items]) => {
-        const { rel, label } = relativeDayHeader(dateKey, todayKey);
+      {rijen.map(([dag, rij]) => {
+        const rel = relatief(dag, vandaag);
         return (
-          <div key={dateKey}>
-            {/* Dag-kop zoals de referentie: relatief label in kleur + datum ernaast */}
+          <div key={dag}>
             <div className="mb-2 flex items-baseline gap-2 px-1 text-xs font-semibold uppercase tracking-wide">
               {rel && <span className={rel === "Vandaag" ? "text-brand-700" : "text-ink-700"}>{rel}</span>}
-              <span className="capitalize text-ink-400">{label}</span>
+              <span className="capitalize text-ink-400">{dagLabel(dag)}</span>
             </div>
             <ul className="space-y-2">
-              {items.map((it, i) => {
-                if (it.t === "absence") {
-                  return (
-                    <AgendaCard
-                      key={`a-${dateKey}-${i}`}
-                      leftTop="afwezig"
-                      icon={<Plane className={cn("h-4 w-4 shrink-0", ICON_TEXT[it.abs.color])} />}
-                      title={it.abs.name}
-                      badge={<StatusBadge options={LEAVE_TYPES} value={it.abs.type} />}
-                    />
-                  );
-                }
-                if (it.t === "task") {
-                  return (
-                    <AgendaCard
-                      key={`t-${it.task.id}`}
-                      href="/agenda/taken"
-                      leftTop={it.task.overdue ? "te laat" : "taak"}
-                      leftTopClass={it.task.overdue ? "text-red-600" : undefined}
-                      icon={<ListTodo className={cn("h-4 w-4 shrink-0", it.task.overdue ? "text-red-600" : "text-brand-600")} />}
-                      title={it.task.title}
-                      description={it.task.assignee ?? undefined}
-                      badge={<StatusBadge options={TASK_PRIORITIES} value={it.task.priority} />}
-                    />
-                  );
-                }
-                if (it.t === "event") {
-                  const [start, end] = it.ev.timeLabel.split(/[–-]/).map((s) => s.trim());
-                  return (
-                    <AgendaCard
-                      key={`e-${it.ev.id}`}
-                      onClick={(el) => onOpenEvent(it.ev, el)}
-                      leftTop={it.ev.allDay ? "hele dag" : start || it.ev.timeShort}
-                      leftBottom={!it.ev.allDay && end && end !== start ? `tot ${end}` : undefined}
-                      icon={<span className={cn("h-2.5 w-2.5 shrink-0 rounded-full", DOT[colorFor(EVENT_TYPES, it.ev.type)])} />}
-                      title={it.ev.title}
-                      titleClass={it.ev.status === "CANCELLED" ? "text-ink-400 line-through" : undefined}
-                      description={[it.ev.linked, it.ev.location, it.ev.assignee].filter(Boolean).join(" · ") || undefined}
-                      badge={<StatusBadge options={EVENT_TYPES} value={it.ev.type} />}
-                      extraBadge={it.ev.status !== "PLANNED" ? <StatusBadge options={EVENT_STATUSES} value={it.ev.status} /> : undefined}
-                    />
-                  );
-                }
+              {rij.map((it) => {
+                const Icoon = ICOON[it.icoon];
+                const laag = laagVan(it.laag);
                 return (
-                  <AgendaCard
-                    key={`d-${dateKey}-${i}`}
-                    href={it.dl.href}
-                    leftTop={it.dl.overdue ? "te laat" : "deadline"}
-                    leftTopClass={it.dl.overdue ? "text-red-600" : undefined}
-                    icon={<AlertTriangle className={cn("h-4 w-4 shrink-0", it.dl.overdue ? "text-red-600" : "text-amber-600")} />}
-                    title={it.dl.title}
-                  />
+                  <li key={it.sleutel}>
+                    <button
+                      type="button"
+                      onClick={() => onItem(it)}
+                      className="flex w-full items-center gap-3 rounded-xl border border-ink-200 bg-white px-4 py-3 text-left shadow-sm transition-colors hover:border-ink-300 hover:bg-ink-50"
+                    >
+                      <div className="w-16 shrink-0">
+                        <div
+                          className={cn(
+                            "text-sm font-semibold tabular-nums",
+                            it.telaat ? "text-red-600" : "text-ink-900",
+                          )}
+                        >
+                          {it.tijd ?? (it.telaat ? "te laat" : "hele dag")}
+                        </div>
+                        {it.totDag !== it.dag && (
+                          <div className="text-xs text-ink-400">t/m {formatDate(uitDagKey(it.totDag))}</div>
+                        )}
+                      </div>
+                      <Icoon className={cn("h-4 w-4 shrink-0", it.telaat ? "text-red-600" : "text-ink-400")} />
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span
+                            className={cn(
+                              "truncate text-sm font-semibold text-ink-900",
+                              it.gedaan && "text-ink-400 line-through",
+                            )}
+                          >
+                            {it.titel}
+                          </span>
+                          <span
+                            className={cn(
+                              "inline-flex h-[20px] items-center rounded-full px-2 text-[11.5px] font-semibold",
+                              VLAK[it.telaat ? "red" : it.kleur],
+                            )}
+                          >
+                            {laag.label}
+                          </span>
+                        </div>
+                        {it.sub && <div className="mt-0.5 truncate text-xs text-ink-500">{it.sub}</div>}
+                      </div>
+                      <ChevronRight className="h-4 w-4 shrink-0 text-ink-300" />
+                    </button>
+                  </li>
                 );
               })}
             </ul>
@@ -605,162 +762,194 @@ function AgendaList({
   );
 }
 
-/** Eén event/taak/deadline als kaart in de agenda-lijst — geënt op de referentie:
- *  tijdblok links, titel + badges + beschrijving in het midden, chevron rechts. */
-function AgendaCard({
-  href,
-  onClick,
-  leftTop,
-  leftBottom,
-  leftTopClass,
-  icon,
-  title,
-  titleClass,
-  description,
-  badge,
-  extraBadge,
+// ===========================================================================
+// Het snel-paneel
+// ===========================================================================
+
+/** Het gekleurde vierkantje met het laag-icoon, links in de paneelkop. */
+function LaagVlak({ item }: { item: AgendaItem }) {
+  const Icoon = ICOON[item.icoon];
+  return (
+    <span
+      aria-hidden
+      className={cn("grid h-11 w-11 shrink-0 place-items-center rounded-[11px]", VLAK[item.telaat ? "red" : item.kleur])}
+    >
+      <Icoon className="h-5 w-5" />
+    </span>
+  );
+}
+
+function PaneelActies({
+  item,
+  afspraak,
+  sluit,
 }: {
-  href?: string;
-  onClick?: (el: HTMLElement) => void;
-  leftTop: string;
-  leftBottom?: string;
-  leftTopClass?: string;
-  icon: React.ReactNode;
-  title: string;
-  titleClass?: string;
-  description?: string;
-  badge?: React.ReactNode;
-  extraBadge?: React.ReactNode;
+  item: AgendaItem;
+  afspraak: BronAfspraak | null;
+  sluit: () => void;
 }) {
-  const inner = (
+  if (!afspraak) {
+    return item.href ? (
+      <Link href={item.href} className={buttonVariants({ variant: "outline", size: "sm" })}>
+        Openen
+      </Link>
+    ) : null;
+  }
+  const klaar = afspraak.status === "DONE";
+  return (
     <>
-      <div className="w-16 shrink-0 text-left">
-        <div className={cn("text-sm font-semibold tabular-nums text-ink-900", leftTopClass)}>{leftTop}</div>
-        {leftBottom && <div className="text-xs tabular-nums text-ink-400">{leftBottom}</div>}
-      </div>
-      {icon}
-      <div className="min-w-0 flex-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className={cn("truncate text-sm font-semibold text-ink-900", titleClass)}>{title}</span>
-          {badge}
-          {extraBadge}
-        </div>
-        {description && <div className="mt-0.5 truncate text-xs text-ink-500">{description}</div>}
-      </div>
-      <ChevronRight className="h-4 w-4 shrink-0 text-ink-300" />
+      <Link href={`/agenda/${afspraak.id}/bewerken`} className={BEWERK_ICOON} title="Bewerken" aria-label="Bewerken">
+        <Pencil className="h-4 w-4" />
+      </Link>
+      <form
+        action={async (fd) => {
+          await setEventStatus(fd);
+          sluit();
+        }}
+      >
+        <input type="hidden" name="id" value={afspraak.id} />
+        <input type="hidden" name="status" value={klaar ? "PLANNED" : "DONE"} />
+        <SubmitButton size="sm" variant={klaar ? "outline" : "success"} pendingLabel="…">
+          {klaar ? (
+            <>
+              <RotateCcw className="h-4 w-4" /> Heropenen
+            </>
+          ) : (
+            <>
+              <Check className="h-4 w-4" /> Afgerond
+            </>
+          )}
+        </SubmitButton>
+      </form>
+      <form
+        action={async (fd) => {
+          await deleteEventStay(fd);
+          sluit();
+        }}
+        onSubmit={(e) => {
+          if (!window.confirm(`Afspraak "${afspraak.titel}" verwijderen?`)) e.preventDefault();
+        }}
+        className="ml-auto"
+      >
+        <input type="hidden" name="id" value={afspraak.id} />
+        <SubmitButton size="sm" variant="ghost" pendingLabel="…" aria-label="Verwijderen">
+          <Trash2 className="h-4 w-4" />
+        </SubmitButton>
+      </form>
     </>
   );
-
-  const cls =
-    "flex w-full items-center gap-3 rounded-xl border border-ink-200 bg-white px-4 py-3 text-left shadow-sm transition-colors hover:border-ink-300 hover:bg-ink-50";
-
-  if (onClick) {
-    return (
-      <li>
-        <button type="button" onClick={(e) => onClick(e.currentTarget)} className={cls}>
-          {inner}
-        </button>
-      </li>
-    );
-  }
-  if (href) {
-    return (
-      <li>
-        <Link href={href} className={cls}>
-          {inner}
-        </Link>
-      </li>
-    );
-  }
-  return <li className={cls}>{inner}</li>;
 }
 
-function EventPopover({ ev, onClose }: { ev: CalEvent; onClose: () => void }) {
-  const done = ev.status === "DONE";
+function PaneelInhoud({
+  item,
+  afspraak,
+  vandaag,
+}: {
+  item: AgendaItem;
+  afspraak: BronAfspraak | null;
+  vandaag: string;
+}) {
+  const laag = laagVan(item.laag);
   return (
-    <div>
-      <div className="flex items-start justify-between gap-2">
-        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-          <span className="text-sm font-semibold tabular-nums text-ink-900">{ev.timeLabel}</span>
-          <StatusBadge options={EVENT_TYPES} value={ev.type} />
-          {ev.status !== "PLANNED" && <StatusBadge options={EVENT_STATUSES} value={ev.status} />}
-        </div>
-        <button type="button" onClick={onClose} aria-label="Sluiten" className="-mr-1 -mt-1 rounded-lg p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-600">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
-
-      <p className={cn("mt-2 font-semibold text-ink-900", ev.status === "CANCELLED" && "line-through")}>{ev.title}</p>
-      <div className="mt-1 space-y-0.5 text-sm text-ink-500">
-        {ev.location && (
-          <p className="flex items-center gap-1.5">
-            <MapPin className="h-3.5 w-3.5 shrink-0" /> {ev.location}
+    <>
+      <div className="@3xl:col-span-2">
+        {item.telaat && (
+          <p className="mb-3 flex items-center gap-2 rounded-lg bg-red-50 px-3 py-2 text-[13px] font-semibold text-red-700">
+            <AlertTriangle className="h-4 w-4 shrink-0" /> Dit vraagt nu aandacht.
           </p>
         )}
-        {ev.assignee && (
-          <p className="flex items-center gap-1.5">
-            <User className="h-3.5 w-3.5 shrink-0" /> {ev.assignee}
-          </p>
-        )}
-        {ev.linked && <p className="truncate">{ev.linked}</p>}
-      </div>
-      {ev.notes && <p className="mt-2 whitespace-pre-wrap text-sm text-ink-600 [display:-webkit-box] [-webkit-box-orient:vertical] [-webkit-line-clamp:4] overflow-hidden">{ev.notes}</p>}
-
-      <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-ink-100 pt-3">
-        <Link href={`/agenda/${ev.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-          Openen
-        </Link>
-        <Link href={`/agenda/${ev.id}/bewerken`} className={BEWERK_ICOON}
-              title="Bewerken"
-              aria-label="Bewerken">
-          <Pencil className="h-4 w-4" />
-        </Link>
-        <form action={async (fd) => { await setEventStatus(fd); onClose(); }}>
-          <input type="hidden" name="id" value={ev.id} />
-          <input type="hidden" name="status" value={done ? "PLANNED" : "DONE"} />
-          <SubmitButton size="sm" variant={done ? "outline" : "success"} pendingLabel="…">
-            {done ? (
-              <>
-                <RotateCcw className="h-4 w-4" /> Heropenen
-              </>
-            ) : (
-              <>
-                <Check className="h-4 w-4" /> Afgerond
-              </>
+        <div className="flex flex-wrap items-center gap-1.5">
+          <span
+            className={cn(
+              "inline-flex h-[22px] items-center rounded-full px-2 text-[12px] font-semibold",
+              VLAK[item.kleur],
             )}
-          </SubmitButton>
-        </form>
-        <form
-          action={async (fd) => { await deleteEventStay(fd); onClose(); }}
-          onSubmit={(e) => {
-            if (!window.confirm(`Afspraak "${ev.title}" verwijderen?`)) e.preventDefault();
-          }}
-          className="ml-auto"
-        >
-          <input type="hidden" name="id" value={ev.id} />
-          <SubmitButton size="sm" variant="ghost" pendingLabel="…" aria-label="Verwijderen">
-            <Trash2 className="h-4 w-4" />
-          </SubmitButton>
-        </form>
+          >
+            {laag.label}
+          </span>
+          {afspraak && <StatusBadge options={EVENT_TYPES} value={afspraak.soort} />}
+          {afspraak && afspraak.status !== "PLANNED" && (
+            <StatusBadge options={EVENT_STATUSES} value={afspraak.status} />
+          )}
+        </div>
       </div>
-    </div>
+
+      <div>
+        <Eigenschap icoon={<CalendarDays />} label="Wanneer">
+          {[relatief(item.dag, vandaag), formatDate(uitDagKey(item.dag))].filter(Boolean).join(" · ")}
+        </Eigenschap>
+        {item.totDag !== item.dag && (
+          <Eigenschap icoon={<CalendarDays />} label="Tot en met">
+            {formatDate(uitDagKey(item.totDag))}
+          </Eigenschap>
+        )}
+        <Eigenschap icoon={<Clock />} label="Tijd">
+          {item.tijd ?? "Hele dag"}
+        </Eigenschap>
+        {item.sub && (
+          <Eigenschap icoon={<User />} label="Erbij">
+            {item.sub}
+          </Eigenschap>
+        )}
+        {afspraak?.locatie && (
+          <Eigenschap icoon={<MapPin />} label="Waar">
+            {afspraak.locatie}
+          </Eigenschap>
+        )}
+        {afspraak?.toegewezen && (
+          <Eigenschap icoon={<User />} label="Van">
+            {afspraak.toegewezen}
+          </Eigenschap>
+        )}
+      </div>
+
+      {afspraak?.notitie ? (
+        <div>
+          <h3 className="mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em] text-ink-400">Verslag</h3>
+          <p className="whitespace-pre-wrap text-[13px] text-ink-700">{afspraak.notitie}</p>
+        </div>
+      ) : (
+        <div>
+          <h3 className="mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.06em] text-ink-400">Waar komt dit uit</h3>
+          <p className="text-[13px] text-ink-500">
+            Laag <span className="font-semibold text-ink-700">{laag.label}</span> — deze dag volgt uit de gegevens
+            zelf, er staat niets apart in de agenda.
+          </p>
+        </div>
+      )}
+    </>
   );
 }
 
-function AddPopover({ dateKey, onClose }: { dateKey: string; onClose: () => void }) {
-  const [hour, setHour] = React.useState("09");
-  const [minute, setMinute] = React.useState("00");
+// ===========================================================================
+// Snel een afspraak toevoegen
+// ===========================================================================
+
+function NieuwPopover({ dag, sluit }: { dag: string; sluit: () => void }) {
+  const [uur, setUur] = React.useState("09");
+  const [minuut, setMinuut] = React.useState("00");
   return (
     <div>
       <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold capitalize text-ink-900">Nieuw op {dayHeaderLabel(dateKey)}</h3>
-        <button type="button" onClick={onClose} aria-label="Sluiten" className="-mr-1 rounded-lg p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-600">
+        <h3 className="text-sm font-semibold capitalize text-ink-900">Nieuw op {dagLabel(dag)}</h3>
+        <button
+          type="button"
+          onClick={sluit}
+          aria-label="Sluiten"
+          className="-mr-1 rounded-lg p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-600"
+        >
           <X className="h-4 w-4" />
         </button>
       </div>
-      <form action={async (fd) => { await quickCreateEvent(fd); onClose(); }} className="mt-3 space-y-3">
-        <input type="hidden" name="date" value={dateKey} />
-        <input type="hidden" name="time" value={`${hour}:${minute}`} />
+      <form
+        action={async (fd) => {
+          await quickCreateEvent(fd);
+          sluit();
+        }}
+        className="mt-3 space-y-3"
+      >
+        <input type="hidden" name="date" value={dag} />
+        <input type="hidden" name="time" value={`${uur}:${minuut}`} />
         {/* eslint-disable-next-line jsx-a11y/no-autofocus */}
         <Input name="title" placeholder="Titel — bijv. Bellen kandidaat" autoFocus required />
 
@@ -778,18 +967,18 @@ function AddPopover({ dateKey, onClose }: { dateKey: string; onClose: () => void
         <div>
           <label className="mb-1 block text-xs font-medium text-ink-500">Tijd</label>
           <div className="flex items-center gap-2">
-            <Select defaultValue={hour} onValueChange={setHour} aria-label="Uur" className="w-24">
-              {HOUR_OPTIONS.map((h) => (
+            <Select defaultValue={uur} onValueChange={setUur} aria-label="Uur" className="w-24">
+              {UREN.map((h) => (
                 <option key={h} value={h}>
                   {h}
                 </option>
               ))}
             </Select>
             <span className="text-sm font-semibold text-ink-400">:</span>
-            <Select defaultValue={minute} onValueChange={setMinute} aria-label="Minuten" className="w-24">
-              {MINUTE_OPTIONS.map((mnt) => (
-                <option key={mnt} value={mnt}>
-                  {mnt}
+            <Select defaultValue={minuut} onValueChange={setMinuut} aria-label="Minuten" className="w-24">
+              {MINUTEN.map((m) => (
+                <option key={m} value={m}>
+                  {m}
                 </option>
               ))}
             </Select>
@@ -800,7 +989,7 @@ function AddPopover({ dateKey, onClose }: { dateKey: string; onClose: () => void
           <SubmitButton size="sm" pendingLabel="Opslaan…">
             <Plus className="h-4 w-4" /> Opslaan
           </SubmitButton>
-          <Link href={`/agenda/nieuw?date=${dateKey}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
+          <Link href={`/agenda/nieuw?date=${dag}`} className={buttonVariants({ variant: "ghost", size: "sm" })}>
             Meer opties…
           </Link>
         </div>

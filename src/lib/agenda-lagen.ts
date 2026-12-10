@@ -41,6 +41,7 @@ export type IcoonNaam =
   | "verjaardag"
   | "feestdag"
   | "contract"
+  | "proeftijd"
   | "certificaat"
   | "plaatsing"
   | "evaluatie"
@@ -76,6 +77,7 @@ export const LAGEN = [
   { id: "interview", label: "Interviews", kleur: "amber", icoon: "interview", hub: "/recruitment", gevoelig: false },
   { id: "plaatsing", label: "Plaatsing start/stopt", kleur: "blue", icoon: "plaatsing", hub: "/klanten", gevoelig: false },
   { id: "contract", label: "Contract vervalt", kleur: "amber", icoon: "contract", hub: "/contracten", gevoelig: false },
+  { id: "proeftijd", label: "Proeftijd eindigt", kleur: "amber", icoon: "proeftijd", hub: "/contracten", gevoelig: false },
   { id: "certificaat", label: "Certificaat verloopt", kleur: "amber", icoon: "certificaat", hub: "/klanten", gevoelig: false },
   { id: "evaluatie", label: "Evaluaties", kleur: "violet", icoon: "evaluatie", hub: "/evaluaties", gevoelig: false },
   { id: "factuur", label: "Facturen", kleur: "orange", icoon: "factuur", hub: "/facturatie", gevoelig: true },
@@ -94,6 +96,7 @@ export type LaagId =
   | "interview"
   | "plaatsing"
   | "contract"
+  | "proeftijd"
   | "certificaat"
   | "evaluatie"
   | "factuur"
@@ -118,6 +121,7 @@ export const WEEK_LAGEN: readonly LaagId[] = [
   "interview",
   "plaatsing",
   "contract",
+  "proeftijd",
   "certificaat",
   "evaluatie",
   "factuur",
@@ -247,6 +251,8 @@ export type BronAfspraak = {
   gekoppeld: string | null;
   toegewezenId: string | null;
   toegewezen: string | null;
+  /** Het gespreksverslag; alleen voor het snel-paneel, niet voor de kalender. */
+  notitie?: string | null;
 };
 
 export type BronVerlof = {
@@ -297,6 +303,13 @@ export type BronContract = {
   geldend: boolean;
 };
 
+/**
+ * Een proeftijd die eindigt. De arbeidsovereenkomst bewaart "Datum in dienst"
+ * en "Proeftijd" als vrije tekst in het document, dus de einddatum wordt daar
+ * door de pagina uit gerekend en hier alleen nog op de dag gezet.
+ */
+export type BronProeftijd = { id: string; naam: string; href: string; einde: string };
+
 export type BronCertificaat = { id: string; naam: string; persoon: string; href: string; verloopt: string };
 
 export type BronPlaatsing = {
@@ -330,6 +343,7 @@ export type LagenBron = {
   meldingen?: readonly NotifGroup[];
   mensen?: readonly BronPersoon[];
   contracten?: readonly BronContract[];
+  proeftijden?: readonly BronProeftijd[];
   certificaten?: readonly BronCertificaat[];
   plaatsingen?: readonly BronPlaatsing[];
   evaluaties?: readonly BronEvaluatie[];
@@ -566,6 +580,23 @@ export function bouwLagen(bron: LagenBron, v: Venster, nu: Date = new Date()): A
         dag,
         href: c.href,
         telaat: stand === "verlopen",
+      }),
+    );
+  }
+
+  // --- Proeftijd eindigt ----------------------------------------------------
+  for (const p of bron.proeftijden ?? []) {
+    const dag = dagKey(p.einde);
+    if (!inVenster(dag, v)) continue;
+    uit.push(
+      item("proeftijd", {
+        sleutel: `proeftijd:${p.id}`,
+        titel: `Proeftijd eindigt: ${p.naam}`,
+        sub: "Laatste dag om nog zonder opzegtermijn te stoppen",
+        dag,
+        href: p.href,
+        // Voorbij is niet "te laat": dan is de proeftijd simpelweg om.
+        gedaan: dag < vandaag,
       }),
     );
   }

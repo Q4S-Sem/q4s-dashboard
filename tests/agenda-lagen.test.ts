@@ -360,6 +360,19 @@ test("een contract zonder einddatum geeft geen item", () => {
   );
 });
 
+test("proeftijd die al om is blijft staan, maar niet als 'te laat'", () => {
+  const uit = items({
+    proeftijden: [
+      { id: "d1", naam: "Nieuwe collega", href: "/contracten/nieuw/arbeidsovereenkomst?doc=d1", einde: op(2026, 12, 31) },
+      { id: "d2", naam: "Al vast", href: "/contracten/nieuw/arbeidsovereenkomst?doc=d2", einde: op(2026, 12, 1) },
+    ],
+  });
+  assert.deepEqual(uit.map((i) => [i.titel, i.gedaan, i.telaat]), [
+    ["Proeftijd eindigt: Al vast", true, false],
+    ["Proeftijd eindigt: Nieuwe collega", false, false],
+  ]);
+});
+
 test("certificaat, plaatsing, evaluatie, factuur, betaaldag, urenstaat en interview", () => {
   const uit = items({
     certificaten: [{ id: "c1", naam: "VCA", persoon: "Jan Bakker", href: "/werknemers/w1", verloopt: op(2026, 12, 20) }],
