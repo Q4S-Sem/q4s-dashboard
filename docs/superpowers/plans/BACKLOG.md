@@ -9,7 +9,7 @@ schermafbeelding naar de eigenaar, push. Kleine dingen direct zelf. Plannen staa
 | 1 | Zijpaneel overal vergrootbaar (+ open als pagina) | 2026-12-09-paneel-vergroten.md | klaar (00b8716) |
 | 2 | Inkoopfactuur ↔ timesheets koppelen | 2026-12-09-inkoop-timesheet-koppeling.md | klaar (a6b21c3, 315bb10, 848254f, abac89b) |
 | 3 | Contracten: mappen, verval 30 d + melding, nieuw/blanco strakker | 2026-12-09-contracten-mappen.md | klaar (3cbf9b1, 021a0a9, 766b561) |
-| 4 | Hub "Online": vacatures → tekst → website → social | 2026-12-09-online-hub.md | wacht |
+| 4 | Hub "Online": vacatures → tekst → website → social | 2026-12-09-online-hub.md | T1+T2 klaar (b42dde4, 621b219), T3 volgt |
 | 5 | Agenda: één pagina (menu al opgeschoond 875c08b), telefoonfeed, Outlook @q4s.nl, belangrijke lagen, te-doen | 2026-12-09-agenda-koppeling.md | wacht |
 | 6 | CV Layout: upload → Q4S-CV → in het CV werken → PDF; 2 menu-items weg | 2026-12-09-cv-layout.md | wacht |
 | — | Ronde 3 overige hubs (CRM, Analytics, Data, Audits, Instellingen) | nog te schrijven | later |
