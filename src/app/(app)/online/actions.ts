@@ -51,13 +51,13 @@ export async function generateTalentpoolPost() {
   }
 
   revalidatePath("/posts");
-  revalidatePath("/socials");
+  revalidatePath("/online");
   // redirect() stays OUTSIDE the try/catch so its control-flow throw isn't caught.
   redirect(aiFailed ? `/posts/${post.id}?error=ai` : `/posts/${post.id}`);
 }
 
 // ---------------------------------------------------------------------------
-// Kanalen bijhouden (Socials → Overzicht)
+// Kanalen bijhouden (Online → Overzicht)
 // ---------------------------------------------------------------------------
 
 const volgers = (v: FormDataEntryValue | null) => {
@@ -68,7 +68,7 @@ const volgers = (v: FormDataEntryValue | null) => {
 export async function voegKanaalToe(formData: FormData) {
   const name = String(formData.get("name") ?? "").trim().slice(0, 80);
   const url = String(formData.get("url") ?? "").trim().slice(0, 300);
-  if (!name) redirect("/socials?fout=kanaal");
+  if (!name) redirect("/online?fout=kanaal");
   const n = volgers(formData.get("followers"));
   await db.socialChannel.create({
     data: {
@@ -79,7 +79,7 @@ export async function voegKanaalToe(formData: FormData) {
       prevFollowers: n,
     },
   });
-  revalidatePath("/socials");
+  revalidatePath("/online");
 }
 
 /** Nieuw volgersaantal: het oude wordt bewaard voor de groei. */
@@ -91,10 +91,10 @@ export async function werkVolgersBij(formData: FormData) {
     where: { id },
     data: { prevFollowers: k.followers, followers: volgers(formData.get("followers")) },
   });
-  revalidatePath("/socials");
+  revalidatePath("/online");
 }
 
 export async function verwijderKanaal(formData: FormData) {
   await db.socialChannel.delete({ where: { id: String(formData.get("id") ?? "") } }).catch(() => null);
-  revalidatePath("/socials");
+  revalidatePath("/online");
 }

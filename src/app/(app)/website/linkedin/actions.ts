@@ -13,12 +13,12 @@ export async function markeerGepost(vacancyId: string, content: string) {
     data: { title: v.title, platform: "LINKEDIN", status: "PUBLISHED", publishedAt: new Date(), vacancyId, content },
   });
   revalidatePath("/website/linkedin");
-  revalidatePath("/socials");
+  revalidatePath("/online");
 }
 
 /** Per ongeluk op Gepost gedrukt: terug naar de lijst. */
 export async function zetTerug(vacancyId: string) {
   await db.socialPost.deleteMany({ where: { vacancyId, platform: "LINKEDIN", status: "PUBLISHED" } });
   revalidatePath("/website/linkedin");
-  revalidatePath("/socials");
+  revalidatePath("/online");
 }

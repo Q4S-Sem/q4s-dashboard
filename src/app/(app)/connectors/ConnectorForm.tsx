@@ -169,7 +169,7 @@ export function ConnectorForm({
                   ["autoFilter", "AI-relevantiefilter (Q4S-niche)"],
                   ["autoImprove", "Uitschrijven in website-format"],
                   ["autoPublishSite", "Direct live op de website"],
-                  ["autoDraftPost", "LinkedIn-concept klaarzetten (Socials)"],
+                  ["autoDraftPost", "LinkedIn-concept klaarzetten (Online)"],
                   ["autoMatch", "Kandidaten matchen (met %)"],
                   ["notifyRecruiter", "Melding voor de recruiter"],
                 ] as const

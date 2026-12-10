@@ -17,7 +17,7 @@ const SUBTITEL: Record<string, string> = {
   "/facturatie": "Uren, facturen, betalingen",
   "/contracten": "Opstellen en ondertekenen",
   "/recruitment": "Kandidaten en vacatures",
-  "/socials": "LinkedIn en campagnes",
+  "/online": "Vacatures, website, LinkedIn",
   "/socials/cv-generator": "Q4S-opmaak en inbox",
   "/agenda": "Kalender, taken, verlof",
   "/evaluaties": "VG en inlener",

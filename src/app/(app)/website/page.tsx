@@ -113,7 +113,7 @@ export default async function WebsitePage({
     <div className="space-y-6">
       <PageHeader
         title="Vacatures"
-        description="Werk de openstaande vacatures uit voor de website en zet ze online. Maak er daarna in Socials een post van."
+        description="Werk de openstaande vacatures uit voor de website en zet ze online. Maak er daarna bij LinkedIn een post van."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {url && (

@@ -112,6 +112,12 @@ const nextConfig: NextConfig = {
       { source: "/facturatie/rapportage", destination: "/facturatie/cijfers?tab=rapportage", permanent: false },
       { source: "/facturatie/kosten", destination: "/facturatie/cijfers?tab=kosten", permanent: false },
 
+      // --- Online (heette Socials) -----------------------------------------
+      // Alleen het overzicht verhuisde naar /online; de onderliggende schermen
+      // (/socials/talentpool, /socials/vakproef, /socials/cv-generator — die
+      // laatste is een eigen werkplek) houden hun adres, dus geen catch-all.
+      { source: "/socials", destination: "/online", permanent: false },
+
       // --- Audits (verhuisd uit Instellingen) ------------------------------
       { source: "/gebruikers/dossiercheck", destination: "/audits/nen-4400", permanent: false },
       { source: "/gebruikers/audit", destination: "/audits/nen-4400/facturen", permanent: false },

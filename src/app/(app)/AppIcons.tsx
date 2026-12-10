@@ -194,7 +194,7 @@ export const APP_ICONS: Record<string, React.FC<IconProps>> = {
   "/evaluaties": Evaluaties,
   "/agenda": Agenda,
   "/recruitment": Recruitment,
-  "/socials": Socials,
+  "/online": Socials,
   "/website": Vacatures,
   "/cv": Cvs,
   "/data": Data,

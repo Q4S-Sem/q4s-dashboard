@@ -251,7 +251,7 @@ function keywordRoute(question: string): RouteEntry | null {
     { terms: ["evaluatie", "beoordeling vcu"], href: "/evaluaties/vcu" },
     { terms: ["medewerker", "personeel"], href: "/medewerkers" },
     { terms: ["gebruiker", "inloggen", "toegang"], href: "/gebruikers" },
-    { terms: ["social", "linkedin", "post"], href: "/socials" },
+    { terms: ["social", "linkedin", "post", "online"], href: "/online" },
   ];
   for (const s of synonyms) {
     if (s.terms.some((t) => q.includes(t))) {

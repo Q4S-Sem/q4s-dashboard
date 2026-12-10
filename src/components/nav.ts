@@ -191,11 +191,8 @@ const HUB_LIST: NavHub[] = [
       { href: "/vast", label: "Binnen (24 uur)", icon: Inbox, section: "WNS+Deta vast", exact: true, badge: "binnenVast" },
       { href: "/vast/alle", label: "Talentpool", icon: Users, section: "WNS+Deta vast" },
       { href: "/vast/pipeline", label: "Pipeline", icon: Kanban, section: "WNS+Deta vast" },
-      // Vacatures = alles in één: werving (open/pipeline) én website (concept/gereed/online).
-      { href: "/crm/vacatures", label: "Vacatures", icon: Briefcase, section: "Werving" },
-      // Bereikbaar via de mappen op Vacatures, niet als los menu-item:
-      { href: "/website", label: "Vacatures op de website", icon: Globe, hidden: true },
-      { href: "/vacatures", label: "Uitwerken & publiceren", icon: PencilLine, hidden: true },
+      // De vacatures zelf staan niet meer hier maar in de werkplek Online
+      // (vacature → tekst → website → social). Recruitment houdt de kandidaten.
       // Niet meer in het menu (route blijft bereikbaar):
       { href: "/kandidaten/beschikbaar", label: "Beschikbaar", icon: UserCheck, hidden: true },
       { href: "/sollicitaties", label: "Sollicitaties", icon: ClipboardList, hidden: true },
@@ -204,16 +201,24 @@ const HUB_LIST: NavHub[] = [
     ],
   },
   {
-    // Marketing: kanalen bijhouden, posts plannen, teksten genereren, campagnes meten.
-    label: "Socials",
-    href: "/socials",
+    // ONLINE (heette Socials): de hele weg van een vacature naar buiten —
+    // vacature maken → tekst → online op q4s.nl → social (nu LinkedIn, later
+    // Instagram en TikTok) — plus de kanalen en wat de campagnes opleveren.
+    label: "Online",
+    href: "/online",
     icon: Megaphone,
     illustration: "social",
     items: [
-      { href: "/socials", label: "Overzicht", icon: LayoutDashboard, exact: true },
-      { href: "/website/linkedin", label: "LinkedIn-studio", icon: Sparkles, section: "Content" },
+      { href: "/online", label: "Overzicht", icon: LayoutDashboard, exact: true },
+      // De vier stappen in dezelfde volgorde als de flow op het overzicht.
+      { href: "/crm/vacatures", label: "Vacatures", icon: Briefcase, section: "Van vacature naar online" },
+      { href: "/vacatures", label: "Teksten", icon: PencilLine, section: "Van vacature naar online" },
+      { href: "/website", label: "Website", icon: Globe, section: "Van vacature naar online" },
+      { href: "/website/linkedin", label: "LinkedIn", icon: Sparkles, section: "Van vacature naar online" },
       { href: "/website/linkedin-afbeelding", label: "LinkedIn-afbeelding", icon: Sparkles, hidden: true },
       { href: "/socials/talentpool", label: "Campagnelinks", icon: Share2, section: "Meten" },
+      // Hoort bij deze werkplek (zijbalk + rechten), niet in het menu zelf:
+      { href: "/socials/vakproef", label: "Vakproef", icon: ClipboardCheck, hidden: true },
     ],
   },
   {
@@ -279,7 +284,7 @@ const HUB_ORDER = [
   "/facturatie",
   "/contracten",
   "/recruitment",
-  "/socials", // Marketing
+  "/online", // Vacatures online + social (heette Socials)
   "/socials/cv-generator", // CV's
   "/agenda",
   "/evaluaties",
@@ -424,8 +429,15 @@ const LEGACY_HREFS: Record<string, string> = {
   // "Facturen" is gesplitst in Inkoop / Verkoop / Bonnetjes: wie recht had op de
   // gecombineerde lijst houdt recht op de inkoopkant (daar begon het werk).
   "/facturatie/facturen": "/facturatie/inkoop",
-  // De Vacatures-werkplek is opgegaan in Recruitment; de plek heet nu Socials.
-  "/website": "/socials",
+  // De werkplek Socials heet nu Online en staat op /online. Eén bewaard recht
+  // "/socials" (hub én de Overzicht-pagina) wijst dus naar /online.
+  //
+  // LET OP: "/website" staat hier bewust NIET meer in. Dat pad is sinds de
+  // vacature-items naar Online verhuisden een gewoon menu-item ("Website"), en
+  // deze map geldt ook voor allowedPages (zie src/lib/session.ts) — een recht op
+  // die pagina moet dus blijven staan zoals het is. Wie nog een recht op de
+  // ópgeheven Vacatures-wérkplek had, moet één keer "Online" aangevinkt krijgen.
+  "/socials": "/online",
   "/website/sollicitaties": "/sollicitaties",
   "/verzenden": "/facturatie/verkoop",
   "/ontvangen-facturen": "/facturatie/inkoop",

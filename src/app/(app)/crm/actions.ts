@@ -63,7 +63,7 @@ export async function moveApplication(id: string, status: string) {
   if (status === "PLACED" && prev?.status !== "PLACED") {
     await createSuccessPostForPlacement(id);
     revalidatePath("/posts");
-    revalidatePath("/socials");
+    revalidatePath("/online");
   }
 
   revalidatePath("/crm");

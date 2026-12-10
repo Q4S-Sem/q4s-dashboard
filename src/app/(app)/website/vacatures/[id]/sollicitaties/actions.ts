@@ -29,7 +29,7 @@ export async function setVacancyApplicationStatus(formData: FormData) {
   if (status === "PLACED" && prev?.status !== "PLACED") {
     await createSuccessPostForPlacement(id).catch(() => {});
     revalidatePath("/posts");
-    revalidatePath("/socials");
+    revalidatePath("/online");
   }
 
   revalidatePath(`/website/vacatures/${vacancyId}/sollicitaties`);

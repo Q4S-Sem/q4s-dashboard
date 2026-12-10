@@ -15,13 +15,13 @@ import { RECRUITMENT_CHANNELS } from "@/lib/domain";
 import { verwijderKanaal, voegKanaalToe, werkVolgersBij } from "./actions";
 
 // ---------------------------------------------------------------------------
-// SOCIALS — de marketingafdeling op één scherm: kanalen + volgers, wat er
-// gepland staat, welke online vacatures nog geen post hebben, en wat de
-// campagnelinks opleveren. Teksten en beelden:
-// /website/linkedin; campagnelinks: /socials/talentpool.
+// ONLINE (heette Socials) — de marketingkant op één scherm: kanalen + volgers,
+// welke online vacatures nog geen post hebben, en wat de campagnelinks
+// opleveren. Teksten en beelden: /website/linkedin; campagnelinks:
+// /socials/talentpool.
 // ---------------------------------------------------------------------------
 
-export const metadata = { title: "Socials" };
+export const metadata = { title: "Online" };
 export const dynamic = "force-dynamic";
 
 const getal = new Intl.NumberFormat("nl-NL");
@@ -35,7 +35,7 @@ const PIJLERS = [
   { titel: "Q4S", aandeel: "5%", dag: "maandelijks", ideeen: ["Nieuwe opdrachtgever of certificering", "Cijfers: geplaatste vakmensen"] },
 ];
 
-export default async function SocialsPage({ searchParams }: { searchParams: Promise<{ fout?: string; vac?: string }> }) {
+export default async function OnlinePage({ searchParams }: { searchParams: Promise<{ fout?: string; vac?: string }> }) {
   const sp = await searchParams;
   // Oude links "/socials?vac=…" openden de tekstgenerator voor die vacature.
   if (sp.vac) redirect(`/website/linkedin?vac=${sp.vac}`);
@@ -57,7 +57,7 @@ export default async function SocialsPage({ searchParams }: { searchParams: Prom
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Socials"
+        title="Online"
         description="Groeien op LinkedIn: elke vacature een post, elke week een vast ritme, en zien wat het oplevert."
         actions={
           <div className="flex flex-wrap items-center gap-2">
