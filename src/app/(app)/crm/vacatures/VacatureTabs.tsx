@@ -2,6 +2,7 @@ import { Briefcase, CheckCircle2, ChevronRight, Globe, Kanban, PencilLine } from
 import { db } from "@/lib/db";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { websiteFase } from "@/lib/online-flow";
 
 // ---------------------------------------------------------------------------
 // Eén mappenbalk voor ALLE vacatures in Recruitment: eerst de werving
@@ -38,13 +39,6 @@ const GROEPEN: { titel: string; tabs: { key: VacatureTab; label: string; hint: s
     ],
   },
 ];
-
-/** Websitefase: geen tekst (of CONCEPT) → concept, PUBLISHED → online, anders gereed. */
-export function websiteFase(vac: { status: string } | null): "concept" | "gereed" | "online" {
-  if (!vac || vac.status === "CONCEPT") return "concept";
-  if (vac.status === "PUBLISHED") return "online";
-  return "gereed";
-}
 
 export async function VacatureTabs({ actief }: { actief: VacatureTab }) {
   const deals = await db.deal.findMany({

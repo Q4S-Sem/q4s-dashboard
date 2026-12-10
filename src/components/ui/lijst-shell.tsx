@@ -70,6 +70,7 @@ export function Lijst<T extends { id: string }, W extends string>({
   uitleg,
   acties,
   balk,
+  tegels,
   rijen,
   kolommen,
   weergaven,
@@ -87,6 +88,10 @@ export function Lijst<T extends { id: string }, W extends string>({
   acties?: React.ReactNode;
   /** Een melding onder de kop, zoals de Testmodus-balk van de facturatie. */
   balk?: React.ReactNode;
+  /** Tegels boven de werkbalk die de weergave kiezen (de stappenbalk van de
+   *  werkplek Online). Krijgt de gekozen weergave en de kiesknop mee, zodat de
+   *  tegels en de `Weergaven`-schakelaar altijd hetzelfde filter tonen. */
+  tegels?: (p: { weergave: W; kies: (w: W) => void }) => React.ReactNode;
   rijen: T[];
   kolommen: Kolom<T>[];
   weergaven: readonly { id: W; label: string }[];
@@ -157,6 +162,8 @@ export function Lijst<T extends { id: string }, W extends string>({
       </div>
 
       {balk && <div className="px-6 pb-3.5">{balk}</div>}
+
+      {tegels && <div className="px-6 pb-3.5">{tegels({ weergave, kies: setWeergave })}</div>}
 
       {/* Werkbalk */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-6 pb-3">

@@ -1,226 +1,166 @@
-import Link from "next/link";
-import { ConfirmSubmit } from "@/components/confirm-submit";
 import { redirect } from "next/navigation";
-import { ExternalLink, Megaphone, MousePointerClick, Plus, Sparkles, TrendingUp, UserPlus, Users } from "lucide-react";
 import { db } from "@/lib/db";
-import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { StatCard } from "@/components/ui/stat-card";
-import { StatusBadge } from "@/components/ui/badge";
-import { Table, THead, TBody, TR, TH, TD } from "@/components/ui/table";
-import { Field, Input, Select } from "@/components/ui/field";
-import { Button, buttonVariants } from "@/components/ui/button";
-import { cn, formatDate } from "@/lib/utils";
-import { RECRUITMENT_CHANNELS } from "@/lib/domain";
-import { verwijderKanaal, voegKanaalToe, werkVolgersBij } from "./actions";
+import { EmptyState } from "@/components/ui/empty-state";
+import { Briefcase } from "lucide-react";
+import { TEKST_SECTIES, type OnlineRij } from "@/lib/online-flow";
+import { OnlineFlow } from "./OnlineFlow";
 
 // ---------------------------------------------------------------------------
-// ONLINE (heette Socials) — de marketingkant op één scherm: kanalen + volgers,
-// welke online vacatures nog geen post hebben, en wat de campagnelinks
-// opleveren. Teksten en beelden: /website/linkedin; campagnelinks:
-// /socials/talentpool.
+// ONLINE → OVERZICHT: de hele flow op één scherm. Vier tegels (vacature →
+// tekst → website → social) en eronder één regel per vacature met vier
+// bolletjes. De lijst en de tegels staan in `OnlineFlow`; de stapstand komt uit
+// `src/lib/online-flow.ts`.
+//
+// Welke vacatures hier staan:
+//  1. de vacature-deals uit de werving (Deal met status OPEN en zonder
+//     kandidaat — precies de lijst die ook op Vacatures en Website staat), met
+//     hun website-vacature (`Deal.vacancyId`, zie src/lib/vacancy-mirror.ts);
+//  2. website-vacatures zonder zo'n deal: zelf geplakt, geïmporteerd of uit de
+//     vacaturehub opgepakt. De rúwe MSP-instroom (nog CONCEPT uit een VMS)
+//     hoort in de vacaturehub en blijft hier buiten.
 // ---------------------------------------------------------------------------
 
 export const metadata = { title: "Online" };
 export const dynamic = "force-dynamic";
 
-const getal = new Intl.NumberFormat("nl-NL");
+/** De drie secties die een vacaturepagina op q4s.nl nodig heeft. */
+const WEBSITE_SECTIES = ["summary", "responsibilities", "requirements"] as const;
 
-/** Contentpijlers voor Q4S: wat vakmensen in staalbouw en QA/QC willen zien. */
-const PIJLERS = [
-  { titel: "Vacatures", aandeel: "40%", dag: "dinsdag", ideeen: ["Elke live vacature via de LinkedIn-studio", "Link in de eerste reactie"] },
-  { titel: "Vakmanschap", aandeel: "25%", dag: "woensdag", ideeen: ["Project in beeld: foto + wat er gebouwd wordt", "Een las of inspectie uitgelicht"] },
-  { titel: "Kennis", aandeel: "20%", dag: "donderdag", ideeen: ["EN 1090, ISO 9001, VCA in 3 zinnen uitgelegd", "Fout die je op elke bouwplaats ziet"] },
-  { titel: "Mensen", aandeel: "10%", dag: "om de week", ideeen: ["Vakman van de maand (met toestemming)", "Eerste werkdag van een nieuwe kracht"] },
-  { titel: "Q4S", aandeel: "5%", dag: "maandelijks", ideeen: ["Nieuwe opdrachtgever of certificering", "Cijfers: geplaatste vakmensen"] },
-];
+/** Wat we van een website-vacature nodig hebben voor de stappen 2 t/m 4. */
+const VACATURE_SELECT = {
+  id: true,
+  title: true,
+  discipline: true,
+  location: true,
+  companyName: true,
+  slug: true,
+  status: true,
+  views: true,
+  summary: true,
+  responsibilities: true,
+  requirements: true,
+  linkedinPost: true,
+  updatedAt: true,
+  client: { select: { companyName: true } },
+  socialPosts: { select: { platform: true, status: true } },
+  _count: { select: { applications: true } },
+} as const;
 
-export default async function OnlinePage({ searchParams }: { searchParams: Promise<{ fout?: string; vac?: string }> }) {
+type VacatureUitDb = {
+  id: string;
+  discipline: string | null;
+  location: string | null;
+  companyName: string | null;
+  slug: string;
+  status: string;
+  views: number;
+  summary: string | null;
+  responsibilities: string | null;
+  requirements: string | null;
+  linkedinPost: string | null;
+  updatedAt: Date;
+  client: { companyName: string } | null;
+  socialPosts: { platform: string; status: string }[];
+  _count: { applications: number };
+};
+
+/** Hoeveel van de drie website-secties gevuld zijn. */
+function gevuld(v: Pick<VacatureUitDb, (typeof WEBSITE_SECTIES)[number]> | null): number {
+  if (!v) return 0;
+  return WEBSITE_SECTIES.filter((f) => (v[f] ?? "").trim().length > 0).length;
+}
+
+/** De stap-velden die alleen van de website-vacature komen. */
+function vanVacature(v: VacatureUitDb | null) {
+  return {
+    vacatureId: v?.id ?? null,
+    slug: v?.slug ?? null,
+    tekstGevuld: gevuld(v),
+    websiteStatus: v?.status ?? null,
+    bekeken: v?.views ?? 0,
+    sollicitaties: v?._count.applications ?? 0,
+    linkedinTekst: Boolean(v?.linkedinPost?.trim()),
+    posts: v?.socialPosts ?? [],
+  };
+}
+
+export default async function OnlinePage({ searchParams }: { searchParams: Promise<{ vac?: string }> }) {
   const sp = await searchParams;
   // Oude links "/socials?vac=…" openden de tekstgenerator voor die vacature.
   if (sp.vac) redirect(`/website/linkedin?vac=${sp.vac}`);
-  const maandStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-  const [kanalen, gepubliceerd, links, aanmeldingen, zonderPost] = await Promise.all([
-    db.socialChannel.findMany({ orderBy: [{ followers: "desc" }] }),
-    db.socialPost.count({ where: { status: "PUBLISHED", publishedAt: { gte: maandStart } } }),
-    db.postLink.aggregate({ _sum: { clicks: true } }),
-    db.candidate.count({ where: { source: "TALENTPOOL", createdAt: { gte: maandStart } } }),
-    // Online vacatures waar nog geen enkele post van is: marketingkans.
-    db.vacancy.findMany({
-      where: { status: "PUBLISHED", socialPosts: { none: {} } },
-      orderBy: { createdAt: "desc" },
-      select: { id: true, title: true, location: true },
+
+  const deals = await db.deal.findMany({
+    where: { status: "OPEN", candidateId: null },
+    orderBy: { updatedAt: "desc" },
+    select: {
+      id: true,
+      title: true,
+      company: true,
+      discipline: true,
+      location: true,
+      positions: true,
+      updatedAt: true,
+      client: { select: { companyName: true } },
+      vacancy: { select: VACATURE_SELECT },
+    },
+  });
+
+  const alGezien = deals.map((d) => d.vacancy?.id).filter((x): x is string => Boolean(x));
+  const losseVacatures = await db.vacancy.findMany({
+    where: {
+      // De vacatures die al bij een deal hierboven horen, niet dubbel.
+      ...(alGezien.length > 0 ? { id: { notIn: alGezien } } : {}),
+      // Al uitgewerkt of online? Dan hoort hij in de flow. Nog onbewerkte
+      // instroom van een VMS/MSP blijft in de vacaturehub.
+      OR: [{ status: { not: "CONCEPT" } }, { source: { not: "VMS" } }],
+    },
+    orderBy: { updatedAt: "desc" },
+    select: VACATURE_SELECT,
+  });
+
+  const rijen: OnlineRij[] = [
+    ...deals.map((d): OnlineRij => {
+      const v = d.vacancy;
+      // De vacature-deal is leidend voor de gegevens; de website-vacature vult
+      // aan waar de deal niets heeft (bv. een plaats uit de MSP-tekst).
+      return {
+        id: `d:${d.id}`,
+        functie: d.title,
+        discipline: d.discipline ?? v?.discipline ?? null,
+        opdrachtgever: d.client?.companyName ?? (d.company.trim() || null),
+        plaats: d.location ?? v?.location ?? null,
+        posities: d.positions,
+        dealId: d.id,
+        ...vanVacature(v),
+        bijgewerkt: (v && v.updatedAt > d.updatedAt ? v.updatedAt : d.updatedAt).toISOString(),
+      };
     }),
-  ]);
-  const volgersTotaal = kanalen.reduce((s, k) => s + k.followers, 0);
+    ...losseVacatures.map((v): OnlineRij => ({
+      id: `v:${v.id}`,
+      functie: v.title,
+      discipline: v.discipline,
+      opdrachtgever: v.client?.companyName ?? (v.companyName?.trim() || null),
+      plaats: v.location,
+      posities: 1,
+      dealId: null,
+      ...vanVacature(v),
+      bijgewerkt: v.updatedAt.toISOString(),
+    })),
+  ];
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Online"
-        description="Groeien op LinkedIn: elke vacature een post, elke week een vast ritme, en zien wat het oplevert."
-        actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <Link href="/website/linkedin" className={buttonVariants({ size: "sm" })}>
-              <Sparkles /> LinkedIn-studio
-            </Link>
-          </div>
-        }
-      />
-
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        <StatCard label="Volgers totaal" value={getal.format(volgersTotaal)} icon={<Users className="h-5 w-5" />} accent="brand" />
-        <StatCard label="Gepost deze maand" value={gepubliceerd} icon={<Megaphone className="h-5 w-5" />} accent="violet" />
-        <StatCard label="Klikken op campagnelinks" value={getal.format(links._sum.clicks ?? 0)} icon={<MousePointerClick className="h-5 w-5" />} accent="amber" />
-        <StatCard label="Aanmeldingen talentpool (maand)" value={aanmeldingen} icon={<UserPlus className="h-5 w-5" />} accent="green" />
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <Sparkles className="h-5 w-5 text-ink-400" /> Klaar om te posten
-            </CardTitle>
-            <span className="text-xs text-ink-400">live vacatures zonder post</span>
-          </CardHeader>
-          <CardContent className="p-0">
-            {zonderPost.length === 0 ? (
-              <p className="px-5 py-8 text-center text-[13px] text-ink-400">Elke online vacature heeft al een post.</p>
-            ) : (
-              <ul className="max-h-[365px] divide-y divide-ink-100 overflow-y-auto">
-                {zonderPost.map((v) => (
-                  <li key={v.id} className="flex items-center justify-between gap-3 px-5 py-3">
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium text-ink-900">{v.title}</span>
-                      {v.location && <span className="text-xs text-ink-500">{v.location}</span>}
-                    </span>
-                    <Link href={`/website/linkedin?vac=${v.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
-                      <Sparkles /> Post maken
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Groeiplan: vaste contentpijlers voor Q4S (marketing-skill: 3-5 pijlers, 3-5x per week op LinkedIn). */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <TrendingUp className="h-5 w-5 text-ink-400" /> Groeiplan LinkedIn
-          </CardTitle>
-          <span className="text-xs text-ink-400">3 posts per week · altijd een feit, foto of verhaal van de bouwplaats</span>
-        </CardHeader>
-        <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-          {PIJLERS.map((p) => (
-            <div key={p.titel} className="rounded-sm border border-ink-200 p-3">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-semibold text-ink-900">{p.titel}</span>
-                <span className="rounded-full bg-ink-100 px-2 py-0.5 text-[11px] font-semibold text-ink-600">{p.aandeel}</span>
-              </div>
-              <p className="mt-1 text-xs text-ink-500">{p.dag}</p>
-              <ul className="mt-2 space-y-1 text-[13px] text-ink-700">
-                {p.ideeen.map((i) => (
-                  <li key={i}>• {i}</li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>Kanalen</CardTitle>
-          <span className="text-xs text-ink-400">werk de volgers bij wanneer je ze checkt — de groei wordt bijgehouden</span>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          {kanalen.length > 0 && (
-            <div className="overflow-x-auto">
-              <Table>
-                <THead>
-                  <TR>
-                    <TH>Kanaal</TH>
-                    <TH>Platform</TH>
-                    <TH className="text-right">Volgers</TH>
-                    <TH className="text-right">Groei</TH>
-                    <TH>Bijgewerkt</TH>
-                    <TH className="w-72">Nieuw aantal</TH>
-                    <TH className="w-10" />
-                  </TR>
-                </THead>
-                <TBody>
-                  {kanalen.map((k) => {
-                    const groei = k.followers - k.prevFollowers;
-                    return (
-                      <TR key={k.id}>
-                        <TD className="font-medium text-ink-900">
-                          {k.url ? (
-                            <a href={k.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 hover:underline">
-                              {k.name} <ExternalLink className="h-3.5 w-3.5 text-ink-400" />
-                            </a>
-                          ) : (
-                            k.name
-                          )}
-                        </TD>
-                        <TD>
-                          <StatusBadge options={RECRUITMENT_CHANNELS} value={k.platform} />
-                        </TD>
-                        <TD className="text-right font-semibold tabular-nums">{getal.format(k.followers)}</TD>
-                        <TD className={cn("text-right tabular-nums", groei > 0 ? "text-emerald-700" : groei < 0 ? "text-red-600" : "text-ink-300")}>
-                          {groei === 0 ? "—" : `${groei > 0 ? "+" : ""}${getal.format(groei)}`}
-                        </TD>
-                        <TD className="whitespace-nowrap text-ink-500">{formatDate(k.updatedAt)}</TD>
-                        <TD>
-                          <form action={werkVolgersBij} className="flex gap-2">
-                            <input type="hidden" name="id" value={k.id} />
-                            <Input name="followers" inputMode="numeric" defaultValue={k.followers} aria-label={`Volgers ${k.name}`} className="h-8" />
-                            <Button type="submit" size="sm" variant="outline">
-                              Opslaan
-                            </Button>
-                          </form>
-                        </TD>
-                        <TD>
-                          <ConfirmSubmit action={verwijderKanaal} id={k.id} message={`Kanaal "${k.name}" verwijderen?`}>
-                            Verwijderen
-                          </ConfirmSubmit>
-                        </TD>
-                      </TR>
-                    );
-                  })}
-                </TBody>
-              </Table>
-            </div>
-          )}
-          {sp.fout === "kanaal" && <p className="text-[13px] text-red-600">Geef het kanaal een naam.</p>}
-          <form action={voegKanaalToe} className="grid gap-3 sm:grid-cols-[160px_1fr_1fr_120px_auto] sm:items-end">
-            <Field label="Platform" htmlFor="platform">
-              <Select id="platform" name="platform" defaultValue="LINKEDIN">
-                {RECRUITMENT_CHANNELS.map((c) => (
-                  <option key={c.value} value={c.value}>
-                    {c.label}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label="Naam" htmlFor="name">
-              <Input id="name" name="name" placeholder="bv. Q4S bedrijfspagina" required />
-            </Field>
-            <Field label="Link" htmlFor="url">
-              <Input id="url" name="url" placeholder="linkedin.com/company/q4s" />
-            </Field>
-            <Field label="Volgers" htmlFor="followers">
-              <Input id="followers" name="followers" inputMode="numeric" placeholder="0" />
-            </Field>
-            <Button type="submit">
-              <Plus /> Kanaal
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
+      {rijen.length === 0 ? (
+        <div className="p-6">
+          <EmptyState
+            icon={<Briefcase className="h-6 w-6" />}
+            title="Nog geen vacatures om online te zetten"
+            description={`Leg een vacature vast bij Vacatures; daarna loopt hij hier langs tekst (${TEKST_SECTIES} secties), website en social.`}
+          />
+        </div>
+      ) : (
+        <OnlineFlow rijen={rijen} />
+      )}
     </div>
   );
 }

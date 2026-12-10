@@ -20,7 +20,8 @@ import { naarGereed, zetOnline } from "./actions";
 import { pauseVacancy } from "../vacatures/actions";
 import { CloudUpload, Pencil } from "lucide-react";
 import { ConfirmSubmit } from "@/components/confirm-submit";
-import { VacatureTabs, websiteFase } from "../crm/vacatures/VacatureTabs";
+import { websiteFase } from "@/lib/online-flow";
+import { VacatureTabs } from "../crm/vacatures/VacatureTabs";
 import { AllesNaarGereed, NaarGereedKnop } from "./TekstVoortgang";
 
 /** Vierkante icoon-knop (uniform met de outline-knoppen). */
