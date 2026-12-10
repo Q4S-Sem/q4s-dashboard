@@ -1,5 +1,6 @@
-// Officiële Nederlandse feestdagen — gebruikt om verlof/vakantie correct te tellen:
-// weekend en feestdagen kosten geen vakantiedag. Paas-gebonden dagen worden
+// Officiële Nederlandse feestdagen — gebruikt om verlof/vakantie correct te tellen
+// (weekend en feestdagen kosten geen vakantiedag) én als laag in de agenda
+// (`dutchHolidayList`, met de naam van de dag erbij). Paas-gebonden dagen worden
 // berekend uit de paasdatum; Koningsdag schuift naar 26 april als 27 april zondag is.
 
 /** Paaszondag (Gregoriaans) via het "anonymous Gregorian" algoritme. */
@@ -42,27 +43,44 @@ function koningsdag(year: number): Date {
   return d.getDay() === 0 ? new Date(year, 3, 26) : d;
 }
 
+/** Eén feestdag: de lokale dag (YYYY-MM-DD) en hoe hij heet. */
+export type Feestdag = { dag: string; naam: string };
+
+const listCache = new Map<number, Feestdag[]>();
 const holidayCache = new Map<number, Set<string>>();
+
+/**
+ * Officiële NL-feestdagen van een jaar MET hun naam, op datum gesorteerd.
+ * Bevrijdingsdag staat er elk jaar in (elk lustrum een landelijke vrije dag;
+ * per cao ook de jaren ertussen), net als Goede Vrijdag — dat was al zo toen
+ * deze lijst alleen voor het verlof tellen gebruikt werd.
+ */
+export function dutchHolidayList(year: number): Feestdag[] {
+  const cached = listCache.get(year);
+  if (cached) return cached;
+  const easter = easterSunday(year);
+  const dagen: Feestdag[] = [
+    { dag: ymd(new Date(year, 0, 1)), naam: "Nieuwjaarsdag" },
+    { dag: ymd(addDays(easter, -2)), naam: "Goede Vrijdag" },
+    { dag: ymd(easter), naam: "Eerste Paasdag" },
+    { dag: ymd(addDays(easter, 1)), naam: "Tweede Paasdag" },
+    { dag: ymd(koningsdag(year)), naam: "Koningsdag" },
+    { dag: ymd(new Date(year, 4, 5)), naam: "Bevrijdingsdag" },
+    { dag: ymd(addDays(easter, 39)), naam: "Hemelvaartsdag" },
+    { dag: ymd(addDays(easter, 49)), naam: "Eerste Pinksterdag" },
+    { dag: ymd(addDays(easter, 50)), naam: "Tweede Pinksterdag" },
+    { dag: ymd(new Date(year, 11, 25)), naam: "Eerste Kerstdag" },
+    { dag: ymd(new Date(year, 11, 26)), naam: "Tweede Kerstdag" },
+  ].sort((a, b) => a.dag.localeCompare(b.dag));
+  listCache.set(year, dagen);
+  return dagen;
+}
 
 /** Officiële NL-feestdagen voor een jaar, als set van YYYY-MM-DD. */
 export function dutchHolidays(year: number): Set<string> {
   const cached = holidayCache.get(year);
   if (cached) return cached;
-  const easter = easterSunday(year);
-  const dates: Date[] = [
-    new Date(year, 0, 1), // Nieuwjaarsdag
-    addDays(easter, -2), // Goede Vrijdag
-    easter, // Eerste Paasdag
-    addDays(easter, 1), // Tweede Paasdag
-    koningsdag(year), // Koningsdag
-    new Date(year, 4, 5), // Bevrijdingsdag
-    addDays(easter, 39), // Hemelvaartsdag
-    addDays(easter, 49), // Eerste Pinksterdag
-    addDays(easter, 50), // Tweede Pinksterdag
-    new Date(year, 11, 25), // Eerste Kerstdag
-    new Date(year, 11, 26), // Tweede Kerstdag
-  ];
-  const set = new Set(dates.map(ymd));
+  const set = new Set(dutchHolidayList(year).map((f) => f.dag));
   holidayCache.set(year, set);
   return set;
 }
