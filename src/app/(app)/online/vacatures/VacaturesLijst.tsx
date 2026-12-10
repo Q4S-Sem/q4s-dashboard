@@ -67,8 +67,8 @@ const dossierHref = (r: VacatureRij) => `/online/vacatures/${r.id}`;
 const matchHref = (r: VacatureRij) =>
   r.dealId && !inPipeline(r) ? `/online/vacatures/${r.dealId}/match` : null;
 
-/** De website-tekst uitwerken; dat kan pas als er een website-vacature is. */
-const tekstHref = (r: VacatureRij) => (r.vacatureId ? `/vacatures/${r.vacatureId}` : null);
+/** Het tabblad Tekst van het dossier: de varianten per kanaal naast elkaar. */
+const tekstHref = (r: VacatureRij) => `${dossierHref(r)}/tekst`;
 
 const sollicitatiesHref = (r: VacatureRij) =>
   r.vacatureId ? `/website/vacatures/${r.vacatureId}/sollicitaties` : null;

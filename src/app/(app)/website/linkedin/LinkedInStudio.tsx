@@ -6,7 +6,6 @@ import {
   Briefcase,
   Check,
   CheckCircle2,
-  Copy,
   Download,
   ExternalLink,
   Image as ImageIcon,
@@ -24,6 +23,7 @@ import {
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
 import { buttonVariants } from "@/components/ui/button";
+import { KopieerKnop } from "@/components/ui/kopieer-knop";
 import { cn } from "@/lib/utils";
 import { ZOEK_ICOON, ZOEK_INPUT } from "@/components/ui/tabel-zoek";
 import { cardToParams, type LinkedInCardData } from "@/lib/linkedin-card";
@@ -65,35 +65,6 @@ export type StudioVacature = {
 };
 
 type Contact = { companyName: string; contactName: string; contactEmail: string; contactPhone: string };
-
-async function kopieer(text: string): Promise<boolean> {
-  try {
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-function KopieerKnop({ text, label, onDone, variant = "primary" }: { text: string; label: string; onDone?: () => void; variant?: "primary" | "outline" }) {
-  const [klaar, setKlaar] = useState<"" | "ok" | "fout">("");
-  return (
-    <button
-      type="button"
-      disabled={!text}
-      onClick={async () => {
-        const ok = await kopieer(text);
-        setKlaar(ok ? "ok" : "fout");
-        if (ok) onDone?.();
-        setTimeout(() => setKlaar(""), 2000);
-      }}
-      className={buttonVariants({ variant, size: "sm" })}
-    >
-      {klaar === "ok" ? <Check className="h-4 w-4 text-emerald-500" /> : <Copy className="h-4 w-4" />}
-      {klaar === "ok" ? "Gekopieerd" : klaar === "fout" ? "Selecteer zelf" : label}
-    </button>
-  );
-}
 
 /** Kop van een stapkaart: nummer (groen vinkje als klaar), titel, rechts acties. */
 function StapKop({ nr, titel, icon, klaar, children }: { nr: number; titel: string; icon: React.ReactNode; klaar: boolean; children?: React.ReactNode }) {

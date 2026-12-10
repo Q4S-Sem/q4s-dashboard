@@ -23,6 +23,8 @@ import { DISCIPLINES, labelFor } from "@/lib/domain";
 import { cn, formatDate } from "@/lib/utils";
 import {
   BINNENKORT,
+  STAND_LABEL,
+  STAP_LABEL,
   STAPPEN,
   TEKST_SECTIES,
   WEERGAVEN,
@@ -48,11 +50,12 @@ import {
 // alleen hoe het eruitziet en waar elke knop naartoe gaat.
 // ---------------------------------------------------------------------------
 
-const STAP_TEKST: Record<Stap, { label: string; doet: string }> = {
-  vacature: { label: "Vacature", doet: "gegevens compleet maken" },
-  tekst: { label: "Tekst", doet: "tekst schrijven" },
-  website: { label: "Website", doet: "online zetten op q4s.nl" },
-  social: { label: "Social", doet: "post maken" },
+/** Wat er bij een stap te doen staat; de namen zelf staan in online-flow.ts. */
+const STAP_DOET: Record<Stap, string> = {
+  vacature: "gegevens compleet maken",
+  tekst: "tekst schrijven",
+  website: "online zetten op q4s.nl",
+  social: "post maken",
 };
 
 const BOLLETJE: Record<Stand, string> = {
@@ -61,18 +64,16 @@ const BOLLETJE: Record<Stand, string> = {
   leeg: "bg-ink-200",
 };
 
-const STAND_TEKST: Record<Stand, string> = { klaar: "klaar", bezig: "bezig", leeg: "nog niets" };
-
-/** Waar je voor deze vacature de gegevens vindt (de deal of de vacature zelf). */
+/** Het dossier van deze vacature: de vier stappen als tabbladen. */
 function gegevensHref(r: OnlineRij): string | null {
-  if (r.dealId) return `/online/vacatures/${r.dealId}`;
-  return r.vacatureId ? `/vacatures/${r.vacatureId}` : null;
+  const id = r.dealId ?? r.vacatureId;
+  return id ? `/online/vacatures/${id}` : null;
 }
 
-/** De website-tekst uitwerken; zonder website-vacature kan dat alleen via de
- *  map Concept op Website (daar wordt de vacature als concept aangemaakt). */
+/** Het tabblad Tekst van het dossier: de varianten per kanaal naast elkaar. */
 function tekstHref(r: OnlineRij): string | null {
-  return r.vacatureId ? `/vacatures/${r.vacatureId}` : null;
+  const href = gegevensHref(r);
+  return href && `${href}/tekst`;
 }
 
 /** De juiste map op Website, of de pagina op q4s.nl als hij online staat. */
@@ -215,11 +216,11 @@ function Stapjes({ r }: { r: OnlineRij }) {
   return (
     <span className="flex items-center gap-1.5">
       {STAPPEN.map((s) => (
-        <span key={s} aria-hidden title={`${STAP_TEKST[s].label}: ${STAND_TEKST[st[s]]}`} className="flex items-center">
+        <span key={s} aria-hidden title={`${STAP_LABEL[s]}: ${STAND_LABEL[st[s]]}`} className="flex items-center">
           <span className={cn("h-2.5 w-2.5 rounded-full", BOLLETJE[st[s]])} />
         </span>
       ))}
-      <span className="sr-only">{STAPPEN.map((s) => `${STAP_TEKST[s].label}: ${STAND_TEKST[st[s]]}`).join(", ")}</span>
+      <span className="sr-only">{STAPPEN.map((s) => `${STAP_LABEL[s]}: ${STAND_LABEL[st[s]]}`).join(", ")}</span>
       <span className="ml-1 text-[12px] text-ink-400 tabular-nums">{klaarAantal(r)}/4</span>
     </span>
   );
@@ -259,7 +260,7 @@ function Stappenbalk({
               type="button"
               onClick={() => kies(aan ? "alles" : s)}
               aria-pressed={aan}
-              title={`Alleen de vacatures die wachten op ${STAP_TEKST[s].doet}`}
+              title={`Alleen de vacatures die wachten op ${STAP_DOET[s]}`}
               className={cn(
                 "relative flex flex-col gap-1 border-ink-100 px-4 py-3 text-left transition-colors [&:not(:last-child)]:border-r",
                 aan ? "bg-brand-50 after:absolute after:inset-x-0 after:bottom-0 after:h-[3px] after:bg-brand-600" : "hover:bg-ink-50",
@@ -274,7 +275,7 @@ function Stappenbalk({
                 >
                   {wacht === 0 && !aan ? "✓" : i + 1}
                 </span>
-                {STAP_TEKST[s].label}
+                {STAP_LABEL[s]}
               </span>
               <span className={cn("text-[22px] font-semibold tabular-nums", wacht > 0 ? "text-ink-900" : "text-ink-300")}>
                 {wacht}
@@ -339,8 +340,8 @@ function paneelVan(r: OnlineRij) {
           : r.vacatureId
             ? `${r.tekstGevuld} van de ${TEKST_SECTIES} secties gevuld (over de functie, werkzaamheden, eisen)`
             : "Nog geen website-vacature — die ontstaat bij Website → Concept",
-      href: tekstHref(r) ?? "/website?tab=concept",
-      knop: r.vacatureId ? "Tekst uitwerken" : "Naar Concept",
+      href: tekstHref(r),
+      knop: "Tekst",
     },
     {
       stap: "website",
@@ -407,8 +408,8 @@ function paneelVan(r: OnlineRij) {
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[13.5px] font-semibold text-ink-900">
-                  {STAP_TEKST[s.stap].label}
-                  <span className="ml-1.5 font-medium text-ink-400">{STAND_TEKST[s.stand]}</span>
+                  {STAP_LABEL[s.stap]}
+                  <span className="ml-1.5 font-medium text-ink-400">{STAND_LABEL[s.stand]}</span>
                 </span>
                 <span className="block text-[12.5px] text-ink-500">{s.wat}</span>
               </span>

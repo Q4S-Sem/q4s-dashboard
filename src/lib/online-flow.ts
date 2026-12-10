@@ -19,6 +19,20 @@ export type Stap = (typeof STAPPEN)[number];
 /** Per stap: klaar (✓), bezig (ermee begonnen) of leeg (nog niets gedaan). */
 export type Stand = "klaar" | "bezig" | "leeg";
 
+/** Hoe de stappen en de standen heten — overal dezelfde woorden. */
+export const STAP_LABEL: Record<Stap, string> = {
+  vacature: "Vacature",
+  tekst: "Tekst",
+  website: "Website",
+  social: "Social",
+};
+
+export const STAND_LABEL: Record<Stand, string> = {
+  klaar: "klaar",
+  bezig: "bezig",
+  leeg: "nog niets",
+};
+
 /** De drie secties die een vacaturepagina op q4s.nl nodig heeft. */
 export const TEKST_SECTIES = 3;
 

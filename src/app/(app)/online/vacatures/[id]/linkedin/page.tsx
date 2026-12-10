@@ -32,7 +32,7 @@ export default async function LinkedInImagePage({ params }: { params: Promise<{ 
 
   return (
     <div className="space-y-6">
-      <BackLink href={`/online/vacatures/${deal.id}`}>Terug naar vacature</BackLink>
+      <BackLink href={`/online/vacatures/${deal.id}/social`}>Terug naar de vacature</BackLink>
       <PageHeader
         title="LinkedIn-afbeelding"
         description="Automatisch gevuld vanuit de vacature, in de vaste Q4S-huisstijl en het LinkedIn-formaat (1080×1350). Pas de tekst aan en download de afbeelding."
