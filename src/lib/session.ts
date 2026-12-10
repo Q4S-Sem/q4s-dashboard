@@ -88,6 +88,16 @@ export async function currentUser(): Promise<SessionUser | null> {
   const token = (await cookies()).get(COOKIE)?.value;
   const userId = readToken(token);
   if (!userId) return null;
+  return userById(userId);
+}
+
+/**
+ * De gebruiker achter een id, met dezelfde rechten-migratie als de sessie.
+ * Voor ingangen die hun eigen bewijs meebrengen in plaats van een cookie — de
+ * agenda-feed (`/api/agenda/feed/[token].ics`) ondertekent de userId zelf.
+ * Een gedeactiveerde gebruiker geeft null, dus zijn feed valt direct stil.
+ */
+export async function userById(userId: string): Promise<SessionUser | null> {
   const user = await db.appUser.findUnique({
     where: { id: userId },
     select: {

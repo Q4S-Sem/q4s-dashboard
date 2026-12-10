@@ -10,6 +10,7 @@ import {
   Clock,
   ListTodo,
   Plane,
+  Smartphone,
   Thermometer,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
@@ -28,13 +29,14 @@ import { toggleTask } from "./taken/actions";
 //
 // De volledige takenlijst en het verlofoverzicht zijn geen aparte pagina's
 // meer: ze openen hier als vergrootbaar zijpaneel (`ui/zij-paneel`). De inhoud
-// komt server-side mee als `takenPaneel` / `verlofPaneel`.
+// komt server-side mee als `takenPaneel` / `verlofPaneel` / `koppelPaneel`
+// (dat laatste is "Koppel aan de agenda van je telefoon").
 // ---------------------------------------------------------------------------
 
-export type PaneelNaam = "taken" | "afwezigheid";
+export type PaneelNaam = "taken" | "afwezigheid" | "koppelen";
 
 function paneelUitUrl(waarde: string | undefined): PaneelNaam | null {
-  return waarde === "taken" || waarde === "afwezigheid" ? waarde : null;
+  return waarde === "taken" || waarde === "afwezigheid" || waarde === "koppelen" ? waarde : null;
 }
 
 const KOP = "flex items-center gap-2 border-b border-ink-100 px-5 py-3";
@@ -49,6 +51,7 @@ export function AgendaRail({
   taken,
   takenPaneel,
   verlofPaneel,
+  koppelPaneel,
 }: {
   items: AgendaItem[];
   vandaag: string;
@@ -58,6 +61,8 @@ export function AgendaRail({
   taken: TaakRij[];
   takenPaneel: React.ReactNode;
   verlofPaneel: React.ReactNode;
+  /** "Koppel aan de agenda van je telefoon": de feed-link met uitleg. */
+  koppelPaneel: React.ReactNode;
 }) {
   const [open, setOpen] = React.useState<PaneelNaam | null>(() => paneelUitUrl(paneel));
 
@@ -248,6 +253,28 @@ export function AgendaRail({
         </div>
       </Card>
 
+      {/* Op je telefoon — onderaan de rail, want je doet het één keer. */}
+      <Card>
+        <div className={KOP}>
+          <Smartphone className="h-4 w-4 text-ink-500" />
+          <h2 className={TITEL}>Op je telefoon</h2>
+        </div>
+        <div className="p-3">
+          <p className="px-2 text-[12.5px] text-ink-500">
+            Zet deze agenda in de agenda-app van je telefoon of in Outlook. Alleen-lezen en altijd bij.
+          </p>
+          <div className="mt-2 px-2">
+            <button
+              type="button"
+              onClick={() => setOpen("koppelen")}
+              className={buttonVariants({ variant: "outline", size: "sm" })}
+            >
+              <Smartphone className="h-4 w-4" /> Koppel aan de agenda van je telefoon
+            </button>
+          </div>
+        </div>
+      </Card>
+
       {open === "taken" && (
         <ZijPaneel
           titel="Alle taken"
@@ -275,6 +302,21 @@ export function AgendaRail({
           sluit={() => setOpen(null)}
         >
           <div className="@3xl:col-span-2 -mx-5">{verlofPaneel}</div>
+        </ZijPaneel>
+      )}
+
+      {open === "koppelen" && (
+        <ZijPaneel
+          titel="Agenda op je telefoon"
+          sub="Abonneren met een persoonlijke, geheime link — alleen-lezen"
+          icoon={
+            <span aria-hidden className="grid h-11 w-11 shrink-0 place-items-center rounded-[11px] bg-ink-100 text-ink-700">
+              <Smartphone className="h-5 w-5" />
+            </span>
+          }
+          sluit={() => setOpen(null)}
+        >
+          {koppelPaneel}
         </ZijPaneel>
       )}
     </div>

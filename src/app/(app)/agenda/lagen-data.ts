@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { currentUser } from "@/lib/session";
+import { currentUser, type SessionUser } from "@/lib/session";
 import { isFullAccess } from "@/components/nav";
 import { getNotifications } from "@/lib/notifications";
 import { ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
@@ -47,6 +47,8 @@ export type AgendaData = {
   afspraken: BronAfspraak[];
   /** De medewerker achter de ingelogde gebruiker (via zijn e-mailadres), of null. */
   mij: string | null;
+  /** De ingelogde gebruiker zelf (AppUser), voor zijn persoonlijke agenda-feed. */
+  gebruikerId: string | null;
   /** De lagen die deze gebruiker mag zien. */
   lagen: LaagId[];
   /** De hele takenlijst (open + de laatste 50 afgeronde) voor het zijpaneel. */
@@ -57,11 +59,25 @@ export type AgendaData = {
   collegas: Person[];
 };
 
+export type AgendaDataOpties = {
+  /**
+   * De gebruiker, als die niet uit de sessie-cookie komt. De telefoonfeed
+   * (`/api/agenda/feed/[token].ics`) heeft geen cookie maar een ondertekend
+   * token, en geeft de gebruiker daarom zelf mee.
+   */
+  gebruiker?: SessionUser | null;
+};
+
 /**
  * Alle agenda-items tussen `vanaf` (incl.) en `tot` (excl.). `nu` bepaalt wat
- * "te laat" is.
+ * "te laat" is. Leest alleen; schrijft nooit.
  */
-export async function agendaData(vanaf: Date, tot: Date, nu: Date): Promise<AgendaData> {
+export async function agendaData(
+  vanaf: Date,
+  tot: Date,
+  nu: Date,
+  opties?: AgendaDataOpties,
+): Promise<AgendaData> {
   const venster: Venster = { van: dagKey(vanaf), tot: dagKey(plusDag(tot, -1)) };
 
   const [
@@ -167,7 +183,7 @@ export async function agendaData(vanaf: Date, tot: Date, nu: Date): Promise<Agen
       where: { interviewDate: { gte: vanaf, lt: tot } },
       select: { id: true, firstName: true, lastName: true, interviewDate: true, interviewStatus: true },
     }),
-    currentUser(),
+    opties && "gebruiker" in opties ? Promise.resolve(opties.gebruiker ?? null) : currentUser(),
     // De takenlijst en het verlofoverzicht staan als zijpaneel op deze pagina,
     // dus die komen compleet mee (niet alleen het zichtbare venster).
     db.task.findMany({
@@ -396,6 +412,7 @@ export async function agendaData(vanaf: Date, tot: Date, nu: Date): Promise<Agen
     items: bouwLagen(bron, venster, nu),
     afspraken,
     mij,
+    gebruikerId: gebruiker?.id ?? null,
     lagen: zichtbareLagen(isFullAccess(gebruiker) ? null : gebruiker!.allowedHubs),
     taakRijen: [...openTaken, ...klaarTaken].map((t) => ({
       id: t.id,

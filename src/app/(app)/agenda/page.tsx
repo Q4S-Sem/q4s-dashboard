@@ -2,10 +2,14 @@ import Link from "next/link";
 import { Plus } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { monthMatrix, monthLabel, monthKey, startOfDay } from "@/lib/agenda";
-import { dagKey, tellingen } from "@/lib/agenda-lagen";
+import { dagKey, laagVan, tellingen } from "@/lib/agenda-lagen";
+import { feedLagen, feedToken } from "@/lib/agenda-feed";
+import { sessionSigningSecret } from "@/lib/auth-policy";
+import { dashboardBaseUrl } from "@/lib/public-api";
 import { AgendaKop } from "./AgendaKop";
 import { AgendaCalendar } from "./AgendaCalendar";
 import { AgendaRail } from "./AgendaRail";
+import { KoppelPaneel } from "./KoppelPaneel";
 import { TakenPaneel } from "./TakenPaneel";
 import { VerlofPaneel } from "./VerlofPaneel";
 import { agendaData } from "./lagen-data";
@@ -37,7 +41,7 @@ export default async function AgendaPage({
   const laatste = weken[weken.length - 1][6];
   const roosterEind = new Date(laatste.getFullYear(), laatste.getMonth(), laatste.getDate() + 1);
 
-  const { items, afspraken, mij, lagen, taakRijen, verlofRijen, collegas } = await agendaData(
+  const { items, afspraken, mij, gebruikerId, lagen, taakRijen, verlofRijen, collegas } = await agendaData(
     roosterStart,
     roosterEind,
     nu,
@@ -47,6 +51,17 @@ export default async function AgendaPage({
   const som = tellingen(items, vandaag);
   const vorige = new Date(jaar, maand - 1, 1);
   const volgende = new Date(jaar, maand + 1, 1);
+
+  // De persoonlijke telefoonfeed: één geheime URL per gebruiker, ondertekend
+  // met het AUTH_SECRET. Zonder ingelogde gebruiker (de open ontwikkelmodus)
+  // of zonder veilig secret is er niets om te ondertekenen.
+  const secret = sessionSigningSecret();
+  const feedtoken = gebruikerId ? feedToken(gebruikerId, secret) : null;
+  const feedMelding = !gebruikerId
+    ? "Je bent nu zonder account in het dashboard (de open ontwikkelmodus). Log in met je @q4s.nl-account; dan staat je persoonlijke agenda-link hier."
+    : !secret
+      ? "De beheerder moet eerst een veilige AUTH_SECRET in de omgeving zetten; daarna staat je persoonlijke agenda-link hier."
+      : null;
 
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
@@ -101,6 +116,14 @@ export default async function AgendaPage({
               nu={nu}
               ok={Boolean(ok)}
               fout={error}
+            />
+          }
+          koppelPaneel={
+            <KoppelPaneel
+              token={feedtoken}
+              melding={feedMelding}
+              basisUrl={dashboardBaseUrl()}
+              lagen={feedLagen(lagen).map((id) => laagVan(id).label)}
             />
           }
         />
