@@ -2,6 +2,7 @@ import "server-only";
 import { db } from "./db";
 import { aiJSON, readyPersonalDataTextProvider } from "./ai";
 import { labelFor, DISCIPLINES, CANDIDATE_RATINGS } from "./domain";
+import { MATCH_DREMPEL, regelScore, type MatchUitkomst, type MatchVacature } from "./match-regels";
 
 // ---------------------------------------------------------------------------
 // Kandidaat <-> vacature matching voor de Bedrijfswerkruimte.
@@ -17,40 +18,10 @@ import { labelFor, DISCIPLINES, CANDIDATE_RATINGS } from "./domain";
 // ranking toont zonder opnieuw te hoeven draaien.
 // ---------------------------------------------------------------------------
 
-const STOP = new Set([
-  "de", "het", "een", "en", "van", "voor", "met", "in", "op", "te", "bij", "of",
-  "der", "aan", "naar", "per", "als", "die", "dat", "you", "and", "the", "for",
-]);
+export type CandidateMatch = MatchUitkomst;
 
-function tokens(s: string | null | undefined): Set<string> {
-  if (!s) return new Set();
-  return new Set(
-    s
-      .toLowerCase()
-      .normalize("NFD")
-      .replace(/\p{Diacritic}/gu, "")
-      .replace(/[^a-z0-9 ]/g, " ")
-      .split(/\s+/)
-      .filter((w) => w.length >= 3 && !STOP.has(w)),
-  );
-}
-
-export type CandidateMatch = {
-  candidateId: string;
-  /** 0..1 */
-  score: number;
-  reason: string;
-};
-
-type VacancyRow = {
-  id: string;
-  title: string;
-  rawText: string;
-  discipline: string | null;
-  location: string | null;
-  requirements: string | null;
-  summary: string | null;
-};
+/** De vacaturevelden waarop gescoord wordt — zie src/lib/match-regels.ts. */
+type VacancyRow = MatchVacature;
 
 type CandidateRow = {
   id: string;
@@ -62,39 +33,6 @@ type CandidateRow = {
   rating: string;
   experienceSummary: string | null;
 };
-
-/** Gratis, deterministische score (geen AI): discipline + trefwoord- + regio-overlap. */
-function ruleScore(v: VacancyRow, c: CandidateRow): CandidateMatch {
-  let s = 0;
-  const reasons: string[] = [];
-
-  if (c.discipline && v.discipline && c.discipline === v.discipline) {
-    s += 0.7;
-    reasons.push(`zelfde discipline (${labelFor(DISCIPLINES, c.discipline)})`);
-  }
-
-  const vt = tokens(`${v.title} ${v.requirements ?? ""} ${v.summary ?? ""} ${v.rawText}`);
-  const ct = tokens(`${c.headline ?? ""} ${c.discipline ?? ""} ${c.experienceSummary ?? ""}`);
-  let overlap = 0;
-  for (const w of ct) if (vt.has(w)) overlap++;
-  if (overlap > 0) {
-    s += Math.min(0.3, 0.06 * overlap);
-    reasons.push(`${overlap} overeenkomend(e) trefwoord(en)`);
-  }
-
-  const vloc = tokens(v.location);
-  const cloc = tokens(c.location);
-  if (cloc.size && [...cloc].some((w) => vloc.has(w))) {
-    s += 0.1;
-    reasons.push("zelfde regio");
-  }
-
-  return {
-    candidateId: c.id,
-    score: Math.min(1, Math.round(s * 100) / 100),
-    reason: reasons.join(", ") || "beperkte overeenkomst",
-  };
-}
 
 /** AI-ranking (AVG-veilig). Gooit als er geen personalData-provider is. */
 async function aiRank(v: VacancyRow, candidates: CandidateRow[]): Promise<CandidateMatch[]> {
@@ -201,19 +139,19 @@ export async function matchVacancy(
     matches = [];
   }
   if (matches.length === 0) {
-    matches = candidates.map((c) => ruleScore(vacancy, c));
+    matches = candidates.map((c) => regelScore(vacancy, c));
     usedAI = false;
   }
 
   matches.sort((a, b) => b.score - a.score);
 
-  // Bewaar de matches met een zinvolle score (>= 0.3) zodat de kaart de ranking
+  // Bewaar de matches met een zinvolle score (de matchdrempel) zodat de kaart de ranking
   // toont zonder opnieuw te draaien; oude matches voor deze vacature opschonen.
   // Dat opschonen gebeurt ALLEEN als er echt een ranking uit is gekomen: leverden
   // zowel de AI als de regelscore niets op, dan is de bestaande lijst beter dan
   // een lege lijst en blijft hij staan.
   if (matches.length > 0) {
-    const keep = matches.filter((m) => m.score >= 0.3);
+    const keep = matches.filter((m) => m.score >= MATCH_DREMPEL);
     await db.$transaction([
       db.vacancyMatch.deleteMany({ where: { vacancyId } }),
       ...keep.map((m) =>
@@ -304,7 +242,7 @@ export async function matchDealCandidates(
     matches = await aiRank(v, candidates);
     usedAI = true;
   } catch {
-    matches = candidates.map((c) => ruleScore(v, c));
+    matches = candidates.map((c) => regelScore(v, c));
   }
   matches.sort((a, b) => b.score - a.score);
   return { matches, usedAI };

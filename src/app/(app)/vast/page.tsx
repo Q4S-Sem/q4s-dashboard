@@ -1,8 +1,13 @@
-import { TalentpoolVandaag } from "../kandidaten/TalentpoolVandaag";
+import { BeoordeelScherm } from "../kandidaten/BeoordeelScherm";
 
-export const metadata = { title: "WNS+Deta vast — afgelopen 24 uur" };
+export const metadata = { title: "Beoordelen — vast" };
 export const dynamic = "force-dynamic";
 
+/**
+ * Het oude adres van het spoor WNS+Deta vast: hetzelfde scherm Beoordelen, met
+ * de chip Vast aan. Bookmarks blijven dus werken; in het menu staat Beoordelen
+ * nog maar één keer (zie src/components/nav.ts).
+ */
 export default function Page() {
-  return <TalentpoolVandaag spoor="VAST" />;
+  return <BeoordeelScherm spoor="VAST" sp={{}} />;
 }

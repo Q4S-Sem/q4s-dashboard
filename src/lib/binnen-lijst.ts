@@ -54,8 +54,10 @@ export function inWeergave(r: BinnenRij, w: Weergave): boolean {
   return true;
 }
 
-/** Wat er gebeurde, in één regel: "Cv ingestuurd", "Sollicitatie: Lasser". */
-export function soortLabel(r: BinnenRij): string {
+/** Wat er gebeurde, in één regel: "Cv ingestuurd", "Sollicitatie: Lasser".
+ *  Alleen de soort en de vacature doen mee, zodat ook het scherm Beoordelen
+ *  (src/lib/beoordelen.ts) deze ene tekst kan gebruiken. */
+export function soortLabel(r: Pick<BinnenRij, "soort" | "vacature">): string {
   if (r.soort === "cv") return "Cv ingestuurd";
   if (r.soort === "opnieuw") return r.vacature ? `Solliciteerde opnieuw: ${r.vacature}` : "Solliciteerde opnieuw";
   return r.vacature ? `Sollicitatie: ${r.vacature}` : "Open sollicitatie";
