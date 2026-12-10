@@ -63,6 +63,32 @@ test("een bewaard recht op /crm/vacatures werkt op /online/vacatures", () => {
   assert.equal(canAccessPath("/crm", u), false);
 });
 
+// --- De agenda is één pagina (takenlijst + verlof als zijpaneel) ------------
+
+test("bewaarde rechten op /agenda/taken en /agenda/afwezigheid wijzen naar /agenda", () => {
+  assert.deepEqual(migrateAccessHrefs(["/agenda/taken"]), ["/agenda"]);
+  assert.deepEqual(migrateAccessHrefs(["/agenda/taken", "/agenda/afwezigheid"]), ["/agenda"]);
+  const u = {
+    role: "GEBRUIKER",
+    allowedHubs: migrateAccessHrefs(["/agenda"]),
+    allowedPages: migrateAccessHrefs(["/agenda/afwezigheid"]),
+  };
+  // De enige pagina van de werkplek is de agenda zelf, dus die mag hij openen…
+  assert.equal(canAccessPath("/agenda", u), true);
+  // …inclusief de dagplanning en het dossier van een afspraak.
+  assert.equal(canAccessPath("/agenda/dag/2026-12-10", u), true);
+  assert.equal(canAccessPath("/agenda/abc", u), true);
+  // En niet een andere werkplek.
+  assert.equal(canAccessPath("/facturatie", u), false);
+});
+
+test("de oude agenda-adressen horen nog bij de werkplek Agenda", () => {
+  assert.equal(hubForPath("/agenda")?.label, "Agenda");
+  assert.equal(hubForPath("/agenda/taken")?.label, "Agenda");
+  assert.equal(hubForPath("/agenda/afwezigheid")?.label, "Agenda");
+  assert.equal(hubForPath("/agenda/dag/2026-12-10")?.label, "Agenda");
+});
+
 test("de vacature-pagina's horen bij Online, de rest van CRM bij Recruitment", () => {
   assert.equal(hubForPath("/online")?.label, "Online");
   assert.equal(hubForPath("/online/vacatures")?.label, "Online");

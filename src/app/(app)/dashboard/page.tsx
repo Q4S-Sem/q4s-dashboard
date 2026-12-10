@@ -522,7 +522,7 @@ export default async function DashboardPage({
             ) : (
               <div className="divide-y divide-ink-100">
                 {todayTasks.map((t) => (
-                  <Link key={t.id} href="/agenda/taken" className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-ink-50">
+                  <Link key={t.id} href="/agenda?paneel=taken" className="flex items-start gap-3 px-5 py-3 transition-colors hover:bg-ink-50">
                     <span className="mt-0.5 shrink-0 rounded-full bg-ink-50 px-2.5 py-0.5 text-[11.5px] font-bold tabular-nums text-ink-600">
                       {t.dueAt ? timeFmt.format(t.dueAt) : "—"}
                     </span>

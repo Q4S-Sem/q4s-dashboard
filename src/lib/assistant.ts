@@ -246,7 +246,7 @@ function keywordRoute(question: string): RouteEntry | null {
     { terms: ["uren", "urenregistratie", "timesheet", "week verwerken"], href: "/facturatie" },
     { terms: ["marge", "omzet", "btw", "rapportage"], href: "/facturatie/rapportage" },
     { terms: ["agenda", "afspraak", "kalender"], href: "/agenda" },
-    { terms: ["taak", "taken", "todo"], href: "/agenda/taken" },
+    { terms: ["taak", "taken", "todo"], href: "/agenda?paneel=taken" },
     { terms: ["certificaat", "certificering", "vca"], href: "/certificeringen" },
     { terms: ["evaluatie", "beoordeling vcu"], href: "/evaluaties/vcu" },
     { terms: ["medewerker", "personeel"], href: "/medewerkers" },

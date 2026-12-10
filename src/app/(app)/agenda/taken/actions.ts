@@ -5,8 +5,10 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { TASK_PRIORITY_VALUES } from "@/lib/domain";
 
+/** De takenlijst is een zijpaneel van de agenda; dit adres opent het. */
+const TAKEN = "/agenda?paneel=taken";
+
 function revalidate() {
-  revalidatePath("/agenda/taken");
   revalidatePath("/agenda");
 }
 
@@ -15,7 +17,7 @@ function revalidate() {
  * a dummy origin rejects protocol-relative ("//evil.com") and backslash
  * ("/\\evil.com") payloads that would otherwise pass a naive startsWith("/").
  */
-function safeInternalPath(raw: string, fallback = "/agenda/taken"): string {
+function safeInternalPath(raw: string, fallback = TAKEN): string {
   try {
     const u = new URL(raw, "http://x.invalid");
     return u.origin === "http://x.invalid" ? u.pathname + u.search + u.hash : fallback;
@@ -34,7 +36,7 @@ async function validEmployeeId(id: string | null): Promise<string | null> {
 
 export async function createTask(formData: FormData) {
   const title = String(formData.get("title") ?? "").trim();
-  if (!title) redirect("/agenda/taken");
+  if (!title) redirect(TAKEN);
 
   const dueRaw = String(formData.get("dueDate") ?? "").trim();
   const dueTime = String(formData.get("dueTime") ?? "").trim();
@@ -60,7 +62,7 @@ export async function createTask(formData: FormData) {
   });
 
   revalidate();
-  redirect("/agenda/taken");
+  redirect(TAKEN);
 }
 
 /** Wijs een taak (opnieuw) toe aan een collega, of haal de toewijzing weg
@@ -76,9 +78,7 @@ export async function reassignTask(taskId: string, assigneeId: string | null) {
 export async function toggleTask(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  const redirectTo = safeInternalPath(
-    String(formData.get("redirectTo") ?? "/agenda/taken"),
-  );
+  const redirectTo = safeInternalPath(String(formData.get("redirectTo") ?? TAKEN));
 
   const task = await db.task.findUnique({ where: { id } });
   if (!task) return;
@@ -97,5 +97,5 @@ export async function deleteTask(formData: FormData) {
   if (!id) return;
   await db.task.delete({ where: { id } });
   revalidate();
-  redirect("/agenda/taken");
+  redirect(TAKEN);
 }

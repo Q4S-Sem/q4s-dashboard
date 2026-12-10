@@ -29,5 +29,5 @@ export async function completeTask(formData: FormData) {
   if (!id) return;
   await db.task.update({ where: { id }, data: { done: true, doneAt: new Date() } });
   revalidatePath("/crm/opvolging");
-  revalidatePath("/agenda/taken");
+  revalidatePath("/agenda");
 }

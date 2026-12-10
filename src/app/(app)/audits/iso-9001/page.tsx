@@ -18,7 +18,7 @@ export default function Iso9001Page() {
         { href: "/evaluaties/inlener", label: "Inlener-evaluaties", uitleg: "Klanttevredenheid per plaatsing" },
         { href: "/certificeringen", label: "Certificeringen", uitleg: "Geldigheid van certificaten per medewerker" },
         { href: "/contracten", label: "Contracten", uitleg: "Overeenkomsten per plaatsing" },
-        { href: "/agenda/taken", label: "Takenlijst", uitleg: "Verbeteracties en opvolging" },
+        { href: "/agenda?paneel=taken", label: "Takenlijst", uitleg: "Verbeteracties en opvolging" },
       ]}
     />
   );

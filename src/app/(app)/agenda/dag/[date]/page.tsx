@@ -296,7 +296,7 @@ export default async function DagPage({
               <ListTodo className="h-5 w-5 text-brand-600" /> Taken
             </CardTitle>
             <Link
-              href="/agenda/taken"
+              href="/agenda?paneel=taken"
               className="text-xs font-medium text-brand-700 hover:underline"
             >
               Alle taken

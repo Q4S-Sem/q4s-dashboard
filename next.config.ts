@@ -123,6 +123,12 @@ const nextConfig: NextConfig = {
       { source: "/crm/vacatures", destination: "/online/vacatures", permanent: false },
       { source: "/crm/vacatures/:path*", destination: "/online/vacatures/:path*", permanent: false },
 
+      // --- Agenda: één pagina ----------------------------------------------
+      // De takenlijst en het verlofoverzicht zijn geen eigen pagina's meer maar
+      // een zijpaneel op /agenda; de oude adressen openen dat paneel.
+      { source: "/agenda/taken", destination: "/agenda?paneel=taken", permanent: false },
+      { source: "/agenda/afwezigheid", destination: "/agenda?paneel=afwezigheid", permanent: false },
+
       // --- Audits (verhuisd uit Instellingen) ------------------------------
       { source: "/gebruikers/dossiercheck", destination: "/audits/nen-4400", permanent: false },
       { source: "/gebruikers/audit", destination: "/audits/nen-4400/facturen", permanent: false },

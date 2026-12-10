@@ -414,7 +414,7 @@ export default async function OpvolgingPage({
                   <CardTitle className="flex items-center gap-2">
                     <ListTodo className="h-4 w-4 text-ink-400" /> Openstaande taken ({tasks.length})
                   </CardTitle>
-                  <Link href="/agenda/taken" className="text-sm text-brand-700 hover:underline">
+                  <Link href="/agenda?paneel=taken" className="text-sm text-brand-700 hover:underline">
                     Alle taken
                   </Link>
                 </CardHeader>

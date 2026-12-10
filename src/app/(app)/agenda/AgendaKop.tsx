@@ -1,10 +1,7 @@
-/** Welk scherm de kop toont (alleen nog informatief: er is één agenda-pagina). */
-export type AgendaWeergave = "kalender" | "taken" | "afwezigheid";
-
 /**
  * Kop van de agenda: titel met aantal, omschrijving en rechts de knoppen.
- * Geen Kalender/Taken/Afwezigheid-schakelaar meer — taken en afwezigheid staan
- * in de rechterkolom van de agenda zelf.
+ * Eén agenda-pagina, dus geen schakelaar: de takenlijst en het verlofoverzicht
+ * openen als zijpaneel vanuit de rechterkolom.
  */
 export function AgendaKop({
   titel,
@@ -16,7 +13,6 @@ export function AgendaKop({
   /** Het getal naast de titel; laat weg als er niets te tellen is. */
   aantal?: number;
   omschrijving: React.ReactNode;
-  actief: AgendaWeergave;
   acties?: React.ReactNode;
 }) {
   return (

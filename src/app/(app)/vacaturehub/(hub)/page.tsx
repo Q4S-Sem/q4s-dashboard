@@ -171,7 +171,7 @@ export default async function MspInboxPage({ searchParams }: { searchParams: Pro
         </div>
         {sp.lead && (
           <p className="rounded-lg bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-            Lead staat als taak bij <Link href="/agenda/taken" className="font-medium underline">Takenlijst</Link>: bel het bedrijf met onze kandidaten.
+            Lead staat als taak bij <Link href="/agenda?paneel=taken" className="font-medium underline">Takenlijst</Link>: bel het bedrijf met onze kandidaten.
           </p>
         )}
         {sp.error === "ai" && (

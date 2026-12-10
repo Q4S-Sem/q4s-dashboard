@@ -142,7 +142,7 @@ export async function leadMaken(formData: FormData) {
       priority: "HIGH",
     },
   });
-  revalidatePath("/agenda/taken");
+  revalidatePath("/agenda");
   redirect(withQuery(back, { lead: 1 }));
 }
 

@@ -27,8 +27,6 @@ import {
   Users,
   ClipboardList,
   CalendarDays,
-  ListTodo,
-  Plane,
   ClipboardCheck,
   ShieldCheck,
   Award,
@@ -171,11 +169,11 @@ const HUB_LIST: NavHub[] = [
     icon: CalendarDays,
     illustration: "agenda",
     items: [
-      // Eén agenda-pagina: taken en afwezigheid zitten in de rechterkolom van /agenda
-      // ("Alles" / "Beheren"); hun pagina's blijven bereikbaar maar staan niet meer in het menu.
+      // ÉÉN agenda-pagina. De takenlijst ("Alle taken") en het verlofoverzicht
+      // openen als zijpaneel in de rechterkolom van /agenda; hun oude adressen
+      // sturen door naar dat paneel (next.config.ts) en de bewaarde rechten
+      // erop verhuizen mee (LEGACY_HREFS hieronder).
       { href: "/agenda", label: "Agenda", icon: CalendarDays, exact: true },
-      { href: "/agenda/taken", label: "Takenlijst", icon: ListTodo, hidden: true },
-      { href: "/agenda/afwezigheid", label: "Afwezigheid", icon: Plane, hidden: true },
     ],
   },
   {
@@ -439,6 +437,11 @@ const LEGACY_HREFS: Record<string, string> = {
   // die pagina moet dus blijven staan zoals het is. Wie nog een recht op de
   // ópgeheven Vacatures-wérkplek had, moet één keer "Online" aangevinkt krijgen.
   "/socials": "/online",
+  // De agenda is één pagina geworden: de takenlijst en het verlofoverzicht zijn
+  // zijpanelen van /agenda. Wie recht had op zo'n pagina houdt dus recht op de
+  // agenda zelf — anders zag hij na deze stap niets meer van zijn werkplek.
+  "/agenda/taken": "/agenda",
+  "/agenda/afwezigheid": "/agenda",
   // De vacatures stonden onder /crm (werkplek Recruitment) en wonen nu bij
   // Online: een bewaard recht op die pagina verhuist mee.
   "/crm/vacatures": "/online/vacatures",

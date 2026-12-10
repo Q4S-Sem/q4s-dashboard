@@ -205,7 +205,8 @@ export async function getNotifications(): Promise<Notifications> {
 
   const all: NotifGroup[] = [
     { key: "agenda", label: "Agenda", href: "/agenda", late: agLate, today: agToday, future: agFuture },
-    { key: "taken", label: "Taken", href: "/agenda/taken", late: tkLate, today: tkToday, future: tkFuture },
+    // De takenlijst is een zijpaneel van de agenda; dit adres opent het.
+    { key: "taken", label: "Taken", href: "/agenda?paneel=taken", late: tkLate, today: tkToday, future: tkFuture },
     { key: "sollicitaties", label: "Sollicitaties", href: "/sollicitaties?status=NEW", late: solLate, today: solToday, future: 0 },
     {
       key: "plaatsing-einde",

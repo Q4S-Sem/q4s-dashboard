@@ -150,7 +150,7 @@ export default async function OverzichtPage() {
             </ul>
           </Blok>
 
-          <Blok titel="Opvolgen" href="/agenda/taken" linkLabel="Alle taken">
+          <Blok titel="Opvolgen" href="/agenda?paneel=taken" linkLabel="Alle taken">
             {opvolging.length === 0 ? (
               <Leeg>Geen open taken.</Leeg>
             ) : (
