@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isAuthRequired, sessionSigningSecret } from "@/lib/auth-policy";
-import { isOpenbaar, userIdUitCookie } from "@/lib/proxy-auth";
+import { isOpenbaar, userIdUitCookie, v2BlokkeertSchrijven } from "@/lib/proxy-auth";
 import { db } from "@/lib/db";
 
 /**
@@ -15,12 +15,17 @@ import { db } from "@/lib/db";
 // v2 = het nieuwe dashboard naast het live dashboard, op dezelfde database.
 // Tot de bewuste overstap mag v2 NIETS wijzigen: alleen lezen + inloggen.
 // Pas weghalen als v2 het live dashboard vervangt.
+//
+// Eén uitzondering (eigenaar akkoord 2026-12-13): POST /api/cv-opmaak/uitlezen —
+// een CV uitlezen in het geheugen voor de proefmodus van "CV opmaak". Die route
+// schrijft niets in de database en niets in de objectopslag; zie
+// v2BlokkeertSchrijven() in src/lib/proxy-auth.ts voor de precieze grens.
 const ALLEEN_LEZEN = true;
 
 export async function proxy(request: NextRequest) {
   const pad = request.nextUrl.pathname;
   const lezen = request.method === "GET" || request.method === "HEAD";
-  if (ALLEEN_LEZEN && !lezen && pad !== "/login") {
+  if (ALLEEN_LEZEN && v2BlokkeertSchrijven(request.method, pad)) {
     return new NextResponse("Nieuw dashboard (v2) is alleen-lezen", { status: 403, headers: { "Cache-Control": "no-store" } });
   }
   if (pad.startsWith("/api")) return NextResponse.next();

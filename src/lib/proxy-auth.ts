@@ -1,4 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
+import { isProefUitlezenVerzoek } from "./cv-proef";
 
 // ---------------------------------------------------------------------------
 // Toegang op de rand (proxy): alles behalve de openbare pagina's vraagt een
@@ -13,6 +14,23 @@ const OPENBAAR = ["/login", "/talentpool", "/v/", "/vacature", "/vakproef", "/wa
 
 export function isOpenbaar(pad: string): boolean {
   return OPENBAAR.some((p) => pad === p || pad.startsWith(p.endsWith("/") ? p : `${p}/`));
+}
+
+/**
+ * Zet v2 dit verzoek met een 403 buiten de deur? v2 draait op dezelfde database
+ * als het live dashboard en mag tot de overstap niets wijzigen: alles behalve
+ * lezen en inloggen gaat eruit (zie ALLEEN_LEZEN in src/proxy.ts).
+ *
+ * EIGENAAR AKKOORD 2026-12-13 — één uitzondering: POST
+ * /api/cv-opmaak/uitlezen. Die route leest een geüpload CV in het geheugen uit
+ * en geeft het JSON terug; hij schrijft niets in de database en niets in de
+ * objectopslag (zie src/lib/cv-proef.ts). Exact dat pad en exact POST: al het
+ * andere schrijven blijft dicht.
+ */
+export function v2BlokkeertSchrijven(methode: string, pad: string): boolean {
+  if (methode === "GET" || methode === "HEAD") return false;
+  if (pad === "/login") return false;
+  return !isProefUitlezenVerzoek(methode, pad);
 }
 
 /** userId uit de cookie "<userId>.<hmac>", of null als hij niet klopt. */
