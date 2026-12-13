@@ -369,7 +369,9 @@ function Uploadzone({ bronnen, sleutels }: { bronnen: KandidaatBron[]; sleutels:
             if (bestand) void uitlezen(bestand);
           }}
           className={cn(
-            "flex flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed px-6 py-9 text-center transition-colors",
+            // focus-within: het bestandsveld erin is sr-only, dus de rand van de
+            // zone is wat een toetsenbordgebruiker ziet oplichten.
+            "flex flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed px-6 py-9 text-center transition-colors focus-within:ring-2 focus-within:ring-brand-400",
             !kan
               ? "cursor-not-allowed border-ink-200 bg-ink-50/60"
               : bezig
