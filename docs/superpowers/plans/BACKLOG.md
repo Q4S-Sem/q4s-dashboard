@@ -11,7 +11,7 @@ schermafbeelding naar de eigenaar, push. Kleine dingen direct zelf. Plannen staa
 | 3 | Contracten: mappen, verval 30 d + melding, nieuw/blanco strakker | 2026-12-09-contracten-mappen.md | klaar (3cbf9b1, 021a0a9, 766b561) |
 | 4 | Hub "Online": vacatures → tekst → website → social | 2026-12-09-online-hub.md | klaar (b42dde4, 621b219, 96ae4d0, 951dcd4, 8e3bb7e) |
 | 5 | Agenda: één pagina (menu al opgeschoond 875c08b), telefoonfeed, Outlook @q4s.nl, belangrijke lagen, te-doen | 2026-12-09-agenda-koppeling.md | klaar (f1fb7f1, f463cd1, 43fe826, 3cb921e, e78e778) — Outlook→dashboard wacht op `Calendars.Read` in Entra |
-| 6 | CV Layout: upload → Q4S-CV → in het CV werken → PDF; 2 menu-items weg | 2026-12-09-cv-layout.md | wacht |
+| 6 | CV opmaak (eigenaar 2026-12-13): één pagina, upload → korter Q4S-CV met profieltekst + Gjil/info@ → mappen → live bewerken → PDF | 2026-12-09-cv-layout.md (+aanvulling) | bezig: T1+T2 |
 | 7 | Recruitment-flow: Overzicht, Beoordelen (EU-filter vooraf), Talentpool + AI-match, Pipeline → Geplaatst → Contract | 2026-12-10-recruitment-flow.md | T1+T2 klaar (0c6fa41, a2a6496), T3+T4 volgen |
 | — | Ronde 3 overige hubs (CRM, Analytics, Data, Audits, Instellingen) | nog te schrijven | later |
 
