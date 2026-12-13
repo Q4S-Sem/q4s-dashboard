@@ -233,13 +233,23 @@ const HUB_LIST: NavHub[] = [
     ],
   },
   {
-    label: "CV's",
-    href: "/socials/cv-generator",
+    // ÉÉN PAGINA (eigenaar, 2026-12-13): een CV erin, een Q4S-CV eruit. De oude
+    // twee items (CV-generator + Inkomende CV's) zijn hierin opgegaan: de
+    // binnengekomen CV's zijn nu een bron bij het uploaden, geen eigen scherm.
+    // Oude adressen sturen door (next.config.ts), bewaarde rechten verhuizen mee
+    // (LEGACY_HREFS hieronder).
+    label: "CV opmaak",
+    href: "/cv-opmaak",
     icon: FileUser,
     illustration: "cv",
     items: [
-      { href: "/socials/cv-generator", label: "CV-generator", icon: FileUser },
-      { href: "/website/cv-inbox", label: "Inkomende CV's", icon: Inbox, exact: true },
+      { href: "/cv-opmaak", label: "CV opmaak", icon: FileUser, exact: true },
+      // Horen bij deze werkplek (zijbalk + rechten), niet in het menu zelf: de
+      // binnengekomen CV's met het scannen van de cv@q4s.nl-mailbox en het
+      // EU-archief, en het in één keer inlezen van een stapel CV's. Je komt er
+      // via de kiezer bovenaan "CV opmaak" en via de snelacties van de app-schil.
+      { href: "/website/cv-inbox", label: "Binnengekomen CV's", icon: Inbox, exact: true, hidden: true },
+      { href: "/website/cv-inbox/importeren", label: "CV's importeren", icon: Inbox, hidden: true },
     ],
   },
   {
@@ -296,7 +306,7 @@ const HUB_ORDER = [
   "/contracten",
   "/recruitment",
   "/online", // Vacatures online + social (heette Socials)
-  "/socials/cv-generator", // CV's
+  "/cv-opmaak", // CV's in Q4S-opmaak (heette CV-generator)
   "/agenda",
   "/evaluaties",
   "/dashboard", // Analytics
@@ -478,6 +488,12 @@ const LEGACY_HREFS: Record<string, string> = {
   "/vast": "/kandidaten",
   "/vast/alle": "/kandidaten/alle",
   "/vast/pipeline": "/crm",
+  // De CV's zijn één pagina geworden: "CV opmaak" op /cv-opmaak. Dat geldt voor
+  // de werkplek én voor de twee pagina's die erin zijn opgegaan — de
+  // CV-generator en de inbox met binnengekomen CV's. Wie recht had op één van
+  // die twee, houdt dus recht op de pagina waar dat werk nu gebeurt.
+  "/socials/cv-generator": "/cv-opmaak",
+  "/website/cv-inbox": "/cv-opmaak",
   "/website/sollicitaties": "/sollicitaties",
   "/verzenden": "/facturatie/verkoop",
   "/ontvangen-facturen": "/facturatie/inkoop",

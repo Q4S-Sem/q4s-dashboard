@@ -9,7 +9,7 @@ import { cvTemplateFromSettings } from "@/lib/cv-template";
  * Hetzelfde Q4S-CV als bewerkbaar Word-document. `attachment` i.p.v. `inline`:
  * de browser kan .docx toch niet tonen, dus meteen downloaden.
  */
-export async function GET(_req: Request, ctx: RouteContext<"/socials/cv-generator/[id]/docx">) {
+export async function GET(_req: Request, ctx: RouteContext<"/cv-opmaak/[id]/docx">) {
   const gate = await requireApiSession();
   if (gate) return gate;
   const { id } = await ctx.params;

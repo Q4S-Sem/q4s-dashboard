@@ -1,0 +1,107 @@
+import { db } from "@/lib/db";
+import { isVisionConfigured, readyPersonalDataTextProvider } from "@/lib/ai";
+import { anonymizeName } from "@/lib/cv-doc";
+import { parseSection, cvCertificateSchema, cvExperienceSchema } from "@/lib/cv-profile";
+import { isCvWeergave, type CvRij, type CvWeergave } from "@/lib/cv-layout";
+import { CvOpmaak, type KandidaatBron } from "./CvOpmaak";
+
+/**
+ * CV opmaak — ÉÉN pagina (eigenaar, 2026-12-13): bovenaan een CV erin zetten,
+ * daaronder alles wat al is opgemaakt, in mappen.
+ *
+ * De oude twee pagina's (CV-generator + Inkomende CV's) zijn hierin opgegaan:
+ * de binnengekomen CV's zijn geen eigen scherm meer maar een bron bij het
+ * uploaden (zie `KandidaatBron` hieronder). Oude adressen sturen door
+ * (next.config.ts) en de bewaarde rechten verhuizen mee (LEGACY_HREFS).
+ */
+
+export const metadata = { title: "CV opmaak" };
+export const dynamic = "force-dynamic";
+
+/** Zoveel kandidaten gaan mee naar de kiezer; meer dan dit zoek je niet in een lijst. */
+const MAX_BRONNEN = 400;
+
+export default async function CvOpmaakPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ map?: string; q?: string; weergave?: string; fout?: string }>;
+}) {
+  const sp = await searchParams;
+
+  const [profiles, kandidaten] = await Promise.all([
+    db.cvProfile.findMany({
+      orderBy: { updatedAt: "desc" },
+      include: {
+        candidate: { select: { id: true, firstName: true, lastName: true, discipline: true } },
+      },
+    }),
+    // Alleen kandidaten met een CV in het dossier: zonder bronbestand valt er
+    // hier niets op te maken.
+    db.candidate.findMany({
+      where: { cvFileName: { not: null } },
+      orderBy: { createdAt: "desc" },
+      take: MAX_BRONNEN,
+      select: {
+        id: true,
+        firstName: true,
+        lastName: true,
+        headline: true,
+        discipline: true,
+        source: true,
+        createdAt: true,
+        cvOriginalName: true,
+        cvProfile: { select: { id: true } },
+      },
+    }),
+  ]);
+
+  const rijen: CvRij[] = profiles.map((p) => {
+    const volledigeNaam = p.fullName;
+    return {
+      id: p.id,
+      naam: p.anonymize ? anonymizeName(volledigeNaam) : volledigeNaam,
+      volledigeNaam,
+      functie: p.headline,
+      kandidaatId: p.candidate?.id ?? null,
+      kandidaatNaam: p.candidate ? `${p.candidate.firstName} ${p.candidate.lastName}`.trim() : null,
+      discipline: p.candidate?.discipline ?? null,
+      anoniem: p.anonymize,
+      bijgewerkt: p.updatedAt.toISOString(),
+      bron: p.sourceOriginalName,
+      functies: parseSection(p.experienceJson, cvExperienceSchema).length,
+      certificaten: parseSection(p.certificatesJson, cvCertificateSchema).length,
+    };
+  });
+
+  const bronnen: KandidaatBron[] = kandidaten.map((k) => ({
+    id: k.id,
+    naam: `${k.firstName} ${k.lastName}`.trim(),
+    functie: k.headline,
+    discipline: k.discipline,
+    // WEBSITE/EMAIL = binnengekomen via de sollicitatiepagina of cv@q4s.nl; dat
+    // was de oude pagina "Inkomende CV's", nu een filter in de kiezer.
+    binnengekomen: k.source === "WEBSITE" || k.source === "EMAIL",
+    binnen: k.createdAt.toISOString(),
+    bestand: k.cvOriginalName,
+    profielId: k.cvProfile?.id ?? null,
+  }));
+
+  // Zonder AI-sleutel kan er sowieso niets uitgelezen worden; dat is iets anders
+  // dan de v2-schrijfblokkade en verdient dus een eigen melding.
+  const aiKlaar = isVisionConfigured() || readyPersonalDataTextProvider() !== null;
+
+  return (
+    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
+      <CvOpmaak
+        rijen={rijen}
+        bronnen={bronnen}
+        nu={new Date().toISOString()}
+        aiKlaar={aiKlaar}
+        alleenPdf={!isVisionConfigured()}
+        beginMap={sp.map?.trim() || "alle"}
+        beginZoek={sp.q?.trim() || ""}
+        beginWeergave={isCvWeergave(sp.weergave) ? (sp.weergave as CvWeergave) : "alle"}
+      />
+    </div>
+  );
+}

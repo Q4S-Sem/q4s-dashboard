@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Inbox, FileText, Kanban, Upload, Mail, Archive } from "lucide-react";
 import { db } from "@/lib/db";
+import { BackLink } from "@/components/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { StatCard } from "@/components/ui/stat-card";
 import { Card, CardContent } from "@/components/ui/card";
@@ -99,6 +100,10 @@ export default async function WebsiteCvsPage({
 
   return (
     <div className="space-y-6">
+      {/* Geen menu-item meer: de binnengekomen CV's kies je bovenaan "CV opmaak".
+          Deze pagina blijft voor de mailbox-scan en het EU-archief. */}
+      <BackLink href="/cv-opmaak">Terug naar CV opmaak</BackLink>
+
       <PageHeader
         title="Inkomende CV's"
         description="CV's vanuit de website én de cv@q4s.nl-mailbox — op één plek. Elk CV krijgt een herkomst (EU of buiten de EU, uit plaats en telefoonnummer); buiten de EU gaat automatisch naar het archief."

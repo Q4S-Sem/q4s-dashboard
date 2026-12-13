@@ -30,8 +30,9 @@ export default async function CvProfileReviewPage({
   if (!profile) notFound();
 
   const data = profileToData(profile);
-  // Terug = altijd de generator, ook bij een kandidaat (niet het dossier in Recruitment).
-  const backHref = "/socials/cv-generator";
+  // Terug = altijd de pagina CV opmaak, ook bij een kandidaat (niet het dossier
+  // in Recruitment).
+  const backHref = "/cv-opmaak";
 
   return (
     <div className="space-y-6">
@@ -40,7 +41,7 @@ export default async function CvProfileReviewPage({
         className="inline-flex items-center gap-1.5 text-sm text-ink-500 hover:text-ink-900"
       >
         <ArrowLeft className="h-4 w-4" />
-        Terug naar de CV-generator
+        Terug naar CV opmaak
       </Link>
 
       <PageHeader
@@ -98,7 +99,7 @@ export default async function CvProfileReviewPage({
           </div>
           <div className="flex flex-wrap gap-2">
             <a
-              href={`/socials/cv-generator/${profile.id}/pdf`}
+              href={`/cv-opmaak/${profile.id}/pdf`}
               target="_blank"
               rel="noopener noreferrer"
               className={buttonVariants()}
@@ -126,7 +127,7 @@ export default async function CvProfileReviewPage({
           <p className="mb-2 text-[13px] font-semibold text-ink-900">Voorbeeld</p>
           <iframe
             key={profile.updatedAt.getTime()}
-            src={`/socials/cv-generator/${profile.id}/pdf#toolbar=0&navpanes=0&view=FitH`}
+            src={`/cv-opmaak/${profile.id}/pdf#toolbar=0&navpanes=0&view=FitH`}
             title="Voorbeeld van het Q4S-CV"
             className="h-[640px] w-[460px] rounded-sm border border-ink-200 bg-white"
           />

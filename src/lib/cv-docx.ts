@@ -231,11 +231,12 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
     }),
   );
 
-  // ---- Profielschets --------------------------------------------------------
+  // ---- Profielschets ("Over Jan") -------------------------------------------
   if (doc.summary) {
+    children.push(...heading(doc.summaryLabel, brand));
     children.push(
       new Paragraph({
-        spacing: { before: 280, after: 120, line: 300 },
+        spacing: { before: 0, after: 120, line: 300 },
         indent: { left: 220 },
         border: { left: { style: BorderStyle.SINGLE, size: 6, color: LINE_HEX, space: 8 } },
         children: [new TextRun({ text: doc.summary, size: 10.25 * PT, color: INK_HEX })],
@@ -314,6 +315,15 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
       }
       children.push(new Paragraph({ spacing: { after: 120 }, children: [] }));
     }
+    // De oudere/kortere klussen op één regel; zie kortCv() in cv-layout.ts.
+    if (doc.earlierLine) {
+      children.push(
+        new Paragraph({
+          spacing: { after: 120, line: 260 },
+          children: [new TextRun({ text: doc.earlierLine, size: 8.75 * PT, color: MUTED_HEX })],
+        }),
+      );
+    }
   }
 
   // ---- Opleiding ------------------------------------------------------------
@@ -362,10 +372,21 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
         children: [new TextRun({ text: doc.contactLabel, bold: true, size: 9.5 * PT, color: INK_HEX })],
       }),
       new Paragraph({
-        spacing: { after: doc.anonymized ? 40 : 0 },
+        spacing: { after: doc.anonymized || doc.candidateLines.length ? 40 : 0 },
         children: [new TextRun({ text: doc.contactLines.join("   ·   "), size: 9 * PT, color: INK_HEX })],
       }),
     ];
+    // Staat het CV op naam, dan mogen zijn eigen gegevens er apart bij staan.
+    if (doc.candidateLines.length) {
+      inner.push(
+        new Paragraph({
+          spacing: { after: doc.anonymized ? 40 : 0 },
+          children: [
+            new TextRun({ text: `Kandidaat: ${doc.candidateLines.join("   ·   ")}`, size: 8.5 * PT, color: MUTED_HEX }),
+          ],
+        }),
+      );
+    }
     if (doc.anonymized) {
       inner.push(
         new Paragraph({

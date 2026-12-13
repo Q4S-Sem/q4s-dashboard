@@ -6,6 +6,7 @@
 // emoji's per sectie (📍 titel · 🔹 werkzaamheden · ✅ eisen · 📞/📧 contact).
 
 import { DISCIPLINES, labelFor } from "./domain";
+import { Q4S_CONTACT_PHONE } from "./cv-layout";
 
 export type PostInput = {
   title: string;
@@ -224,7 +225,11 @@ export function disciplineLabelOf(discipline: string): string {
 
 // Vaste Q4S-contactgegevens voor vacatureposts (Gjil). Deze staan ALTIJD onder
 // de post — ook als een aanroeper per ongeluk niets meegeeft.
-export const Q4S_CONTACT_PHONE = "+31 6 83859566";
+//
+// Het telefoonnummer staat in `cv-layout.ts` (CV_CONTACT), omdat hetzelfde
+// nummer ook op elk Q4S-CV komt: één bron, zodat een nieuw 06-nummer niet op de
+// helft van de uitingen blijft staan. Hier alleen doorgegeven.
+export { Q4S_CONTACT_PHONE };
 export const Q4S_CONTACT_EMAIL = "cv@q4s.nl";
 /** De openbare Q4S-site (vacatures + sollicitatieformulier). */
 export const Q4S_SITE = "https://www.q4s.nl";

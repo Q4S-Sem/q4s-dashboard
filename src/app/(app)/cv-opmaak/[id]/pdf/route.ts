@@ -11,7 +11,7 @@ import { loadCvPhoto } from "@/lib/cv-render";
  * downloadt komt altijd overeen met het profiel zoals het nu in de app staat
  * (inclusief de anonimiseer-stand).
  */
-export async function GET(_req: Request, ctx: RouteContext<"/socials/cv-generator/[id]/pdf">) {
+export async function GET(_req: Request, ctx: RouteContext<"/cv-opmaak/[id]/pdf">) {
   const gate = await requireApiSession();
   if (gate) return gate;
   const { id } = await ctx.params;

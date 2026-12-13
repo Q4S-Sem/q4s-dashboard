@@ -18,8 +18,12 @@ import { cvKey, MAX_UPLOAD_BYTES, saveCvUpload } from "@/lib/uploads";
 import { getObject } from "@/lib/storage";
 
 /**
- * Server actions van de CV-generator: bestand erin → AI leest het → CvProfile →
- * review → PDF/Word. Zie src/lib/cv-profile.ts voor de vorm van het profiel.
+ * Server actions van "CV opmaak": bestand erin → AI leest het → CvProfile →
+ * nakijken → PDF/Word. Zie src/lib/cv-profile.ts voor de vorm van het profiel.
+ *
+ * LET OP: in v2 komt hier niets doorheen — de proxy beantwoordt elke POST met
+ * een 403 (ALLEEN_LEZEN in src/proxy.ts). Ze staan er voor het live dashboard en
+ * voor de livegang; de pagina zet de bijbehorende knoppen daarom dood.
  */
 
 /** Profieldata → de kolommen van CvProfile (secties als JSON-tekst). */
@@ -100,9 +104,9 @@ export async function startCvProfile(
       })
     : await db.cvProfile.create({ data: record });
 
-  revalidatePath("/socials/cv-generator");
+  revalidatePath("/cv-opmaak");
   if (candidateId) revalidatePath(`/kandidaten/${candidateId}`);
-  redirect(`/socials/cv-generator/${profile.id}`);
+  redirect(`/cv-opmaak/${profile.id}`);
 }
 
 /**
@@ -160,8 +164,8 @@ export async function profileFromCandidateCv(formData: FormData) {
   });
 
   revalidatePath(`/kandidaten/${candidateId}`);
-  revalidatePath("/socials/cv-generator/kandidaten");
-  redirect(`/socials/cv-generator/${profile.id}`);
+  revalidatePath("/cv-opmaak");
+  redirect(`/cv-opmaak/${profile.id}`);
 }
 
 // ---------------------------------------------------------------------------
@@ -231,22 +235,22 @@ export async function saveCvProfile(_prev: FormState, formData: FormData): Promi
     },
   });
 
-  revalidatePath(`/socials/cv-generator/${id}`);
-  revalidatePath("/socials/cv-generator");
+  revalidatePath(`/cv-opmaak/${id}`);
+  revalidatePath("/cv-opmaak");
   if (existing.candidateId) revalidatePath(`/kandidaten/${existing.candidateId}`);
-  redirect(`/socials/cv-generator/${id}?opgeslagen=1`);
+  redirect(`/cv-opmaak/${id}?opgeslagen=1`);
 }
 
 export async function deleteCvProfile(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
   const profile = await db.cvProfile.findUnique({ where: { id }, select: { candidateId: true } });
-  if (!profile) redirect("/socials/cv-generator");
+  if (!profile) redirect("/cv-opmaak");
 
   await db.cvProfile.delete({ where: { id } });
   // Het bronbestand in _cv/ blijft staan: bij een kandidaat is dat "het CV" van de
   // talentpool, dat los van dit profiel bestaat.
-  revalidatePath("/socials/cv-generator");
+  revalidatePath("/cv-opmaak");
   if (profile.candidateId) revalidatePath(`/kandidaten/${profile.candidateId}`);
-  redirect("/socials/cv-generator");
+  redirect("/cv-opmaak");
 }

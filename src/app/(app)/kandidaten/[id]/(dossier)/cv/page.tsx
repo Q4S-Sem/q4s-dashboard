@@ -16,7 +16,7 @@ import { SubmitButton } from "@/components/ui/submit-button";
 import { formatDate } from "@/lib/utils";
 import { uploadCv, deleteCv } from "../../../actions";
 import { CvUploadForm } from "./CvUploadForm";
-import { profileFromCandidateCv } from "../../../../socials/cv-generator/actions";
+import { profileFromCandidateCv } from "../../../../cv-opmaak/actions";
 import { getCandidate } from "../data";
 
 /** Foutmelding die via ?error=... terugkomt van een server-action. */
@@ -55,8 +55,8 @@ export default async function CvTab({
       {error === "uitlezen" && (
         <Fout>
           Dit CV kon niet uitgelezen worden. Probeer het via de{" "}
-          <Link href="/socials/cv-generator" className="font-medium underline">
-            CV-generator
+          <Link href="/cv-opmaak" className="font-medium underline">
+            pagina CV opmaak
           </Link>{" "}
           — daar zie je precies wat er misging.
         </Fout>
@@ -125,13 +125,13 @@ export default async function CvTab({
               </div>
               <div className="flex flex-wrap gap-2">
                 <Link
-                  href={`/socials/cv-generator/${candidate.cvProfile.id}`}
+                  href={`/cv-opmaak/${candidate.cvProfile.id}`}
                   className={buttonVariants({ variant: "outline" })}
                 >
                   <Pencil className="h-4 w-4" /> Nakijken
                 </Link>
                 <a
-                  href={`/socials/cv-generator/${candidate.cvProfile.id}/pdf`}
+                  href={`/cv-opmaak/${candidate.cvProfile.id}/pdf`}
                   target="_blank"
                   rel="noopener noreferrer"
                   className={buttonVariants()}
@@ -139,7 +139,7 @@ export default async function CvTab({
                   <FileDown className="h-4 w-4" /> PDF
                 </a>
                 <a
-                  href={`/socials/cv-generator/${candidate.cvProfile.id}/docx`}
+                  href={`/cv-opmaak/${candidate.cvProfile.id}/docx`}
                   className={buttonVariants({ variant: "outline" })}
                 >
                   <FileDown className="h-4 w-4" /> Word

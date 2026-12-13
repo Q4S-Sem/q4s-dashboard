@@ -156,6 +156,36 @@ test("de vacature-pagina's horen bij Online, de rest van CRM bij Recruitment", (
   assert.equal(hubForPath("/website?tab=gereed".split("?")[0])?.label, "Online");
   assert.equal(hubForPath("/crm")?.label, "Recruitment");
   assert.equal(hubForPath("/kandidaten")?.label, "Recruitment");
-  // Blijft een eigen werkplek, ook al ligt het pad onder /socials.
-  assert.equal(hubForPath("/socials/cv-generator")?.label, "CV's");
+});
+
+test("CV opmaak is één pagina; de oude twee rechten verhuizen mee", () => {
+  // De werkplek heet nu "CV opmaak" en woont op /cv-opmaak.
+  assert.equal(hubForPath("/cv-opmaak")?.label, "CV opmaak");
+  assert.equal(hubForPath("/cv-opmaak/abc123")?.label, "CV opmaak");
+  // De binnengekomen CV's horen er nog bij (hidden), ook al ligt dat pad onder
+  // /website — dat is van de werkplek Online.
+  assert.equal(hubForPath("/website/cv-inbox")?.label, "CV opmaak");
+  assert.equal(hubForPath("/website/cv-inbox/importeren")?.label, "CV opmaak");
+  assert.equal(hubForPath("/website")?.label, "Online");
+
+  // Bewaarde rechten op de CV-generator én op de inbox wijzen naar de ene pagina.
+  assert.deepEqual(migrateAccessHrefs(["/socials/cv-generator"]), ["/cv-opmaak"]);
+  assert.deepEqual(migrateAccessHrefs(["/website/cv-inbox"]), ["/cv-opmaak"]);
+  assert.deepEqual(
+    migrateAccessHrefs(["/socials/cv-generator", "/website/cv-inbox"]),
+    ["/cv-opmaak"],
+  );
+
+  // En met dat gemigreerde recht kom je ook echt op de pagina.
+  const u = {
+    role: "GEBRUIKER",
+    allowedHubs: migrateAccessHrefs(["/socials/cv-generator"]),
+    allowedPages: migrateAccessHrefs(["/website/cv-inbox"]),
+  };
+  assert.equal(canAccessPath("/cv-opmaak", u), true);
+  assert.equal(canAccessPath("/cv-opmaak/abc123/pdf", u), true);
+
+  // Eén menu-item: de twee oude pagina's zijn er niet meer om los aan te vinken.
+  const cv = navTree().find((h) => h.href === "/cv-opmaak");
+  assert.deepEqual(cv?.items.map((i) => i.href), ["/cv-opmaak"]);
 });

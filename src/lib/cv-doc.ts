@@ -1,5 +1,6 @@
 import type { CvProfile } from "@prisma/client";
 import type { CompanySettings } from "./settings";
+import { cvContactRegels, kortCv, overKop, type Ingekort } from "./cv-layout";
 import {
   cvCertificateSchema,
   cvEducationSchema,
@@ -28,15 +29,22 @@ export type CvDoc = {
   headline: string;
   /** Regels onder de naam: locatie · beschikbaar · X jaar ervaring. */
   metaLine: string;
+  /** Kop boven de profieltekst: "Over Jan" / "Over de kandidaat". */
+  summaryLabel: string;
   summary: string;
   skills: string[];
   languages: CvLanguage[];
   experience: CvExperience[];
+  /** "Eerdere opdrachten: …" — de oudere klussen op één regel, of null. */
+  earlierLine: string | null;
   education: CvEducation[];
   certificates: CvCertificate[];
-  /** Kop boven het contactblok ("Contact" of "Contact via Q4S"). */
+  /** Kop boven het contactblok. */
   contactLabel: string;
+  /** Het vaste Q4S-contactblok (zie CV_CONTACT) — staat op élk CV. */
   contactLines: string[];
+  /** Eigen contactgegevens van de kandidaat; leeg bij een anoniem CV. */
+  candidateLines: string[];
   companyName: string;
   footerLine: string;
   anonymized: boolean;
@@ -107,19 +115,33 @@ type CandidateContact = {
   linkedinUrl?: string | null;
 };
 
+/** De voetregel: wie de afzender is, met adres en KvK — niet het 06-nummer. */
+function footer(settings: CompanySettings, companyName: string): string {
+  const plaats = compact([settings.postalCode, settings.city]).join(" ");
+  return compact([
+    companyName,
+    settings.address,
+    plaats,
+    settings.kvkNumber ? `KvK ${settings.kvkNumber}` : "",
+    settings.website,
+  ]).join("  ·  ");
+}
+
 /**
  * Bouw het CV zoals het naar de opdrachtgever gaat.
  *
  * Bij `anonymize` (standaard aan, zie het CvProfile-model): achternaam → initiaal,
- * kandidaat-contactgegevens eruit, Q4S als enige contact, en vrije tekst geschrobd.
- * Zonder anonimiseren staan naam en contactgegevens van de kandidaat er gewoon op.
+ * kandidaat-contactgegevens eruit en vrije tekst geschrobd. Het contactblok is
+ * ALTIJD dat van Q4S (CV_CONTACT): de opdrachtgever belt de recruiter, ook als
+ * het CV op naam staat. Zonder anonimiseren komen de eigen gegevens van de
+ * kandidaat er als apart blokje bij, zodat er niets verloren gaat.
  */
 export function buildCvDoc(
   profile: CvProfile,
   settings: CompanySettings,
   candidate?: CandidateContact | null,
 ): CvDoc {
-  const data = inkorten(profileToData(profile));
+  const { data, eerdereOpdrachten } = kortCv(profileToData(profile));
   const anon = profile.anonymize;
 
   const clean = (s: string) => (anon ? scrubContacts(s) : s);
@@ -131,15 +153,13 @@ export function buildCvDoc(
   ]);
 
   const companyName = settings.companyName || "Q4S";
-
-  const contactLines = anon
-    ? compact([settings.email, settings.phone, settings.website])
-    : compact([candidate?.email, candidate?.phone, candidate?.linkedinUrl]);
+  const displayName = anon ? anonymizeName(data.fullName) : data.fullName;
 
   return {
-    displayName: anon ? anonymizeName(data.fullName) : data.fullName,
+    displayName,
     headline: data.headline,
     metaLine: metaParts.join("  ·  "),
+    summaryLabel: overKop(displayName, anon),
     summary: clean(data.summary),
     skills: data.skills,
     languages: data.languages,
@@ -147,46 +167,21 @@ export function buildCvDoc(
       ...e,
       bullets: e.bullets.map(clean).filter(Boolean),
     })),
+    earlierLine: eerdereOpdrachten ? clean(eerdereOpdrachten) : null,
     education: data.education,
     certificates: data.certificates,
-    contactLabel: anon ? `Contact via ${companyName}` : "Contact",
-    // Zonder anonimiseren kan de kandidaat gewoon geen e-mail/telefoon hebben; val
-    // dan terug op Q4S, zodat er nooit een CV zonder enig contact uitgaat.
-    contactLines: contactLines.length
-      ? contactLines
-      : compact([settings.email, settings.phone, settings.website]),
+    contactLabel: "Uw contactpersoon",
+    contactLines: cvContactRegels(),
+    candidateLines: anon ? [] : compact([candidate?.email, candidate?.phone, candidate?.linkedinUrl]),
     companyName,
-    footerLine: compact([
-      companyName,
-      [settings.email, settings.phone, settings.website].filter(Boolean).join("  ·  "),
-    ]).join("  ·  "),
+    footerLine: footer(settings, companyName),
     anonymized: anon,
   };
 }
 
-/**
- * Het Q4S-CV blijft maximaal 3 pagina's, ook bij een enorm bron-CV. De AI kiest
- * al de beste punten (zie CV_EXTRACT_PROMPT); dit is het harde plafond erachter,
- * ook voor oudere profielen. Volgorde = belangrijkheid (nieuwste/sterkste eerst).
- * ponytail: plafond op aantallen, niet op gemeten hoogte; meet de PDF als het misgaat.
- */
-export const CV_MAX = { functies: 8, bulletsRecent: 4, bulletsOud: 2, bulletTekens: 220, skills: 15, certificaten: 12, opleidingen: 4, talen: 5, samenvatting: 900 };
-
-const kort = (s: string, max: number) => (s.length > max ? `${s.slice(0, max - 1).replace(/\s+\S*$/, "")}…` : s);
-
-export function inkorten(data: CvProfileData): CvProfileData {
-  return {
-    ...data,
-    summary: kort(data.summary, CV_MAX.samenvatting),
-    skills: data.skills.slice(0, CV_MAX.skills),
-    languages: data.languages.slice(0, CV_MAX.talen),
-    experience: data.experience.slice(0, CV_MAX.functies).map((e, i) => ({
-      ...e,
-      bullets: e.bullets.slice(0, i < 3 ? CV_MAX.bulletsRecent : CV_MAX.bulletsOud).map((b) => kort(b, CV_MAX.bulletTekens)),
-    })),
-    education: data.education.slice(0, CV_MAX.opleidingen),
-    certificates: data.certificates.slice(0, CV_MAX.certificaten),
-  };
+/** Wat er van het bron-CV af is gevallen — de editor zet het terug (T3). */
+export function cvWeggelaten(profile: CvProfile): Ingekort["verborgen"] {
+  return kortCv(profileToData(profile)).verborgen;
 }
 
 /**

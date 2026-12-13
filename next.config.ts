@@ -114,9 +114,24 @@ const nextConfig: NextConfig = {
 
       // --- Online (heette Socials) -----------------------------------------
       // Alleen het overzicht verhuisde naar /online; de onderliggende schermen
-      // (/socials/talentpool, /socials/vakproef, /socials/cv-generator — die
-      // laatste is een eigen werkplek) houden hun adres, dus geen catch-all.
+      // (/socials/talentpool, /socials/vakproef) houden hun adres, dus geen
+      // catch-all. De CV-generator is wél verhuisd — zie hieronder.
       { source: "/socials", destination: "/online", permanent: false },
+
+      // --- CV opmaak: één pagina -------------------------------------------
+      // De CV-generator (/socials/cv-generator) en de inbox met binnengekomen
+      // CV's (/website/cv-inbox) zijn samen één werkplek geworden: "CV opmaak".
+      // De detailroutes van de generator (/<id>, /<id>/pdf, /<id>/docx) gaan één
+      // op één mee, dus wél een catch-all — en die staat ónder zijn lijst.
+      { source: "/socials/cv-generator", destination: "/cv-opmaak", permanent: false },
+      { source: "/socials/cv-generator/kandidaten", destination: "/cv-opmaak", permanent: false },
+      { source: "/socials/cv-generator/:path*", destination: "/cv-opmaak/:path*", permanent: false },
+      // /website/cv-inbox wordt BEWUST NIET omgeleid. Het is geen menu-item meer
+      // (de binnengekomen CV's kies je bovenaan "CV opmaak"), maar die pagina is
+      // de enige plek met het scannen van de cv@q4s.nl-mailbox en het
+      // EU-archief; omleiden gooit dat stilletjes weg. Hij staat nu als
+      // `hidden`-item bij de werkplek CV opmaak (zie nav.ts) met een link vanaf
+      // de kiezer. Mag dat alsnog weg, dan is het hier één regel erbij.
       // De vacatures stonden onder /crm (werkplek Recruitment) en wonen nu bij
       // Online. Detailroutes (/<id>, /<id>/match, /<id>/linkedin, /nieuw) gaan
       // één op één mee, dus wél een catch-all — en die staat ónder zijn lijst.
