@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { getCompanySettings } from "@/lib/settings";
 import { buildCvDoc, cvFileName } from "@/lib/cv-doc";
 import { renderCvPdf } from "@/lib/cv-pdf";
+import { leesCvAssets } from "@/lib/cv-assets-node";
 import { cvTemplateFromSettings } from "@/lib/cv-template";
 import { loadCvPhoto } from "@/lib/cv-render";
 
@@ -26,7 +27,7 @@ export async function GET(_req: Request, ctx: RouteContext<"/cv-opmaak/[id]/pdf"
   const doc = buildCvDoc(profile, settings, profile.candidate);
   const template = cvTemplateFromSettings(settings);
 
-  const pdf = await renderCvPdf(doc, {
+  const pdf = await renderCvPdf(doc, leesCvAssets(), {
     accent: template.accent,
     showLogo: template.showLogo,
     showPhoto: template.showPhoto,

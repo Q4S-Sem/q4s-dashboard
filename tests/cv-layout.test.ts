@@ -1,10 +1,15 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  CV_CONTACT, CV_KORT, cvContactRegels, cvMappen, disciplineLabel, inMap, inWeergave, klusRegel,
-  kortCv, maandLabel, maandSleutel, overKop, voornaam, zoekTekst, Q4S_CONTACT_PHONE,
-  type CvRij,
+  CV_CONTACT, CV_KORT, cvContactRegels, cvMappen, cvWerkVan, disciplineLabel, eerdereRegel,
+  inMap, inWeergave, inZijkolom, klusRegel, kortCv, LEGE_FUNCTIE, maandLabel, maandSleutel,
+  naIndex, overKop, sectieAan, sectieAantal, toonAlleFuncties, toonFunctie, verbergFunctie,
+  verschuif, verschuifSectie, vervang, voornaam, weggelatenSecties, wisselSectie, zoekTekst,
+  zonder, Q4S_CONTACT_PHONE,
+  type CvRij, type CvWerk,
 } from "../src/lib/cv-layout";
+import { cvDocVan } from "../src/lib/cv-doc";
+import { DEFAULT_SECTION_ORDER } from "../src/lib/cv-template";
 import type { CvProfileData } from "../src/lib/cv-profile";
 
 // --- Het vaste contactblok -------------------------------------------------
@@ -97,6 +102,165 @@ test("klusRegel vat één opdracht samen, ook zonder periode", () => {
   assert.equal(klusRegel(functie(3, 0)), "QA/QC Inspector bij Werkgever 3 (2003 – 2004)");
   assert.equal(klusRegel({ ...functie(3, 0), period: "" }), "QA/QC Inspector bij Werkgever 3");
   assert.equal(klusRegel({ employer: "", role: "", period: "", location: "", bullets: [] }), "Opdracht");
+});
+
+// --- De editor: lijstjes, functies en secties -------------------------------
+
+const AFZENDER = {
+  companyName: "Q4S",
+  address: "Driemanssteeweg 412",
+  postalCode: "3084 CB",
+  city: "Rotterdam",
+  kvkNumber: "86742193",
+  website: "q4s.nl",
+};
+
+/** Het beginpunt van de editor voor het grote bron-CV hierboven. */
+function werk(over: Partial<CvWerk> = {}): CvWerk {
+  return { ...cvWerkVan(groot, true, true), ...over };
+}
+
+test("verschuif, zonder, naIndex en vervang laten het origineel met rust", () => {
+  const bron = ["a", "b", "c"];
+
+  assert.deepEqual(verschuif(bron, 0, 1), ["b", "a", "c"]);
+  assert.deepEqual(verschuif(bron, 2, -1), ["a", "c", "b"]);
+  // Aan de rand gebeurt er niets — de knop staat er wel, maar doet niets.
+  assert.deepEqual(verschuif(bron, 0, -1), ["a", "b", "c"]);
+  assert.deepEqual(verschuif(bron, 2, 1), ["a", "b", "c"]);
+  assert.deepEqual(verschuif(bron, 9, 1), ["a", "b", "c"]);
+
+  assert.deepEqual(zonder(bron, 1), ["a", "c"]);
+  assert.deepEqual(naIndex(bron, 0, "x"), ["a", "x", "b", "c"]);
+  assert.deepEqual(naIndex(bron, -1, "x"), ["x", "a", "b", "c"]);
+  assert.deepEqual(naIndex(bron, 99, "x"), ["a", "b", "c", "x"]);
+  assert.deepEqual(vervang(bron, 1, "x"), ["a", "x", "c"]);
+
+  // Ctrl+Z leunt erop dat niets ter plekke wordt gewijzigd.
+  assert.deepEqual(bron, ["a", "b", "c"]);
+});
+
+test("de editor begint met het ingekorte CV en de rest apart", () => {
+  const w = werk();
+  assert.equal(w.data.experience.length, CV_KORT.functies);
+  assert.equal(w.verborgen.length, 12 - CV_KORT.functies);
+  assert.deepEqual(w.secties, DEFAULT_SECTION_ORDER);
+  assert.equal(w.anoniem, true);
+  assert.equal(w.foto, true);
+});
+
+test("een weggelaten functie is terug te zetten en komt onderaan", () => {
+  const w = werk();
+  const na = toonFunctie(w, 0);
+  assert.equal(na.data.experience.length, CV_KORT.functies + 1);
+  assert.equal(na.verborgen.length, w.verborgen.length - 1);
+  // Onderaan: de weggelaten functies zijn per definitie de oudste.
+  assert.equal(na.data.experience.at(-1)?.employer, `Werkgever ${CV_KORT.functies}`);
+  // En de regel "Eerdere opdrachten" volgt vanzelf — hij wordt afgeleid.
+  assert.ok(!eerdereRegel(na.verborgen)?.includes(`Werkgever ${CV_KORT.functies} `));
+  assert.equal(toonFunctie(w, 99), w);
+});
+
+test("een functie weghalen gooit hem niet weg maar verbergt hem", () => {
+  const w = werk();
+  const na = verbergFunctie(w, 0);
+  assert.equal(na.data.experience.length, CV_KORT.functies - 1);
+  assert.equal(na.verborgen[0].employer, "Werkgever 0");
+  // Heen en weer: het CV is weer precies wat het was.
+  assert.deepEqual(toonFunctie(na, 0).data.experience.map((e) => e.employer).sort(),
+    w.data.experience.map((e) => e.employer).sort());
+  assert.equal(verbergFunctie(w, 99), w);
+});
+
+test("alles tonen zet elke verborgen functie terug", () => {
+  const w = werk();
+  const na = toonAlleFuncties(w);
+  assert.deepEqual(na.verborgen, []);
+  assert.equal(na.data.experience.length, 12);
+  assert.equal(eerdereRegel(na.verborgen), null);
+});
+
+test("een sectie uitzetten en terugzetten houdt de eigen volgorde aan", () => {
+  const w = werk();
+  const zonderCert = wisselSectie(w, "certificates");
+  assert.equal(sectieAan(zonderCert, "certificates"), false);
+  assert.deepEqual(weggelatenSecties(zonderCert).map((s) => s.key), ["certificates"]);
+
+  // Terug op zijn eigen plek — niet onderaan achter Talen.
+  assert.deepEqual(wisselSectie(zonderCert, "certificates").secties, DEFAULT_SECTION_ORDER);
+
+  // Ook als er intussen van alles is verschoven blijft hij vóór werkervaring.
+  const geschud = { ...w, secties: ["experience", "summary", "education", "skills", "languages"] as CvWerk["secties"] };
+  assert.deepEqual(wisselSectie(geschud, "certificates").secties,
+    ["experience", "summary", "certificates", "education", "skills", "languages"]);
+});
+
+test("een sectie schuift alleen binnen zijn eigen kolom", () => {
+  const w = werk();
+  assert.equal(inZijkolom("skills"), true);
+  assert.equal(inZijkolom("certificates"), false);
+
+  // Hoofdkolom: Certificaten omhoog wisselt met de profieltekst.
+  assert.deepEqual(verschuifSectie(w, "certificates", -1).secties,
+    ["certificates", "summary", "experience", "education", "skills", "languages"]);
+
+  // Zijkolom: Talen omhoog wisselt met Vaardigheden en springt NIET tussen de
+  // hoofdkolom-secties (daar zou hij domweg verdwijnen).
+  assert.deepEqual(verschuifSectie(w, "languages", -1).secties,
+    ["summary", "certificates", "experience", "education", "languages", "skills"]);
+
+  // Bovenaan de eigen kolom gebeurt er niets.
+  assert.equal(verschuifSectie(w, "summary", -1), w);
+  assert.equal(verschuifSectie(w, "skills", -1), w);
+});
+
+test("sectieAantal telt wat er in een sectie staat", () => {
+  const w = werk();
+  assert.equal(sectieAantal(w, "experience"), CV_KORT.functies);
+  assert.equal(sectieAantal(w, "certificates"), CV_KORT.certificaten);
+  assert.equal(sectieAantal(w, "skills"), CV_KORT.skills);
+  assert.equal(sectieAantal(w, "languages"), CV_KORT.talen);
+  assert.equal(sectieAantal(w, "summary"), 1);
+  assert.equal(sectieAantal({ ...w, data: { ...w.data, summary: "   " } }, "summary"), 0);
+});
+
+test("een lege functie erbij is een echt leeg blok met één bullet", () => {
+  const w = werk();
+  const na = { ...w, data: { ...w.data, experience: naIndex(w.data.experience, 0, LEGE_FUNCTIE) } };
+  assert.equal(na.data.experience.length, CV_KORT.functies + 1);
+  assert.deepEqual(na.data.experience[1], { employer: "", role: "", period: "", location: "", bullets: [""] });
+});
+
+test("het CV uit de editor wordt NIET opnieuw ingekort", () => {
+  // Dit is de kern: wat je in de editor terugzet, moet ook in de download staan.
+  const alles = toonAlleFuncties(werk());
+  const doc = cvDocVan({ data: alles.data, verborgen: alles.verborgen, anonymize: false }, AFZENDER);
+  assert.equal(doc.experience.length, 12);
+  assert.equal(doc.earlierLine, null);
+  // En andersom: wat verborgen blijft, komt als één regel terug.
+  const w = werk();
+  const weinig = cvDocVan({ data: w.data, verborgen: w.verborgen, anonymize: false }, AFZENDER);
+  assert.equal(weinig.experience.length, CV_KORT.functies);
+  assert.ok(weinig.earlierLine?.startsWith("Eerdere opdrachten: "));
+});
+
+test("een anoniem CV uit de editor schrobt de naam en de contactgegevens", () => {
+  const w = werk();
+  const vuil = {
+    ...w.data,
+    summary: "Bel hem op 06 12345678 of mail jan@voorbeeld.nl.",
+  };
+  const doc = cvDocVan({ data: vuil, verborgen: [], anonymize: true }, AFZENDER, {
+    email: "jan@voorbeeld.nl",
+    phone: "+31 6 12345678",
+  });
+  assert.equal(doc.displayName, "Jan V.");
+  assert.equal(doc.summaryLabel, "Over de kandidaat");
+  assert.deepEqual(doc.candidateLines, []);
+  assert.ok(!doc.summary.includes("jan@voorbeeld.nl"));
+  assert.ok(!doc.summary.includes("12345678"));
+  // Het contactblok blijft hoe dan ook dat van Q4S.
+  assert.ok(doc.contactLines.some((l) => l.includes(CV_CONTACT.naam)));
 });
 
 // --- De profieltekst bovenaan ----------------------------------------------

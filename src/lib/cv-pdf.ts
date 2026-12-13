@@ -1,8 +1,9 @@
 import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
-import { getCvLogoFile } from "./branding";
-import { loadCvFonts } from "./cv-fonts";
+import { embedCvFonts } from "./cv-fonts";
 import { sanitizePdfText, truncateText, wrapText } from "./pdf-text";
 import { DEFAULT_ACCENT } from "./doc-style";
+import { DEFAULT_SECTION_ORDER, type CvSectionKey } from "./cv-template";
+import type { CvPdfAssets } from "./cv-assets";
 import type { CvDoc } from "./cv-doc";
 
 /**
@@ -12,7 +13,9 @@ import type { CvDoc } from "./cv-doc";
  *
  * Zelfde contract als de andere renderers in dit project: puur `doc → bytes`,
  * geen database, geen anonimiseer- of inkort-logica (die is al in cv-doc.ts +
- * cv-layout.ts gebeurd). Wat hier binnenkomt is klaar om af te drukken.
+ * cv-layout.ts gebeurd), en sinds de editor ook geen bestanden van schijf: de
+ * lettertypen en het logo komen als bytes binnen (zie cv-assets.ts). Wat hier
+ * aankomt is klaar om af te drukken — in Node én in de browser.
  *
  * DE VIJF BESLISSINGEN DIE DE REST VERKLAREN
  *
@@ -30,11 +33,12 @@ import type { CvDoc } from "./cv-doc";
  *    document: wie het CV doorstuurt of alleen pagina 1 print, moet nog steeds
  *    zien wie hij belt. Zie CV_CONTACT in cv-layout.ts.
  *
- * 4. VASTE VOLGORDE IN DE HOOFDKOLOM: Over <voornaam> → Certificaten →
- *    Werkervaring → Opleidingen. Certificaten blijven vóór werkervaring: dat is
+ * 4. STANDAARDVOLGORDE IN DE HOOFDKOLOM: Over <voornaam> → Certificaten →
+ *    Werkervaring → Opleidingen. Certificaten staan vóór werkervaring: dat is
  *    de ja/nee-vraag van de klant. En vol breedte, want juist die ene string
  *    ("NEN-EN-ISO 9606-1 135 P BW FM1 S t10 PB ss nb") mag niet over drie
- *    regels breken.
+ *    regels breken. De editor mag die volgorde omgooien en secties weglaten
+ *    (`opties.volgorde`), maar niet welke kolom een sectie krijgt.
  *
  * 5. DE PAGINA WORDT ACTIEF GEVULD. Twee meetronden vooraf (zie onderaan)
  *    bepalen of het ritme aangehaald moet worden om een pagina te winnen, of
@@ -133,12 +137,34 @@ export type CvPdfOpties = {
   showPhoto?: boolean;
   /** Pasfoto van de kandidaat (PNG of JPEG); wordt genegeerd bij een anoniem CV. */
   photo?: { bytes: Uint8Array; mime: string } | null;
+  /**
+   * Welke secties op het CV komen en in welke volgorde (editor). Secties die er
+   * niet in staan, komen er niet op. Leeg/weggelaten = de standaardvolgorde.
+   */
+  volgorde?: readonly CvSectionKey[];
 };
 
-export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise<Uint8Array> {
+/**
+ * De twee secties die in de SMALLE zijkolom horen. Welke kolom een sectie
+ * krijgt, is vormgeving en staat dus vast: "Vaardigheden" vol breedte zou een
+ * halve pagina kosten en is precies wat het CV juist kort houdt (beslissing 1).
+ * De editor mag wél de onderlinge volgorde bepalen en ze weglaten.
+ */
+const ZIJ_SECTIES: readonly CvSectionKey[] = ["skills", "languages"];
+
+/**
+ * @param assets Lettertypen en logo als bytes — van schijf (`leesCvAssets`) of
+ *   uit de browser (`haalCvAssets`). Zie cv-assets.ts voor het waarom.
+ */
+export async function renderCvPdf(
+  doc: CvDoc,
+  assets: CvPdfAssets,
+  opties: CvPdfOpties = {},
+): Promise<Uint8Array> {
   const BRAND = hexRgb(opties.accent ?? DEFAULT_ACCENT);
+  const volgorde = opties.volgorde?.length ? opties.volgorde : DEFAULT_SECTION_ORDER;
   const pdf = await PDFDocument.create();
-  const fonts = await loadCvFonts(pdf);
+  const fonts = await embedCvFonts(pdf, assets.fonts);
   const uni = fonts.embedded;
 
   pdf.setTitle(`CV ${doc.displayName}`);
@@ -146,7 +172,7 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   pdf.setCreator(doc.companyName);
   pdf.setSubject(doc.headline || "CV");
 
-  const logoImg = opties.showLogo === false ? null : await embedLogo(pdf);
+  const logoImg = opties.showLogo === false ? null : await embedLogo(pdf, assets.logo);
   // Een pasfoto op een geanonimiseerd CV maakt het anonimiseren zinloos.
   const photoImg =
     opties.showPhoto === false || doc.anonymized ? null : await embedPhoto(pdf, opties.photo);
@@ -407,38 +433,42 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
       },
     });
 
-    if (doc.languages.length) {
-      const rijen = doc.languages.filter((l) => l.name);
-      blokken.push({
-        hoogte: ZIJ_KOP_H + rijen.length * 11 + ZIJ_BLOK_MARGE,
-        teken: (top) => {
-          let ky = zijKop("Talen", top);
-          for (const l of rijen) {
-            ky -= 11;
-            text(truncateText(l.name, fonts.bold, TYPE.side, SIDE_W - 52, uni), M, ky, TYPE.side, fonts.bold, INK);
-            if (l.level) textR(truncateText(l.level, fonts.regular, TYPE.side, 54, uni), RIGHTSIDE, ky, TYPE.side, fonts.regular, MUTED);
-          }
-        },
-      });
-    }
-
-    if (doc.skills.length) {
-      const regels = chipRegels(doc.skills);
-      blokken.push({
-        hoogte: ZIJ_KOP_H + regels.length * CHIP_RIJ + ZIJ_BLOK_MARGE,
-        teken: (top) => {
-          let ky = zijKop("Vaardigheden", top) + 2;
-          for (const rij of regels) {
-            ky -= CHIP_RIJ;
-            let cx = M;
-            for (const c of rij) {
-              rect(cx, ky - 3.6, c.breedte, CHIP_H, CHIP_BG);
-              text(c.tekst, cx + 5, ky, TYPE.chip, fonts.semibold, INK2);
-              cx += c.breedte + 3;
+    // Talen en vaardigheden in de volgorde die de editor meegeeft; wat niet in
+    // `volgorde` staat, staat niet op het CV.
+    for (const sectie of volgorde) {
+      if (sectie === "languages" && doc.languages.length) {
+        const rijen = doc.languages.filter((l) => l.name);
+        blokken.push({
+          hoogte: ZIJ_KOP_H + rijen.length * 11 + ZIJ_BLOK_MARGE,
+          teken: (top) => {
+            let ky = zijKop("Talen", top);
+            for (const l of rijen) {
+              ky -= 11;
+              text(truncateText(l.name, fonts.bold, TYPE.side, SIDE_W - 52, uni), M, ky, TYPE.side, fonts.bold, INK);
+              if (l.level) textR(truncateText(l.level, fonts.regular, TYPE.side, 54, uni), RIGHTSIDE, ky, TYPE.side, fonts.regular, MUTED);
             }
-          }
-        },
-      });
+          },
+        });
+      }
+
+      if (sectie === "skills" && doc.skills.length) {
+        const regels = chipRegels(doc.skills);
+        blokken.push({
+          hoogte: ZIJ_KOP_H + regels.length * CHIP_RIJ + ZIJ_BLOK_MARGE,
+          teken: (top) => {
+            let ky = zijKop("Vaardigheden", top) + 2;
+            for (const rij of regels) {
+              ky -= CHIP_RIJ;
+              let cx = M;
+              for (const c of rij) {
+                rect(cx, ky - 3.6, c.breedte, CHIP_H, CHIP_BG);
+                text(c.tekst, cx + 5, ky, TYPE.chip, fonts.semibold, INK2);
+                cx += c.breedte + 3;
+              }
+            }
+          },
+        });
+      }
     }
 
     // De eigen gegevens van de kandidaat staan er alleen op een CV op naam, en
@@ -717,15 +747,24 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
     y += itemGap() - 3;
   };
 
+  /** De hoofdkolom-secties; de zijkolom tekent zichzelf in `zijBlokken()`. */
+  const tekenHoofd: Record<CvSectionKey, () => void> = {
+    summary: drawSummary,
+    certificates: drawCertificates,
+    experience: drawExperience,
+    education: drawEducation,
+    skills: () => {},
+    languages: () => {},
+  };
+
   const layout = (p: Pass): LayoutResult => {
     pass = p;
     pageCount = 0;
     gapUnits = 0;
     newPage();
-    drawSummary();
-    drawCertificates();
-    drawExperience();
-    drawEducation();
+    for (const sectie of volgorde) {
+      if (!ZIJ_SECTIES.includes(sectie)) tekenHoofd[sectie]();
+    }
     return { pageCount, endY: y, gapUnits };
   };
 
@@ -811,8 +850,7 @@ function contactRol(doc: CvDoc): string {
 }
 
 /** Logo als PDF-image, of null als het ontbreekt/onleesbaar is (→ tekst-wordmark). */
-async function embedLogo(pdf: PDFDocument) {
-  const logo = getCvLogoFile(false);
+async function embedLogo(pdf: PDFDocument, logo: CvPdfAssets["logo"]) {
   if (!logo || ![".png", ".jpg", ".jpeg"].includes(logo.ext)) return null;
   try {
     return logo.ext === ".png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);

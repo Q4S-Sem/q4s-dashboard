@@ -4,6 +4,8 @@ import { PDFDocument } from "pdf-lib";
 import { buildCvDoc } from "../src/lib/cv-doc";
 import { CV_KORT } from "../src/lib/cv-layout";
 import { renderCvPdf } from "../src/lib/cv-pdf";
+import { leesCvAssets } from "../src/lib/cv-assets-node";
+import { DEFAULT_SECTION_ORDER } from "../src/lib/cv-template";
 
 // Worst case: een enorm bron-CV (20 functies × 10 lange bullets, 60 skills, 40 certificaten).
 const lang = "Verantwoordelijk voor inspectie, kwaliteitscontrole en rapportage van laswerk volgens ISO 5817 en EN 1090 op grote offshore- en infraprojecten, inclusief NDT-coördinatie.";
@@ -31,7 +33,7 @@ const settings = { companyName: "Q4S", email: "admin@q4s.nl", phone: "+31 85 782
 test("een enorm CV blijft binnen 3 pagina's en volgt de inkort-regels", async () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const doc = buildCvDoc(profiel as any, settings as any, null);
-  const pdf = await PDFDocument.load(await renderCvPdf(doc));
+  const pdf = await PDFDocument.load(await renderCvPdf(doc, leesCvAssets()));
   // Dit is met opzet onrealistisch: 5 functies × 4 bullets van elk drie regels
   // ís meer dan twee A4. Het harde plafond zit op de aantallen (kortCv), niet op
   // gemeten hoogte — vandaar 3 als vangnet, en de 2-A4-eis op een echt CV
@@ -72,27 +74,52 @@ const echt = {
 test("een vol maar normaal vakman-CV past op twee A4", async () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const doc = buildCvDoc(echt as any, settings as any, { email: "t@voorbeeld.nl", phone: "+31 6 12 34 56 78" } as any);
-  const pdf = await PDFDocument.load(await renderCvPdf(doc));
+  const pdf = await PDFDocument.load(await renderCvPdf(doc, leesCvAssets()));
   assert.ok(pdf.getPageCount() <= 2, `${pdf.getPageCount()} pagina's`);
   // Op naam: dan staan zijn eigen gegevens er apart bij, náást het Q4S-blok.
   assert.deepEqual(doc.candidateLines, ["t@voorbeeld.nl", "+31 6 12 34 56 78"]);
   assert.equal(doc.summaryLabel, "Over Jan");
 });
 
+const kort = {
+  ...echt,
+  experienceJson: JSON.stringify([
+    {
+      employer: "Noordkaap Staalbouw", role: "QA/QC Inspecteur", period: "2021 – heden", location: "Vlissingen",
+      bullets: [bullet, bullet, bullet],
+    },
+  ]),
+  certificatesJson: JSON.stringify([{ name: "VCA VOL", issuer: "Besacc-VCA", year: "geldig t/m 2029" }]),
+};
+
 test("een kort CV past op één A4", async () => {
-  const kort = {
-    ...echt,
-    experienceJson: JSON.stringify([
-      {
-        employer: "Noordkaap Staalbouw", role: "QA/QC Inspecteur", period: "2021 – heden", location: "Vlissingen",
-        bullets: [bullet, bullet, bullet],
-      },
-    ]),
-    certificatesJson: JSON.stringify([{ name: "VCA VOL", issuer: "Besacc-VCA", year: "geldig t/m 2029" }]),
-  };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const doc = buildCvDoc(kort as any, settings as any, null);
-  const pdf = await PDFDocument.load(await renderCvPdf(doc));
+  const pdf = await PDFDocument.load(await renderCvPdf(doc, leesCvAssets()));
   assert.equal(pdf.getPageCount(), 1);
   assert.equal(doc.earlierLine, null);
+});
+
+// De editor mag secties weglaten en omgooien (opties.volgorde). Hier alleen of
+// de renderer dat aankan; wélke volgorde geldig is, bewaakt cv-layout.ts.
+test("secties weglaten en omgooien levert nog steeds een PDF op", async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const doc = buildCvDoc(kort as any, settings as any, null);
+  const assets = leesCvAssets();
+
+  const alleen = await renderCvPdf(doc, assets, { volgorde: ["experience"] });
+  assert.equal((await PDFDocument.load(alleen)).getPageCount(), 1);
+
+  // Een lege volgorde is geen leeg CV maar de standaard — anders levert een
+  // oude link of een halve state een blanco vel op.
+  const leeg = await renderCvPdf(doc, assets, { volgorde: [] });
+  const standaard = await renderCvPdf(doc, assets);
+  assert.equal(leeg.length, standaard.length);
+
+  const omgekeerd = await renderCvPdf(doc, assets, {
+    volgorde: [...DEFAULT_SECTION_ORDER].reverse(),
+  });
+  assert.equal((await PDFDocument.load(omgekeerd)).getPageCount(), 1);
+  // Omgooien gooit niets weg: evenveel inhoud, andere volgorde.
+  assert.notEqual(Buffer.from(omgekeerd).toString("latin1"), Buffer.from(standaard).toString("latin1"));
 });

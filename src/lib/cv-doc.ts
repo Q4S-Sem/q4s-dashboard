@@ -1,6 +1,6 @@
 import type { CvProfile } from "@prisma/client";
 import type { CompanySettings } from "./settings";
-import { cvContactRegels, kortCv, overKop, type Ingekort } from "./cv-layout";
+import { cvContactRegels, eerdereRegel, kortCv, overKop, type Ingekort } from "./cv-layout";
 import {
   cvCertificateSchema,
   cvEducationSchema,
@@ -115,8 +115,19 @@ type CandidateContact = {
   linkedinUrl?: string | null;
 };
 
+/**
+ * Wat er van de bedrijfsinstellingen op het CV terechtkomt: de naam en de
+ * voetregel, verder niets. Bewust een smalle `Pick` en niet heel
+ * `CompanySettings`: de editor stuurt dit naar de browser, en daar hoort geen
+ * mailserver-wachtwoord tussen te kunnen glippen.
+ */
+export type CvAfzender = Pick<
+  CompanySettings,
+  "companyName" | "address" | "postalCode" | "city" | "kvkNumber" | "website"
+>;
+
 /** De voetregel: wie de afzender is, met adres en KvK — niet het 06-nummer. */
-function footer(settings: CompanySettings, companyName: string): string {
+function footer(settings: CvAfzender, companyName: string): string {
   const plaats = compact([settings.postalCode, settings.city]).join(" ");
   return compact([
     companyName,
@@ -128,6 +139,21 @@ function footer(settings: CompanySettings, companyName: string): string {
 }
 
 /**
+ * Het CV zoals het nú is: al ingekort en al bewerkt.
+ *
+ * Dit is wat de editor in de browser vasthoudt (`CvWerk` in cv-layout.ts). Let
+ * op: {@link cvDocVan} kort NIET nog een keer in. Dat is het hele punt — anders
+ * zou een functie die je in de editor net hebt teruggezet er bij het downloaden
+ * weer afvallen.
+ */
+export type CvDocBron = {
+  data: CvProfileData;
+  anonymize: boolean;
+  /** Functies die van het CV af zijn → worden de regel "Eerdere opdrachten". */
+  verborgen: readonly CvExperience[];
+};
+
+/**
  * Bouw het CV zoals het naar de opdrachtgever gaat.
  *
  * Bij `anonymize` (standaard aan, zie het CvProfile-model): achternaam → initiaal,
@@ -136,13 +162,14 @@ function footer(settings: CompanySettings, companyName: string): string {
  * het CV op naam staat. Zonder anonimiseren komen de eigen gegevens van de
  * kandidaat er als apart blokje bij, zodat er niets verloren gaat.
  */
-export function buildCvDoc(
-  profile: CvProfile,
-  settings: CompanySettings,
+export function cvDocVan(
+  bron: CvDocBron,
+  settings: CvAfzender,
   candidate?: CandidateContact | null,
 ): CvDoc {
-  const { data, eerdereOpdrachten } = kortCv(profileToData(profile));
-  const anon = profile.anonymize;
+  const { data } = bron;
+  const eerdereOpdrachten = eerdereRegel(bron.verborgen);
+  const anon = bron.anonymize;
 
   const clean = (s: string) => (anon ? scrubContacts(s) : s);
 
@@ -177,6 +204,19 @@ export function buildCvDoc(
     footerLine: footer(settings, companyName),
     anonymized: anon,
   };
+}
+
+/**
+ * Het opgeslagen profiel → het CV. De inkort-regels (zie `kortCv`) draaien hier
+ * één keer; wat eraf valt wordt de regel "Eerdere opdrachten".
+ */
+export function buildCvDoc(
+  profile: CvProfile,
+  settings: CvAfzender,
+  candidate?: CandidateContact | null,
+): CvDoc {
+  const { data, verborgen } = kortCv(profileToData(profile));
+  return cvDocVan({ data, verborgen, anonymize: profile.anonymize }, settings, candidate);
 }
 
 /** Wat er van het bron-CV af is gevallen — de editor zet het terug (T3). */

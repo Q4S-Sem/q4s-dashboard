@@ -1,7 +1,6 @@
-import fs from "node:fs";
-import path from "node:path";
 import fontkit from "@pdf-lib/fontkit";
 import { StandardFonts, type PDFDocument, type PDFFont } from "pdf-lib";
+import type { CvFontBytes } from "./cv-assets";
 
 /**
  * Lettertypen voor het Q4S-CV.
@@ -18,6 +17,10 @@ import { StandardFonts, type PDFDocument, type PDFFont } from "pdf-lib";
  * Ontbreken de bestanden (bv. handmatig verwijderd), dan valt alles terug op
  * Helvetica: het CV wordt dan lelijker en accenten sneuvelen, maar er rolt nog
  * steeds een document uit.
+ *
+ * DE BYTES KOMEN VAN BUITEN. Deze module leest zelf niets van schijf — dat doet
+ * `cv-assets-node.ts` op de server en `cv-pdf-browser.ts` in de browser. Zo kan
+ * de editor dezelfde renderer gebruiken als de PDF-route (zie cv-assets.ts).
  */
 
 export type CvFonts = {
@@ -28,28 +31,17 @@ export type CvFonts = {
   embedded: boolean;
 };
 
-const FONT_DIR = path.join(process.cwd(), "public", "fonts");
-
-function readFont(file: string): Buffer | null {
-  try {
-    return fs.readFileSync(path.join(FONT_DIR, file));
-  } catch {
-    return null;
-  }
-}
-
-export async function loadCvFonts(pdf: PDFDocument): Promise<CvFonts> {
-  const regularBytes = readFont("Inter-Regular.ttf");
-  const semiboldBytes = readFont("Inter-SemiBold.ttf");
-  const boldBytes = readFont("Inter-Bold.ttf");
-
-  if (regularBytes && semiboldBytes && boldBytes) {
+export async function embedCvFonts(
+  pdf: PDFDocument,
+  bytes: CvFontBytes | null,
+): Promise<CvFonts> {
+  if (bytes) {
     try {
       pdf.registerFontkit(fontkit);
       const [regular, semibold, bold] = await Promise.all([
-        pdf.embedFont(regularBytes, { subset: true }),
-        pdf.embedFont(semiboldBytes, { subset: true }),
-        pdf.embedFont(boldBytes, { subset: true }),
+        pdf.embedFont(bytes.regular, { subset: true }),
+        pdf.embedFont(bytes.semibold, { subset: true }),
+        pdf.embedFont(bytes.bold, { subset: true }),
       ]);
       return { regular, semibold, bold, embedded: true };
     } catch {
