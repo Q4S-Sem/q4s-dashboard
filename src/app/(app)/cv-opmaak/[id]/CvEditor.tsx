@@ -17,6 +17,7 @@ import {
   wisselSectie,
   type CvWerk,
 } from "@/lib/cv-layout";
+import { CV_PROEF_MELDING } from "@/lib/cv-proef";
 import { CvVel, SECTIE_LABELS } from "./CvVel";
 
 /**
@@ -47,7 +48,11 @@ const STAPPEN = 60;
 type Weergave = "vel" | "pdf";
 
 export type CvEditorProfiel = {
-  id: string;
+  /**
+   * Null = een net uitgelezen CV dat nergens staat (proefmodus, `/cv-opmaak/nieuw`).
+   * Dan zijn er ook geen "opgeslagen" PDF/Word-versies om naast te leggen.
+   */
+  id: string | null;
   bijgewerkt: string;
   bron: string | null;
   kandidaatId: string | null;
@@ -208,6 +213,8 @@ export function CvEditor({
   // --- scherm ---------------------------------------------------------------
 
   const naam = doc.displayName || "Kandidaat";
+  /** Een net uitgelezen CV: niet bewaard, dus ook geen opgeslagen versie ernaast. */
+  const proef = profiel.id === null;
 
   return (
     <div className="relative">
@@ -229,7 +236,9 @@ export function CvEditor({
               </Link>
             )}
             {profiel.bron && <span>· uit {profiel.bron}</span>}
-            <span>· bijgewerkt {formatDate(profiel.bijgewerkt)}</span>
+            <span>
+              · {proef ? "uitgelezen" : "bijgewerkt"} {formatDate(profiel.bijgewerkt)}
+            </span>
           </p>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
@@ -267,10 +276,18 @@ export function CvEditor({
       <div className="px-6 pb-3">
         <p className="flex items-start gap-2 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-          <span>
-            Je wijzigingen staan alleen in dit tabblad — het nieuwe dashboard (v2) slaat nog niets op.
-            “Goedkeuren &amp; PDF” werkt wél en geeft je precies dit CV als PDF.
-          </span>
+          {proef ? (
+            <span>
+              <strong className="font-semibold">{CV_PROEF_MELDING}.</strong> Dit CV is net uitgelezen en
+              staat alleen in dit tabblad: sluit je het, dan is het weg. Pas het aan en klik op
+              “Goedkeuren &amp; PDF” — dat is het eindresultaat.
+            </span>
+          ) : (
+            <span>
+              Je wijzigingen staan alleen in dit tabblad — het nieuwe dashboard (v2) slaat nog niets op.
+              “Goedkeuren &amp; PDF” werkt wél en geeft je precies dit CV als PDF.
+            </span>
+          )}
         </p>
         {fout && (
           <p className="mt-2 rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-[12.5px] text-red-900">{fout}</p>
@@ -360,7 +377,8 @@ function Rail({
 }: {
   werk: CvWerk;
   pas: (f: (w: CvWerk) => CvWerk) => void;
-  profielId: string;
+  /** Null bij een proef-CV: er is dan geen opgeslagen versie om te openen. */
+  profielId: string | null;
   fotoUrl: string | null;
   onPdf: () => void;
   bezig: boolean;
@@ -528,33 +546,46 @@ function Rail({
           <NogNiet title="Een CV op “goedgekeurd” zetten vraagt een statusveld in de database — dat komt bij livegang.">
             Goedgekeurd zetten
           </NogNiet>
-          <NogNiet title="Dit Q4S-CV-profiel verwijderen (het bron-CV blijft staan) — kan pas bij livegang, v2 is alleen-lezen.">
-            <Trash2 className="h-4 w-4" /> Verwijderen
-          </NogNiet>
+          {profielId && (
+            <NogNiet title="Dit Q4S-CV-profiel verwijderen (het bron-CV blijft staan) — kan pas bij livegang, v2 is alleen-lezen.">
+              <Trash2 className="h-4 w-4" /> Verwijderen
+            </NogNiet>
+          )}
         </div>
-        <p className="px-1 pt-2 text-[11.5px] text-ink-400">
-          <span className="inline-flex items-center gap-1">
-            <Lock className="h-3 w-3" /> De versies hieronder zijn de opgeslagen versie, zonder je wijzigingen.
-          </span>
-        </p>
-        <div className="mt-1.5 flex flex-wrap gap-1.5">
-          <a
-            href={`/cv-opmaak/${profielId}/pdf`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            PDF (opgeslagen)
-          </a>
-          <a
-            href={`/cv-opmaak/${profielId}/docx`}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: "outline", size: "sm" })}
-          >
-            <FileType2 className="h-4 w-4" /> Word
-          </a>
-        </div>
+        {profielId ? (
+          <>
+            <p className="px-1 pt-2 text-[11.5px] text-ink-400">
+              <span className="inline-flex items-center gap-1">
+                <Lock className="h-3 w-3" /> De versies hieronder zijn de opgeslagen versie, zonder je wijzigingen.
+              </span>
+            </p>
+            <div className="mt-1.5 flex flex-wrap gap-1.5">
+              <a
+                href={`/cv-opmaak/${profielId}/pdf`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                PDF (opgeslagen)
+              </a>
+              <a
+                href={`/cv-opmaak/${profielId}/docx`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className={buttonVariants({ variant: "outline", size: "sm" })}
+              >
+                <FileType2 className="h-4 w-4" /> Word
+              </a>
+            </div>
+          </>
+        ) : (
+          <p className="px-1 pt-2 text-[11.5px] text-ink-400">
+            <span className="inline-flex items-center gap-1.5">
+              <Lock className="mt-px h-3 w-3 shrink-0" />
+              Dit CV staat nergens opgeslagen — er is dus geen eerdere versie om naast te leggen.
+            </span>
+          </p>
+        )}
       </Blok>
     </aside>
   );

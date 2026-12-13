@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { isVisionConfigured, readyPersonalDataTextProvider } from "@/lib/ai";
+import { isVisionConfigured, readyCvTextRoute } from "@/lib/ai";
 import { anonymizeName } from "@/lib/cv-doc";
 import { parseSection, cvCertificateSchema, cvExperienceSchema } from "@/lib/cv-profile";
 import { isCvWeergave, type CvRij, type CvWeergave } from "@/lib/cv-layout";
@@ -8,6 +8,10 @@ import { CvOpmaak, type KandidaatBron } from "./CvOpmaak";
 /**
  * CV opmaak — ÉÉN pagina (eigenaar, 2026-12-13): bovenaan een CV erin zetten,
  * daaronder alles wat al is opgemaakt, in mappen.
+ *
+ * Uploaden werkt hier wél (eigenaar akkoord 2026-12-13): het CV wordt uitgelezen
+ * zonder iets te bewaren en opent in de editor op `/cv-opmaak/nieuw`. Zie
+ * src/lib/cv-proef.ts en src/app/api/cv-opmaak/uitlezen/route.ts.
  *
  * De oude twee pagina's (CV-generator + Inkomende CV's) zijn hierin opgegaan:
  * de binnengekomen CV's zijn geen eigen scherm meer maar een bron bij het
@@ -86,9 +90,11 @@ export default async function CvOpmaakPage({
     profielId: k.cvProfile?.id ?? null,
   }));
 
-  // Zonder AI-sleutel kan er sowieso niets uitgelezen worden; dat is iets anders
-  // dan de v2-schrijfblokkade en verdient dus een eigen melding.
-  const aiKlaar = isVisionConfigured() || readyPersonalDataTextProvider() !== null;
+  // Welke sleutels er zijn, bepaalt wat de uploadzone aankan: PDF/foto gaan via
+  // de vision-provider, Word (.docx) via de AVG-veilige tekstroute. Dit komt uit
+  // ai.ts/ai-keys.ts (.env óf de in het dashboard opgeslagen sleutel) — nooit uit
+  // een .env-bestand dat we zelf openen.
+  const sleutels = { vision: isVisionConfigured(), tekst: readyCvTextRoute() !== null };
 
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
@@ -96,8 +102,7 @@ export default async function CvOpmaakPage({
         rijen={rijen}
         bronnen={bronnen}
         nu={new Date().toISOString()}
-        aiKlaar={aiKlaar}
-        alleenPdf={!isVisionConfigured()}
+        sleutels={sleutels}
         beginMap={sp.map?.trim() || "alle"}
         beginZoek={sp.q?.trim() || ""}
         beginWeergave={isCvWeergave(sp.weergave) ? (sp.weergave as CvWeergave) : "alle"}

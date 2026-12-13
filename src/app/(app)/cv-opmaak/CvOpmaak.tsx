@@ -4,9 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  ArrowDown, ArrowRight, ArrowUp, Award, BriefcaseBusiness, CalendarClock, EyeOff, FileDown,
-  FileText, FileType2, Folder, Inbox, Lock, Mail, Pencil, Phone, Search, Trash2, Upload, UserRound,
-  Users,
+  AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Award, BriefcaseBusiness, CalendarClock, EyeOff,
+  FileDown, FileText, FileType2, Folder, Inbox, Loader2, Lock, Mail, Pencil, Phone, Search, Trash2,
+  Upload, UserRound, Users,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -20,16 +20,21 @@ import {
   CV_CONTACT, CV_WEERGAVEN, cvMappen, disciplineLabel, inMap, inWeergave, zoekTekst,
   type CvRij, type CvWeergave,
 } from "@/lib/cv-layout";
+import {
+  CV_PROEF_ACCEPT, CV_PROEF_MAX_MB, CV_PROEF_MELDING, CV_PROEF_SLEUTEL, CV_PROEF_UITLEZEN_PAD,
+  CV_PROEF_VELD, proefGrootteFout, proefSleutelWaarschuwing, type AiSleutels,
+} from "@/lib/cv-proef";
 
 /**
  * De pagina "CV opmaak": bovenaan een CV erin zetten, daaronder alles wat al is
  * opgemaakt — links in mappen, rechts als lijst met snel-paneel.
  *
- * WAT HIER NIET KAN (v2 is alleen-lezen, zie ALLEEN_LEZEN in src/proxy.ts): een
- * CV uitlezen schrijft een CvProfile in de database, en elke POST wordt door de
- * proxy met een 403 beantwoord. De uploadzone en de kandidaat-kiezer staan er
- * dus wél (dit ís de pagina), maar dood — met uitleg waarom. Downloaden,
- * bekijken en bewerken zijn GET en werken gewoon.
+ * UPLOADEN WERKT, OPSLAAN NIET (eigenaar akkoord 2026-12-13). v2 is alleen-lezen
+ * (zie ALLEEN_LEZEN in src/proxy.ts), met één uitzondering: POST
+ * /api/cv-opmaak/uitlezen leest een geüpload CV in het geheugen uit en geeft het
+ * terug. Het resultaat gaat naar sessionStorage en opent in de editor
+ * (`/cv-opmaak/nieuw`) — niet naar de database. Een CV uit een bestaand dossier
+ * opmaken zou wél een profiel opslaan en blijft daarom dicht.
  */
 
 /** Een kandidaat met een CV in het dossier: bron voor een nieuw Q4S-CV. */
@@ -62,8 +67,7 @@ export function CvOpmaak({
   rijen,
   bronnen,
   nu: nuIso,
-  aiKlaar,
-  alleenPdf,
+  sleutels,
   beginMap,
   beginZoek,
   beginWeergave,
@@ -71,10 +75,8 @@ export function CvOpmaak({
   rijen: CvRij[];
   bronnen: KandidaatBron[];
   nu: string;
-  /** Is er überhaupt een AI-sleutel om CV's mee uit te lezen? */
-  aiKlaar: boolean;
-  /** Geen vision-sleutel: dan kunnen alleen Word-bestanden uitgelezen worden. */
-  alleenPdf: boolean;
+  /** Welke AI-sleutels er zijn — bepaalt wat de uploadzone kan uitlezen. */
+  sleutels: AiSleutels;
   beginMap: string;
   beginZoek: string;
   beginWeergave: CvWeergave;
@@ -147,7 +149,7 @@ export function CvOpmaak({
 
       {/* Het begin van de pagina: een CV erin zetten. */}
       <div className="px-6 pb-4">
-        <Uploadzone bronnen={bronnen} aiKlaar={aiKlaar} alleenPdf={alleenPdf} />
+        <Uploadzone bronnen={bronnen} sleutels={sleutels} />
       </div>
 
       {/* Werkbalk */}
@@ -277,22 +279,60 @@ export function CvOpmaak({
 // ---------------------------------------------------------------------------
 
 /**
- * De uploadzone plus de kandidaat-kiezer. Allebei dood in v2 (schrijven), maar
- * wél in beeld: dit is waar de pagina over gaat, en een lege pagina met alleen
- * een lijst vertelt niet wat je hier doet.
+ * De uploadzone plus de kandidaat-kiezer.
+ *
+ * De zone werkt: het bestand gaat naar POST /api/cv-opmaak/uitlezen, het
+ * antwoord (het CV-JSON) gaat in sessionStorage en de editor opent op
+ * `/cv-opmaak/nieuw`. Niets ervan wordt bewaard — vandaar de proefmodus-regel
+ * eronder. De kandidaat-kiezer blijft dicht: die weg slaat wél een profiel op.
  */
-function Uploadzone({
-  bronnen,
-  aiKlaar,
-  alleenPdf,
-}: {
-  bronnen: KandidaatBron[];
-  aiKlaar: boolean;
-  alleenPdf: boolean;
-}) {
+function Uploadzone({ bronnen, sleutels }: { bronnen: KandidaatBron[]; sleutels: AiSleutels }) {
+  const router = useRouter();
   const [alleenBinnen, setAlleenBinnen] = useState(false);
   const [zoek, setZoek] = useState("");
+  const [bezig, setBezig] = useState(false);
+  const [sleep, setSleep] = useState(false);
+  const [fout, setFout] = useState<string | null>(null);
   const term = zoek.trim().toLowerCase();
+
+  const waarschuwing = proefSleutelWaarschuwing(sleutels);
+  /** Zonder énige sleutel valt er niets uit te lezen; dan is de zone dood. */
+  const kan = sleutels.vision || sleutels.tekst;
+
+  async function uitlezen(bestand: File) {
+    const teGroot = proefGrootteFout(bestand.size);
+    if (teGroot) {
+      setFout(teGroot);
+      return;
+    }
+    setBezig(true);
+    setFout(null);
+    try {
+      const body = new FormData();
+      body.append(CV_PROEF_VELD, bestand);
+      const res = await fetch(CV_PROEF_UITLEZEN_PAD, { method: "POST", body });
+      if (res.status === 401) {
+        setFout("Je bent niet (meer) ingelogd. Log opnieuw in en probeer het nog een keer.");
+        return;
+      }
+      const antwoord: unknown = await res.json().catch(() => null);
+      const json = antwoord as { ok?: boolean; fout?: string; cv?: unknown; bron?: string; uitgelezen?: string } | null;
+      if (!res.ok || !json?.ok || !json.cv) {
+        setFout(json?.fout ?? "Het CV kon niet uitgelezen worden. Probeer het opnieuw.");
+        return;
+      }
+      // Het uitgelezen CV gaat naar dit ene tabblad en nergens anders heen.
+      window.sessionStorage.setItem(
+        CV_PROEF_SLEUTEL,
+        JSON.stringify({ cv: json.cv, bron: json.bron ?? bestand.name, uitgelezen: json.uitgelezen }),
+      );
+      router.push("/cv-opmaak/nieuw");
+    } catch {
+      setFout("Geen verbinding met de server. Controleer je netwerk en probeer het opnieuw.");
+    } finally {
+      setBezig(false);
+    }
+  }
 
   const gevonden = useMemo(() => {
     const basis = bronnen.filter((b) => !alleenBinnen || b.binnengekomen);
@@ -306,23 +346,93 @@ function Uploadzone({
 
   return (
     <div className="grid gap-3 rounded-[12px] border border-ink-200 bg-white p-3 lg:grid-cols-[minmax(0,1fr)_340px]">
-      {/* De zone zelf: groot, rustig, en in v2 bewust dood. */}
-      <div
-        aria-disabled="true"
-        title="Een CV uitlezen slaat een profiel op in de database. Het nieuwe dashboard (v2) is nog alleen-lezen, dus dit kan pas bij livegang."
-        className="flex cursor-not-allowed flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed border-ink-200 bg-ink-50/60 px-6 py-9 text-center"
-      >
-        <span className="grid h-11 w-11 place-items-center rounded-[12px] bg-white text-ink-400 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--color-ink-200)]">
-          <Upload className="h-5 w-5" />
-        </span>
-        <p className="text-[14px] font-semibold text-ink-700">Sleep een CV hierheen</p>
-        <p className="max-w-[46ch] text-[12.5px] text-ink-400">
-          PDF, Word (.docx) of een foto/scan · max 15 MB. Q4S maakt er een eigen CV van: kort, met een
-          profieltekst bovenaan en {CV_CONTACT.naam} als contactpersoon.
-        </p>
-        <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11.5px] font-semibold text-amber-800">
-          <Lock className="h-3 w-3" /> Uitlezen kan pas bij livegang (v2 is alleen-lezen)
-        </span>
+      {/* De zone zelf: slepen of klikken. Het bestandsveld zit erin, zodat
+          klikken, Tab en Enter allemaal hetzelfde doen.
+
+          Bewust niet <Dropzone> (components/ui/dropzone.tsx): die vult een
+          verborgen veld voor een <form> met een eigen verzendknop, en heeft de
+          oude gestreepte vormgeving. Hier gaat het bestand meteen weg en moet
+          de zone in de nieuwe stijl van deze pagina passen. */}
+      <div className="min-w-0">
+        <label
+          onDragOver={(e) => {
+            if (!kan || bezig) return;
+            e.preventDefault();
+            setSleep(true);
+          }}
+          onDragLeave={() => setSleep(false)}
+          onDrop={(e) => {
+            e.preventDefault();
+            setSleep(false);
+            if (!kan || bezig) return;
+            const bestand = e.dataTransfer.files?.[0];
+            if (bestand) void uitlezen(bestand);
+          }}
+          className={cn(
+            "flex flex-col items-center justify-center gap-2 rounded-[10px] border-2 border-dashed px-6 py-9 text-center transition-colors",
+            !kan
+              ? "cursor-not-allowed border-ink-200 bg-ink-50/60"
+              : bezig
+                ? "cursor-wait border-ink-300 bg-ink-50"
+                : sleep
+                  ? "cursor-copy border-brand-600 bg-brand-50"
+                  : "cursor-pointer border-ink-200 bg-ink-50/60 hover:border-ink-400 hover:bg-ink-50",
+          )}
+        >
+          <input
+            type="file"
+            accept={CV_PROEF_ACCEPT}
+            disabled={!kan || bezig}
+            onChange={(e) => {
+              const bestand = e.target.files?.[0];
+              // Leegmaken, anders doet hetzelfde bestand opnieuw kiezen niets.
+              e.target.value = "";
+              if (bestand) void uitlezen(bestand);
+            }}
+            className="sr-only"
+          />
+          <span className="grid h-11 w-11 place-items-center rounded-[12px] bg-white text-ink-400 shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--color-ink-200)]">
+            {bezig ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
+          </span>
+          <p className="text-[14px] font-semibold text-ink-700">
+            {bezig ? "Het CV wordt uitgelezen…" : "Sleep een CV hierheen"}
+          </p>
+          <p className="max-w-[46ch] text-[12.5px] text-ink-400">
+            {bezig ? (
+              "De AI leest het hele CV; dat duurt meestal tien tot dertig seconden. Blijf even op deze pagina."
+            ) : (
+              <>
+                PDF, Word (.docx) of een foto/scan · max {CV_PROEF_MAX_MB} MB. Q4S maakt er een eigen CV
+                van: kort, met een profieltekst bovenaan en {CV_CONTACT.naam} als contactpersoon.
+              </>
+            )}
+          </p>
+          {!bezig && kan && (
+            <span className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-[11.5px] font-semibold text-amber-800">
+              <Lock className="h-3 w-3" /> {CV_PROEF_MELDING}
+            </span>
+          )}
+        </label>
+        {fout && (
+          <p
+            role="alert"
+            className="mt-2 flex items-start gap-2 rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-[12.5px] text-red-900"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{fout}</span>
+          </p>
+        )}
+        {waarschuwing && (
+          <p className="mt-2 flex items-start gap-2 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              {waarschuwing}{" "}
+              <Link href="/gebruikers/api-sleutels" className="font-semibold underline underline-offset-2">
+                API-sleutels
+              </Link>
+            </span>
+          </p>
+        )}
       </div>
 
       {/* Of: een CV dat al in een dossier zit. */}
@@ -379,7 +489,7 @@ function Uploadzone({
               ) : (
                 <span
                   aria-disabled="true"
-                  title="Het CV uitlezen slaat een profiel op — dat kan pas bij livegang (v2 is alleen-lezen)."
+                  title="Een CV uit het dossier opmaken slaat een profiel op bij de kandidaat — dat kan pas bij livegang (v2 is alleen-lezen). Sleep het CV hiernaast in de uploadzone om het nu al te proberen."
                   className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-40")}
                 >
                   Opmaken
@@ -393,16 +503,6 @@ function Uploadzone({
             </li>
           )}
         </ul>
-        {!aiKlaar && (
-          <p className="border-t border-ink-100 px-3 py-2 text-[11.5px] text-amber-800">
-            Er is nog geen AI-sleutel ingesteld, dus CV&apos;s kunnen niet uitgelezen worden.
-          </p>
-        )}
-        {aiKlaar && alleenPdf && (
-          <p className="border-t border-ink-100 px-3 py-2 text-[11.5px] text-ink-400">
-            Zonder Gemini- of Anthropic-sleutel kunnen alleen Word-bestanden (.docx) uitgelezen worden.
-          </p>
-        )}
         {/* De binnengekomen CV's zelf (mailbox cv@q4s.nl, EU-archief) en een
             stapel in één keer inlezen: geen eigen menu-item meer, wel hiervandaan. */}
         <div className="flex items-center gap-3 border-t border-ink-100 px-3 py-2 text-[11.5px]">
