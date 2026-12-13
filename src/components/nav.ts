@@ -153,8 +153,8 @@ const HUB_LIST: NavHub[] = [
     illustration: "contract",
     items: [
       // Volgorde zoals je ermee werkt: eerst de mappen met alles, dan opstellen.
-      { href: "/contracten", label: "Contracten", icon: FileSignature, exact: true },
       { href: "/contracten/nieuw", label: "Nieuw contract", icon: Plus },
+      { href: "/contracten", label: "Contracten", icon: FileSignature, exact: true },
       { href: "/contracten/blanco", label: "Blanco", icon: FileText },
     ],
   },
