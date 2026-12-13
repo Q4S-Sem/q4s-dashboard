@@ -90,7 +90,12 @@ export async function POST(req: Request) {
     // CvExtractError draagt een melding die de recruiter mag zien (welk formaat,
     // welke sleutel); al het andere is een storing en blijft een algemene tekst.
     if (cause instanceof CvExtractError) return fout(cause.message, 422);
-    console.error("CV-proefuitlezing mislukt", cause);
+    // Alleen de melding in het logboek, niet het hele antwoord van de provider:
+    // daar kan CV-tekst in zitten en die hoort nergens bewaard te worden.
+    console.error(
+      "CV-proefuitlezing mislukt:",
+      cause instanceof Error ? cause.message : "onbekende fout",
+    );
     return fout("Het CV kon niet uitgelezen worden. Probeer het opnieuw.", 502);
   }
 }
