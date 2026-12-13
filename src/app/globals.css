@@ -337,6 +337,8 @@ input[type="number"] {
     border: 0 !important;
     border-radius: 0 !important;
     min-height: 0 !important;
+    height: auto !important;
+    overflow: visible !important;
   }
   .no-print {
     display: none !important;

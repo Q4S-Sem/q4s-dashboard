@@ -369,8 +369,9 @@ export function AppShell({
           </Link>
         </aside>
 
-        <div className="q4s-paneel-wrap min-w-0 min-[900px]:py-2.5 min-[900px]:pr-2.5">
-          <div className="q4s-paneel min-h-screen bg-white min-[900px]:min-h-[calc(100vh-20px)] min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-ink-200">
+        {/* ≥900px: het paneel staat vast en scrolt zelf, zodat de rand en de kop niet meebewegen (eigenaar). */}
+        <div className="q4s-paneel-wrap min-w-0 min-[900px]:h-screen min-[900px]:py-2.5 min-[900px]:pr-2.5">
+          <div data-scroll-paneel className="q4s-paneel min-h-screen bg-white min-[900px]:h-full min-[900px]:min-h-0 min-[900px]:overflow-y-auto min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-ink-200">
             <header className="no-print sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-ink-100 bg-white px-3 sm:gap-3 sm:px-5 min-[900px]:rounded-t-xl">
               <div className="min-[900px]:hidden">
                 <AppKiezer hub={hub} hubs={hubs} />

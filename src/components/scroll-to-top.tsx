@@ -24,6 +24,8 @@ export function ScrollToTop() {
       window.history.scrollRestoration = "manual";
     }
     window.scrollTo(0, 0);
+    // Binnen een app scrolt het paneel zelf (app-shell, ≥900px).
+    document.querySelector("[data-scroll-paneel]")?.scrollTo(0, 0);
   }, [pathname]);
 
   return null;
