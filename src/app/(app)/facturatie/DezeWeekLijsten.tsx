@@ -1,5 +1,5 @@
 import * as React from "react";
-import { FileText, Landmark, Mail, PencilLine, Receipt, Send, Upload, BellRing } from "lucide-react";
+import { ChevronDown, FileText, Landmark, Mail, PencilLine, Receipt, Send, Upload, BellRing } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -101,20 +101,26 @@ export function LijstBinnen({ rijen, echt }: { rijen: InleverRij[]; echt: boolea
 
 // --- 2. Controleren: de lijst "Afwijkingen" ---------------------------------
 
-/** Eén afwijking als regel: ✗ bij een fout, ! bij een opmerking. */
+/** ✗ bij een fout, ! bij een opmerking. */
+function Ernst({ fout }: { fout: boolean }) {
+  return (
+    <span
+      aria-hidden
+      className={cn(
+        "mt-[3px] grid h-[15px] w-[15px] shrink-0 place-items-center rounded-sm text-[10px] font-bold text-white",
+        fout ? "bg-red-600" : "bg-amber-500",
+      )}
+    >
+      {fout ? "✗" : "!"}
+    </span>
+  );
+}
+
+/** Eén afwijking als regel, met de uitleg eronder. */
 function AfwijkingRegel({ a }: { a: Afwijking }) {
-  const fout = a.ernst === "fout";
   return (
     <li className="flex items-start gap-2">
-      <span
-        aria-hidden
-        className={cn(
-          "mt-[3px] grid h-[15px] w-[15px] shrink-0 place-items-center rounded-sm text-[10px] font-bold text-white",
-          fout ? "bg-red-600" : "bg-amber-500",
-        )}
-      >
-        {fout ? "✗" : "!"}
-      </span>
+      <Ernst fout={a.ernst === "fout"} />
       <span className="min-w-0">
         <span className="block text-[13px] text-ink-800">{a.tekst}</span>
         {a.uitleg && <span className="block text-xs leading-snug text-ink-500">{a.uitleg}</span>}
@@ -172,16 +178,29 @@ export function LijstControleren({
                 <TD>
                   <Persoon naam={r.naam} sub={[r.klantNaam, r.locatie].filter(Boolean).join(" · ")} />
                 </TD>
-                <TD className="max-w-[30rem] whitespace-normal">
+                <TD className="max-w-[30rem] whitespace-normal text-left">
                   {r.afwijkingen.length > 0 ? (
-                    <ul className="space-y-1.5">
-                      {r.afwijkingen.slice(0, 4).map((a) => (
-                        <AfwijkingRegel key={a.id} a={a} />
-                      ))}
-                      {r.afwijkingen.length > 4 && (
-                        <li className="text-xs text-ink-400">+{r.afwijkingen.length - 4} meer op de weekpagina</li>
-                      )}
-                    </ul>
+                    // Dicht = één regel (eigenaar: anders worden de balken te lang);
+                    // klik om alles met uitleg te zien. Native <details>, geen JS.
+                    <details className="group">
+                      <summary className="flex cursor-pointer list-none items-start gap-2 rounded-md py-0.5 hover:text-ink-900 [&::-webkit-details-marker]:hidden">
+                        <Ernst fout={r.afwijkingen.some((a) => a.ernst === "fout")} />
+                        <span className="min-w-0 flex-1 truncate text-[13px] text-ink-800 group-open:font-semibold">
+                          {r.afwijkingen[0].tekst}
+                        </span>
+                        {r.afwijkingen.length > 1 && (
+                          <span className="shrink-0 rounded-full bg-ink-100 px-1.5 text-[11px] font-semibold tabular-nums text-ink-600">
+                            +{r.afwijkingen.length - 1}
+                          </span>
+                        )}
+                        <ChevronDown className="mt-0.5 h-3.5 w-3.5 shrink-0 text-ink-400 transition-transform group-open:rotate-180" />
+                      </summary>
+                      <ul className="mt-2 space-y-1.5 border-l-2 border-ink-100 pl-3">
+                        {r.afwijkingen.map((a) => (
+                          <AfwijkingRegel key={a.id} a={a} />
+                        ))}
+                      </ul>
+                    </details>
                   ) : (
                     <span className="text-[13px] text-ink-500">{afwijkingSamenvatting(r.afwijkingen)}</span>
                   )}
