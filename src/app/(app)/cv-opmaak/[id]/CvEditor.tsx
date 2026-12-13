@@ -130,7 +130,10 @@ export function CvEditor({
 
   // --- de PDF ---------------------------------------------------------------
 
+  /** De downloadknop is bezig … */
   const [bezig, setBezig] = React.useState(false);
+  /** … en los daarvan wordt het voorbeeld ververst; die twee lopen door elkaar. */
+  const [voorbeeldBezig, setVoorbeeldBezig] = React.useState(false);
   const [fout, setFout] = React.useState<string | null>(null);
   const [voorbeeld, setVoorbeeld] = React.useState<{ url: string; paginas: number } | null>(null);
 
@@ -167,27 +170,40 @@ export function CvEditor({
   // Het echte voorbeeld: de PDF zelf, opnieuw gemaakt zodra je iets wijzigt.
   // Alleen als je dat tabblad open hebt staan — anders maak je bij elke
   // toetsaanslag een document dat niemand bekijkt.
+  //
+  // De vorige blob wordt pas vrijgegeven als de nieuwe klaar is: anders kijk je
+  // tussendoor naar een leeg kader.
+  const laatsteUrl = React.useRef<string | null>(null);
   React.useEffect(() => {
     if (weergave !== "pdf") return;
     let weg = false;
-    let url: string | null = null;
-    setBezig(true);
+    setVoorbeeldBezig(true);
     maakPdf()
       .then(async (bytes) => {
-        if (weg) return;
-        url = URL.createObjectURL(pdfBlob(bytes));
         const { PDFDocument } = await import("pdf-lib");
         const paginas = (await PDFDocument.load(bytes)).getPageCount();
         if (weg) return;
+        const url = URL.createObjectURL(pdfBlob(bytes));
+        if (laatsteUrl.current) URL.revokeObjectURL(laatsteUrl.current);
+        laatsteUrl.current = url;
         setVoorbeeld({ url, paginas });
       })
       .catch(() => setFout("Het voorbeeld kon niet gemaakt worden."))
-      .finally(() => !weg && setBezig(false));
+      .finally(() => {
+        if (!weg) setVoorbeeldBezig(false);
+      });
     return () => {
       weg = true;
-      if (url) URL.revokeObjectURL(url);
     };
   }, [weergave, maakPdf]);
+
+  // De laatste blob opruimen als je de editor verlaat.
+  React.useEffect(
+    () => () => {
+      if (laatsteUrl.current) URL.revokeObjectURL(laatsteUrl.current);
+    },
+    [],
+  );
 
   // --- scherm ---------------------------------------------------------------
 
@@ -281,10 +297,11 @@ export function CvEditor({
                 </button>
               ))}
             </div>
-            <p className="text-[11.5px] text-ink-400">
+            <p className="flex items-center gap-1.5 text-[11.5px] text-ink-400">
               {weergave === "vel"
                 ? "Het vel is op ware grootte (A4). De stippellijn is een indicatie van de paginagrens."
                 : `Dit is het document zelf${voorbeeld ? ` — ${voorbeeld.paginas} pagina${voorbeeld.paginas === 1 ? "" : "'s"}` : ""}.`}
+              {voorbeeldBezig && weergave === "pdf" && <Loader2 className="h-3 w-3 animate-spin" />}
             </p>
           </div>
 
