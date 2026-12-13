@@ -1,5 +1,6 @@
 import { db } from "./db";
 import { estimateCostUsd } from "./ai-pricing";
+import { aiUsageLogUit } from "./ai-usage-scope";
 
 // Beheer van AI-API-sleutels vanuit de Instellingen-hub + registratie van
 // tokenverbruik. Sleutels staan in de DB (model AiKey) en worden bij het
@@ -236,6 +237,10 @@ export async function recordAiUsage(u: {
   promptTokens?: number;
   completionTokens?: number;
 }): Promise<void> {
+  // Proefmodus: de aanroeper draait binnen zonderAiUsageLog() en mag niets in de
+  // database achterlaten — ook geen verbruiksregel. Buiten die scope verandert er
+  // niets (zie ai-usage-scope.ts).
+  if (aiUsageLogUit()) return;
   try {
     const promptTokens = Math.max(0, Math.round(u.promptTokens ?? 0));
     const completionTokens = Math.max(0, Math.round(u.completionTokens ?? 0));
