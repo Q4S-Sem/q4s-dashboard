@@ -210,10 +210,10 @@ export function Tijdlijn({ items }: { items: TijdlijnItem[] }) {
 export function Eigenschap({ icoon, label, children }: { icoon: React.ReactNode; label: string; children: React.ReactNode }) {
   const leeg = children === null || children === undefined || children === "";
   return (
-    <div className="-mx-1.5 grid min-h-8 grid-cols-[118px_minmax(0,1fr)] items-center rounded-md px-1.5 hover:bg-ink-100/60">
-      <span className="flex items-center gap-2 text-[12.5px] text-ink-500 [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:text-ink-400">
+    <div className="-mx-1.5 grid min-h-8 grid-cols-[150px_minmax(0,1fr)] items-center gap-3 rounded-md px-1.5 hover:bg-ink-100/60">
+      <span className="flex min-w-0 items-center gap-2 text-[12.5px] text-ink-500 [&_svg]:h-3.5 [&_svg]:w-3.5 [&_svg]:shrink-0 [&_svg]:text-ink-400">
         {icoon}
-        {label}
+        <span className="truncate" title={label}>{label}</span>
       </span>
       <span className={cn("truncate text-[13px]", leeg ? "text-ink-400" : "font-semibold text-ink-900")}>{leeg ? "—" : children}</span>
     </div>

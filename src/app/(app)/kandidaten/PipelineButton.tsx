@@ -12,6 +12,7 @@ import { emptyFormState, type FormState } from "@/lib/form";
 
 export type PipelineClient = { id: string; name: string };
 export type PipelineVacancy = { id: string; title: string; company: string | null };
+export type PipelineCandidate = { id: string; name: string };
 
 /**
  * "In pipeline zetten" — zet een kandidaat uit de talentpool in de deal-pipeline.
@@ -27,12 +28,20 @@ export function PipelineButton({
   vacancies,
   alleenIcoon = false,
   className,
+  candidates,
+  spoor,
+  label,
 }: {
+  /** Zonder vaste kandidaat (vanaf het bord): kies uit de talentpool of typ een nieuwe naam. */
+  candidates?: PipelineCandidate[];
+  spoor?: "PROJECT" | "VAST";
+  /** Tekst op de knop (standaard "Pipeline"). */
+  label?: string;
   /** Alleen het pipeline-icoon (rustige lijst). */
   alleenIcoon?: boolean;
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
-  candidateId: string;
-  candidateName: string;
+  candidateId?: string;
+  candidateName?: string;
   clients: PipelineClient[];
   vacancies: PipelineVacancy[];
   /** Maat/kleur van de icoonknop bijstellen, bv. om in een rij-actiecel te passen. */
@@ -42,6 +51,15 @@ export function PipelineButton({
   const [mounted, setMounted] = useState(false);
   const [company, setCompany] = useState("");
   const [vacancyId, setVacancyId] = useState("");
+  const [kandidaat, setKandidaat] = useState("");
+  const kiezen = !candidateId;
+  // Getypte naam die precies in de talentpool staat → die kandidaat; anders een nieuwe naam.
+  const gekozenId = useMemo(
+    () => candidates?.find((c) => c.name.toLowerCase() === kandidaat.trim().toLowerCase())?.id ?? "",
+    [candidates, kandidaat],
+  );
+  const candidateNames = useMemo(() => (candidates ?? []).map((c) => c.name), [candidates]);
+  const wie = candidateName ?? "een kandidaat";
   const [state, formAction, pending] = useActionState(action, emptyFormState);
 
   useEffect(() => setMounted(true), []);
@@ -76,8 +94,8 @@ export function PipelineButton({
       <button
         type="button"
         onClick={() => setOpen(true)}
-        title={`${candidateName} in de pipeline zetten`}
-        aria-label={`${candidateName} in de pipeline zetten`}
+        title={`${wie} in de pipeline zetten`}
+        aria-label={`${wie} in de pipeline zetten`}
         className={
           alleenIcoon
             ? cn(
@@ -88,7 +106,7 @@ export function PipelineButton({
         }
       >
         <Kanban className="h-4 w-4" />
-        {!alleenIcoon && "Pipeline"}
+        {!alleenIcoon && (label ?? "Pipeline")}
       </button>
 
       {mounted &&
@@ -109,7 +127,13 @@ export function PipelineButton({
                 <div>
                   <h2 className="text-base font-semibold text-ink-900">In de pipeline zetten</h2>
                   <p className="mt-1 text-sm text-ink-500">
-                    Kies het bedrijf en de vacature voor <span className="font-medium text-ink-700">{candidateName}</span>.
+                    {kiezen ? (
+                      "Kies iemand uit de talentpool of typ zelf een naam, en kies het bedrijf en de vacature."
+                    ) : (
+                      <>
+                        Kies het bedrijf en de vacature voor <span className="font-medium text-ink-700">{candidateName}</span>.
+                      </>
+                    )}{" "}
                     Hij komt als Lead in de pipeline.
                   </p>
                 </div>
@@ -124,7 +148,34 @@ export function PipelineButton({
               </div>
 
               <form action={formAction} className="space-y-4 px-6 py-5">
-                <input type="hidden" name="candidateId" value={candidateId} />
+                <input type="hidden" name="candidateId" value={candidateId ?? gekozenId} />
+                {kiezen && <input type="hidden" name="newName" value={gekozenId ? "" : kandidaat.trim()} />}
+                {spoor && <input type="hidden" name="spoor" value={spoor} />}
+
+                {kiezen && (
+                  <Field
+                    label="Kandidaat"
+                    htmlFor="kandidaat"
+                    required
+                    hint={
+                      !kandidaat.trim()
+                        ? "Typ om te zoeken in de talentpool."
+                        : gekozenId
+                          ? "Uit de talentpool."
+                          : "Nieuwe naam — wordt als kandidaat aangemaakt."
+                    }
+                    error={state.fieldErrors?.newName}
+                  >
+                    <TextCombobox
+                      id="kandidaat"
+                      name="kandidaatZoek"
+                      options={candidateNames}
+                      required
+                      placeholder="Naam uit de talentpool of een nieuwe naam"
+                      onChange={setKandidaat}
+                    />
+                  </Field>
+                )}
                 <input type="hidden" name="clientId" value={clientId} />
 
                 {state.error && (

@@ -70,6 +70,7 @@ function Blok({
   aantal,
   link,
   rechts,
+  className,
   children,
 }: {
   titel: string;
@@ -77,11 +78,12 @@ function Blok({
   link?: { href: string; label: string };
   /** Kleine grijze regel rechts in de kop. */
   rechts?: string;
+  className?: string;
   children: React.ReactNode;
 }) {
   return (
-    <section className="min-w-0 overflow-hidden rounded-[10px] border border-ink-200 bg-white">
-      <header className="flex h-11 items-center gap-2 border-b border-ink-200 px-4">
+    <section className={cn("min-w-0 overflow-hidden rounded-[10px] border border-ink-200 bg-white", className)}>
+      <header className="flex h-11 shrink-0 items-center gap-2 border-b border-ink-200 px-4">
         <h2 className="text-[14px] font-bold text-ink-900">
           {titel} {aantal !== undefined && <span className="font-semibold text-ink-400">{aantal}</span>}
         </h2>
@@ -257,19 +259,21 @@ export default async function OverzichtPage() {
       </div>
 
       <div className="grid gap-5 px-6 pb-6 xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        {/* 2. Nu doen */}
-        <Blok titel="Nu doen" aantal={taken.length} rechts="urgentste bovenaan">
+        {/* 2. Nu doen — op xl precies even hoog als de rechterkolom (eigenaar): het
+            blok hangt absoluut in zijn gridcel en de lijst scrolt erbinnen. */}
+        <div className="relative min-w-0 xl:min-h-[420px]">
+        <Blok titel="Nu doen" aantal={taken.length} rechts="urgentste bovenaan" className="flex flex-col xl:absolute xl:inset-0">
           {taken.length === 0 ? (
             <Leeg>Niets blijft liggen: geen cv dat te lang wacht, geen stille kaart, geen vacature zonder kandidaat.</Leeg>
           ) : (
             <>
-              <ul className="divide-y divide-ink-100">
+              <ul className="min-h-0 flex-1 divide-y divide-ink-100 overflow-y-auto">
                 {taken.slice(0, NU_DOEN_RIJEN).map((t) => (
                   <Taak key={t.id} t={t} />
                 ))}
               </ul>
               {taken.length > NU_DOEN_RIJEN && (
-                <p className="border-t border-ink-100 px-4 py-2.5 text-[12.5px] text-ink-500">
+                <p className="shrink-0 border-t border-ink-100 px-4 py-2.5 text-[12.5px] text-ink-500">
                   Nog {taken.length - NU_DOEN_RIJEN} regels verder in de lijst —{" "}
                   <Link href="/kandidaten" className="font-semibold text-ink-700 underline hover:text-ink-900">
                     begin bij Beoordelen
@@ -280,6 +284,7 @@ export default async function OverzichtPage() {
             </>
           )}
         </Blok>
+        </div>
 
         <div className="min-w-0 space-y-5">
           {/* 3. Pipeline per fase + doorlooptijd */}

@@ -1,5 +1,8 @@
 import Link from "next/link";
 import { Archive } from "lucide-react";
+import { db } from "@/lib/db";
+import { PipelineButton } from "../kandidaten/PipelineButton";
+import { createDealFromCandidate } from "./deals/actions";
 import { SPOOR, type Spoor } from "@/lib/spoor";
 import { PageHeader } from "@/components/ui/page-header";
 import {
@@ -21,7 +24,22 @@ export async function PipelineBord({ spoor, vacature }: { spoor: Spoor; vacature
   const settings = await getCrmSettings(recruiterId);
 
   // Eén gedeelde pipeline per spoor: iedereen ziet alle deals (scope = "all").
-  const board = await getBoardData({ recruiterId, scope: "all", visibleStages: settings.visibleStages, onlyWithCandidate: true, spoor });
+  const [board, clients, vacancies, pool] = await Promise.all([
+    getBoardData({ recruiterId, scope: "all", visibleStages: settings.visibleStages, onlyWithCandidate: true, spoor }),
+    db.client.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
+    db.vacancy.findMany({
+      where: { status: { not: "CONCEPT" } },
+      orderBy: { createdAt: "desc" },
+      take: 200,
+      select: { id: true, title: true, companyName: true },
+    }),
+    // De talentpool van dit spoor (zonder "niet meer inzetbaar") om uit te kiezen.
+    db.candidate.findMany({
+      where: { spoor, rating: { not: "NIET_MEER" } },
+      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
+      select: { id: true, firstName: true, lastName: true },
+    }),
+  ]);
 
   const openCount = board.cards.length;
   // Per vacature: zie in één oogopslag wie er op welke vacature loopt.
@@ -84,7 +102,16 @@ export async function PipelineBord({ spoor, vacature }: { spoor: Spoor; vacature
 
       <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm text-ink-500">
         <span><b className="tabular-nums text-ink-900">{kaarten.length}</b> open{vacature ? ` op ${vacature}` : ""}</span>
-        <Link href="/archief?type=crm" className="ml-auto hover:underline">
+        <PipelineButton
+          action={createDealFromCandidate}
+          label="Kandidaat toevoegen"
+          spoor={spoor}
+          candidates={pool.map((c) => ({ id: c.id, name: `${c.firstName} ${c.lastName}`.trim() }))}
+          clients={clients.map((k) => ({ id: k.id, name: k.companyName }))}
+          vacancies={vacancies.map((v) => ({ id: v.id, title: v.title, company: v.companyName }))}
+          className="ml-auto"
+        />
+        <Link href="/archief?type=crm" className="hover:underline">
           <Archive className="mr-1 inline h-4 w-4" />
           Archief
         </Link>

@@ -474,7 +474,10 @@ export async function completeDealFollowUp(formData: FormData) {
 // --- Kandidaat in de pipeline zetten ----------------------------------------
 
 const FromCandidateSchema = z.object({
-  candidateId: z.string().min(1, "Onbekende kandidaat"),
+  // Leeg = een nieuwe naam (newName) die nog niet in de talentpool staat.
+  candidateId: z.string().optional(),
+  newName: z.string().trim().max(120).optional(),
+  spoor: z.enum(["PROJECT", "VAST"]).default("PROJECT"),
   company: z.string().min(1, "Kies of typ een bedrijf"),
   clientId: z.string().optional(),
   vacancyId: z.string().optional(),
@@ -493,7 +496,20 @@ export async function createDealFromCandidate(
 ): Promise<FormState> {
   const parsed = parseForm(FromCandidateSchema, formData);
   if (!parsed.success) return parsed.state;
-  const { candidateId, company, clientId, vacancyId, value } = parsed.data;
+  const { company, clientId, vacancyId, value, newName, spoor } = parsed.data;
+  let candidateId = parsed.data.candidateId;
+
+  // Zelf een naam ingetypt die nog niet in de talentpool staat: maak de
+  // kandidaat aan (goedgekeurd — hij gaat immers de pipeline in).
+  if (!candidateId) {
+    if (!newName) return { error: "Kies iemand uit de talentpool of typ een naam." };
+    const [firstName, ...rest] = newName.split(/\s+/);
+    const nieuw = await db.candidate.create({
+      data: { firstName, lastName: rest.join(" "), rating: "GOED", source: "MANUAL", spoor },
+      select: { id: true },
+    });
+    candidateId = nieuw.id;
+  }
 
   const candidate = await db.candidate.findUnique({
     where: { id: candidateId },
