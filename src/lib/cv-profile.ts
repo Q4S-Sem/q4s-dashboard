@@ -182,13 +182,18 @@ export const CV_EXTRACT_PROMPT =
   "- headline: korte functietitel (bijv. 'QA/QC Inspector' of '6G TIG-lasser'). Staat die er niet, leid hem af uit de meest recente functie.\n" +
   "- location: woonplaats/regio.\n" +
   "- availability: alleen als het CV iets over beschikbaarheid zegt.\n" +
-  "- summary: professioneel profiel van 4 tot 6 zinnen: wie de kandidaat is, wat hij heeft gedaan (sectoren, projecten, jaren), wat hij nu doet en waar hij sterk in is. Alleen op basis van wat er op het CV staat.\n" +
+  // Dit veld is de tekst "Over <voornaam>" bovenaan het Q4S-CV (eigenaar,
+  // 2026-12-13): kort, zakelijk, derde persoon — geen halve pagina.
+  "- summary: de profieltekst bovenaan het CV. 3 tot 4 zinnen in de DERDE PERSOON ('Hij is…', niet 'Ik ben…'), zakelijk: wat hij kan, hoeveel jaar ervaring, zijn specialisme/sectoren, en zijn beschikbaarheid als het CV die noemt. Alleen op basis van wat er op het CV staat.\n" +
   "- yearsExperience: totaal aantal jaren relevante werkervaring als geheel getal; niet af te leiden = null.\n" +
   "- skills: vaktechnische vaardigheden, methodes, materialen, normen en software. Losse trefwoorden, geen zinnen.\n" +
   "- languages: taal + niveau zoals vermeld.\n" +
   "- experience: elke functie, nieuwste eerst, met werkgever, rol, periode (letterlijk overnemen), locatie en bullets met concrete taken/resultaten.\n" +
   "- education: opleidingen met school, diploma/richting en periode.\n" +
   "- certificates: certificaten en kwalificaties (bijv. VCA, ISO 9712 NDT niveau 2, lasmethode-certificaten) met uitgever en jaartal/geldigheid.\n" +
-  "HET Q4S-CV IS MAXIMAAL 3 PAGINA'S. Is het CV lang, kies dan de beste en meest relevante punten:\n" +
-  "- experience: maximaal 8 functies (recent en relevant voor de vakrichting gaan voor); per functie maximaal 4 korte bullets, bij oudere functies 1 à 2. Geen herhalingen.\n" +
-  "- skills: maximaal 15, de sterkste eerst. certificates: maximaal 12, de belangrijkste en geldige eerst. education: maximaal 4.";
+  // De aantallen lopen gelijk met CV_KORT in src/lib/cv-layout.ts; dat is het
+  // harde plafond dat hier alsnog afkapt als de AI zich er niet aan houdt.
+  "HET Q4S-CV IS MAXIMAAL 2 PAGINA'S. Is het CV lang, kies dan de beste en meest relevante punten:\n" +
+  "- experience: zet ALLE functies erin, nieuwste eerst (de app kiest zelf de bovenste vijf en vat de rest samen tot één regel).\n" +
+  "- bullets: per functie maximaal 4 bij de twee nieuwste, maximaal 3 bij de rest. Eén korte zin per bullet (hooguit ~20 woorden), concreet: taak, materiaal/norm, sector. Geen herhalingen, geen volzinnen met bijzinnen.\n" +
+  "- skills: maximaal 12, de sterkste eerst. certificates: maximaal 10, de belangrijkste en geldige eerst. education: maximaal 3. languages: maximaal 4.";

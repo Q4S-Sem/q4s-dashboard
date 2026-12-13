@@ -7,36 +7,62 @@ import type { CvDoc } from "./cv-doc";
 
 /**
  * Het Q4S-CV als PDF: het document dat naar de opdrachtgever gaat.
+ * Ontwerp: `mockups/cv-opmaak.html` (verzonnen gegevens, headless gecontroleerd
+ * op 1 én 2 pagina's).
  *
- * Zelfde contract als de andere renderers in dit project: puur `doc → bytes`, geen
- * database, geen anonimiseer-logica (die is al in cv-doc.ts gebeurd). Wat hier
- * binnenkomt is klaar om af te drukken.
+ * Zelfde contract als de andere renderers in dit project: puur `doc → bytes`,
+ * geen database, geen anonimiseer- of inkort-logica (die is al in cv-doc.ts +
+ * cv-layout.ts gebeurd). Wat hier binnenkomt is klaar om af te drukken.
  *
- * DE VIER BESLISSINGEN DIE DE REST VERKLAREN
+ * DE VIJF BESLISSINGEN DIE DE REST VERKLAREN
  *
- * 1. WITTE KOP, DAARONDER DE ZWARTE NAAMSTREEP. Linksboven "Q4S CANDIDATE
- *    PROFILE", rechts groot het (zwarte) logo op wit. Daaronder één streep in de
- *    accentkleur met naam + functietitel (en pasfoto als die mag). Voet per pagina:
- *    "Q4S Project Partners | naam" links, "Page n" rechts.
+ * 1. TWEE KOLOMMEN, GESCHEIDEN DOOR ÉÉN HAARLIJN. Links een smalle vaste kolom
+ *    (pasfoto, de contactkaart van Q4S, talen, vaardigheden), rechts de stroom
+ *    die over de pagina's loopt. Die zijkolom is wat het CV kort houdt: talen en
+ *    vaardigheden kosten in één kolom een halve pagina aan sectiekoppen.
  *
- * 2. VASTE VOLGORDE: Professional Profile → Core Expertise → Certifications →
- *    Professional Experience (daarna Education/Languages/contact als die er zijn).
- *    Certificaten blijven vóór werkervaring: dat is de ja/nee-vraag van de klant.
+ * 2. DE ZIJKOLOM IS EEN KAART, GEEN STROOM. Past hij niet op de pagina, dan
+ *    vallen de minst belangrijke blokken eruit (eerst de eigen gegevens van de
+ *    kandidaat, dan vaardigheden) — hij loopt NOOIT door naar pagina 2 en nooit
+ *    over de voetregel.
  *
- * 3. DE PAGINA WORDT ACTIEF GEVULD. Twee meetronden vooraf (zie onderaan) bepalen
- *    of het ritme aangehaald moet worden om een pagina te winnen, of juist opgerekt
- *    om te voorkomen dat een mager CV als een half formulier oogt.
+ * 3. HET CONTACTBLOK IS VAN Q4S EN STAAT BOVENAAN DE ZIJKOLOM. Niet onderaan het
+ *    document: wie het CV doorstuurt of alleen pagina 1 print, moet nog steeds
+ *    zien wie hij belt. Zie CV_CONTACT in cv-layout.ts.
+ *
+ * 4. VASTE VOLGORDE IN DE HOOFDKOLOM: Over <voornaam> → Certificaten →
+ *    Werkervaring → Opleidingen. Certificaten blijven vóór werkervaring: dat is
+ *    de ja/nee-vraag van de klant. En vol breedte, want juist die ene string
+ *    ("NEN-EN-ISO 9606-1 135 P BW FM1 S t10 PB ss nb") mag niet over drie
+ *    regels breken.
+ *
+ * 5. DE PAGINA WORDT ACTIEF GEVULD. Twee meetronden vooraf (zie onderaan)
+ *    bepalen of het ritme aangehaald moet worden om een pagina te winnen, of
+ *    juist opgerekt om te voorkomen dat een mager CV als een half formulier oogt.
  */
 
 // A4, gelijk aan de andere PDF's in dit project.
 const W = 595.28;
 const H = 841.89;
-const M = 52;
+const M = 48;
 const RIGHT = W - M;
-const CONTENT_W = RIGHT - M;
 
-// Alleen zwart/wit/grijs: het logo is zwart-wit, elke steunkleur vecht ermee.
-const INK = rgb(23 / 255, 23 / 255, 23 / 255);
+/** De zijkolom, de gutter en wat er voor de hoofdkolom overblijft. */
+const SIDE_W = 152;
+const GUTTER = 24;
+const MAIN_X = M + SIDE_W + GUTTER;
+const MAIN_W = RIGHT - MAIN_X;
+
+// Alleen zwart/wit/grijs plus één accent: het logo is zwart-wit, elke extra
+// steunkleur vecht ermee.
+const INK = rgb(19 / 255, 19 / 255, 22 / 255);
+const INK2 = rgb(61 / 255, 63 / 255, 69 / 255);
+const MUTED = rgb(112 / 255, 115 / 255, 123 / 255);
+const FAINT = rgb(155 / 255, 158 / 255, 165 / 255);
+const LINE = rgb(220 / 255, 220 / 255, 224 / 255);
+const HAIR = rgb(236 / 255, 236 / 255, 239 / 255);
+const CHIP_BG = rgb(242 / 255, 242 / 255, 244 / 255);
+const TINT = rgb(246 / 255, 246 / 255, 248 / 255);
 
 /** #rrggbb → pdf-lib-kleur; valt terug op bijna-zwart bij onzin. */
 function hexRgb(hex: string) {
@@ -44,57 +70,48 @@ function hexRgb(hex: string) {
   if (!m) return INK;
   return rgb(parseInt(m[1], 16) / 255, parseInt(m[2], 16) / 255, parseInt(m[3], 16) / 255);
 }
-const MUTED = rgb(0.44, 0.44, 0.45);
-const SOFT = rgb(0.6, 0.6, 0.62);
-const LINE = rgb(0.85, 0.85, 0.86);
-const CHIP_BG = rgb(0.937, 0.937, 0.941);
-// ON_BAND / ON_BAND_SOFT staan niet hier maar in renderCvPdf: wat leesbaar is op
-// de kopbalk hangt af van de accentkleur uit de CV-vormgeving.
 
-// Pagina 1: witte kop (label + groot logo), daaronder de naamstreep.
-const HEAD_H = 104;
-const STRIPE_H = 74;
-// Vervolgpagina's: dezelfde witte kop, kleiner, zonder streep.
-const HEAD2_H = 56;
+/** Logo rechtsboven; `q4s-logo.png` is op de inkt bijgesneden. */
+const LOGO_H = 42;
+const LOGO2_H = 18;
 
-/** Logo groot rechtsboven op wit; `q4s-logo.png` is op de inkt bijgesneden. */
-const LOGO_H = 62;
-const LOGO2_H = 28;
+/** Pasfoto bovenaan de zijkolom: vierkant op kolombreedte. */
+const PHOTO = SIDE_W;
 
-/** Pasfoto in de naamstreep: vierkant, wit kadertje. */
-const PHOTO = 56;
-const PHOTO_RAND = 2.5;
-
-/** Voettekst links op elke pagina. */
-const FOOT_BRAND = "Q4S Project Partners";
-
-// Ondergrens voor content; laat lucht boven de voetlijn (die ligt op M-5).
-const BOTTOM = M + 8;
+/** Voetregel: haarlijn, daaronder de afzender en het paginanummer. */
+const FOOT_RULE = M + 15;
+const FOOT_BASE = M + 4;
+/** Ondergrens voor inhoud; laat lucht boven de voetlijn. */
+const BOTTOM = FOOT_RULE + 11;
 
 // Eén ritme voor het hele document (zie `gap()`).
-const SECTION_GAP = 20;
-const TITLE_GAP = 21;
-const ITEM_GAP = 9;
+const SECTION_GAP = 16;
+const TITLE_GAP = 15;
+const ITEM_GAP = 7;
+const JOB_GAP = 10;
 
-// Rechterkolom voor certificaat-geldigheid. `year` is vrije tekst ("geldig t/m
-// 2027"), dus ruimer dan een jaartal nodig heeft.
-const YEAR_W = 108;
+/** Rechterkolom voor certificaat-geldigheid ("geldig t/m 2027" past er net in). */
+const YEAR_W = 86;
 
 const TYPE = {
-  headline: 20,
-  name: 11,
-  bandMeta: 8.75,
-  meta: 8.75,
-  lead: 10.25,
-  section: 11,
-  role: 10.5,
-  sub: 9,
-  period: 8.5,
-  bullet: 9.25,
-  cert: 10,
-  small: 8.5,
-  chip: 8.75,
-  foot: 7.5,
+  label: 7.25,
+  name: 25,
+  headline: 11,
+  meta: 8.5,
+  section: 7.25,
+  lead: 9.75,
+  cert: 9,
+  certSub: 7.9,
+  role: 9.5,
+  sub: 8.25,
+  period: 8,
+  bullet: 8.75,
+  earlier: 8,
+  side: 8.25,
+  sideKop: 6.9,
+  chip: 7.9,
+  note: 7.4,
+  foot: 7.25,
 };
 
 type Pass = {
@@ -129,16 +146,7 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   pdf.setCreator(doc.companyName);
   pdf.setSubject(doc.headline || "CV");
 
-  // Alles wat óp de naamstreep staat — tekst en het kadertje om de pasfoto —
-  // volgt de accentkleur. Zonder dat verdwijnt de hele kop zodra iemand in de
-  // CV-vormgeving een lichte kleur kiest.
-  // De naamstreep is wit: donkere tekst, grijze lijn eronder.
-  const WIT = rgb(1, 1, 1);
-  const ON_BAND = INK;
-  const ON_BAND_SOFT = MUTED;
-
-  // Logo staat op wit → altijd de zwarte versie.
-  const logoImg = opties.showLogo === false ? null : await embedLogo(pdf, false);
+  const logoImg = opties.showLogo === false ? null : await embedLogo(pdf);
   // Een pasfoto op een geanonimiseerd CV maakt het anonimiseren zinloos.
   const photoImg =
     opties.showPhoto === false || doc.anonymized ? null : await embedPhoto(pdf, opties.photo);
@@ -150,15 +158,16 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   let gapUnits = 0;
   let pass: Pass = { dry: true, gapExtra: 0, density: 1 };
 
-  // Effectieve maten: alle verticale lucht loopt hierlangs, zodat de dichtheid op
-  // één plek te sturen is. De ondergrenzen zijn hard — daaronder plakt de sectiekop
-  // weer aan zijn inhoud, en dan is het compressie i.p.v. ritme.
-  const itemGap = () => Math.max(5.5, ITEM_GAP * pass.density);
-  // 18,5 is geen smaak: onder die waarde raakt de 11pt-kop zijn eerste 10pt-regel
-  // en leest de sectietitel als onderdeel van het item eronder.
-  const titleGap = () => Math.max(18.5, TITLE_GAP * pass.density);
-  const leadLead = () => Math.max(13.2, 15 * pass.density);
-  const bulletLead = () => Math.max(11.8, 12.6 * pass.density);
+  // Effectieve maten: alle verticale lucht loopt hierlangs, zodat de dichtheid
+  // op één plek te sturen is. De ondergrenzen zijn hard — daaronder plakt de
+  // sectiekop weer aan zijn inhoud, en dan is het compressie i.p.v. ritme.
+  const itemGap = () => Math.max(4.5, ITEM_GAP * pass.density);
+  const jobGap = () => Math.max(6, JOB_GAP * pass.density);
+  // 13 is geen smaak: onder die waarde raakt de haarlijn onder de sectiekop de
+  // eerste regel eronder.
+  const titleGap = () => Math.max(13, TITLE_GAP * pass.density);
+  const leadLead = () => Math.max(12.6, 14.6 * pass.density);
+  const bulletLead = () => Math.max(11.2, 12.8 * pass.density);
 
   // ---- teken-helpers (no-op in de meetronde) --------------------------------
 
@@ -218,102 +227,265 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
     page.drawLine({ start: { x: x1, y: yy }, end: { x: x2, y: yy }, thickness, color });
   };
 
-  const rect = (
-    x: number,
-    yy: number,
-    w: number,
-    h: number,
-    color: ReturnType<typeof rgb>,
-  ) => {
+  const vline = (x: number, yTop: number, yBottom: number, color = HAIR) => {
+    if (pass.dry || !page) return;
+    page.drawLine({ start: { x, y: yTop }, end: { x, y: yBottom }, thickness: 0.6, color });
+  };
+
+  const rect = (x: number, yy: number, w: number, h: number, color: ReturnType<typeof rgb>) => {
     if (pass.dry || !page) return;
     page.drawRectangle({ x, y: yy, width: w, height: h, color });
   };
 
-  // ---- kopbalk --------------------------------------------------------------
+  // ---- kopblok --------------------------------------------------------------
 
-  /**
-   * Het logo klein rechtsboven, met de rechterrand op `xRight` en de bovenkant op
-   * `yTop`. Geeft de breedte terug, zodat de tekst ernaast weet waar hij moet
-   * stoppen. 0 als er geen logo is.
-   */
-  const drawLogoBadge = (xRight: number, yTop: number, h: number): number => {
-    if (!logoImg) return 0;
-    const logoW = (logoImg.width / logoImg.height) * h;
-    if (!pass.dry && page) {
-      page.drawImage(logoImg, { x: xRight - logoW, y: yTop - h, width: logoW, height: h });
-    }
-    return logoW;
-  };
-
-  /** Witte kop: "Q4S CANDIDATE PROFILE" links, logo rechts. */
-  const drawHead = (headH: number, logoH: number, labelSize: number) => {
-    const yTop = H - (headH - logoH) / 2;
-    drawLogoBadge(RIGHT, yTop, logoH);
+  /** Logo met de rechterrand op `xRight` en de bovenkant op `yTop`. */
+  const drawLogo = (xRight: number, yTop: number, h: number) => {
     if (!logoImg) {
       // Geen (of een SVG-)logo: pdf-lib kan alleen PNG/JPG → tekst-wordmark.
-      textR(doc.companyName, RIGHT, yTop - 14, 14, fonts.bold, INK);
-      textR("PROJECT PARTNERS", RIGHT, yTop - 26, 6.5, fonts.semibold, MUTED);
+      textR(doc.companyName, xRight, yTop - h * 0.55, h * 0.34, fonts.bold, INK);
+      textR("PROJECT PARTNERS", xRight, yTop - h * 0.9, h * 0.16, fonts.semibold, MUTED);
+      return;
     }
-    const baseline = H - headH / 2 - labelSize * 0.36;
-    textTracked("Q4S CANDIDATE PROFILE", M, baseline, labelSize, fonts.bold, INK, labelSize * 0.16);
+    const w = (logoImg.width / logoImg.height) * h;
+    if (!pass.dry && page) page.drawImage(logoImg, { x: xRight - w, y: yTop - h, width: w, height: h });
   };
 
-  /** Pagina 1: witte kop + zwarte streep met (foto), naam en functietitel. */
-  const drawBand = () => {
-    drawHead(HEAD_H, LOGO_H, 10);
-    const top = H - HEAD_H;
-    // Witte naamstreep, afgesloten met een dunne grijze lijn.
-    line(M, top - STRIPE_H, RIGHT, 0.6);
+  /**
+   * Pagina 1: label, naam, functietitel en de meta-regel, afgesloten met een
+   * haarlijn met een kort dik accentstuk links — het merkteken van dit document.
+   * Geeft de y terug waar de kolommen beginnen.
+   */
+  const drawHead1 = (): number => {
+    let ty = H - M;
+    drawLogo(RIGHT, ty, LOGO_H);
 
-    let textX = M;
-    if (photoImg) {
-      const y0 = top - STRIPE_H + (STRIPE_H - PHOTO) / 2;
-      // Bijsnijden zonder vervorming: pdf-lib kent geen clip-pad, dus ruim tekenen
-      // en de rand wegschilderen met de streepkleur (kan alleen op een vlakke kleur).
-      const schaal = Math.max(PHOTO / photoImg.width, PHOTO / photoImg.height);
-      const dw = photoImg.width * schaal;
-      const dh = photoImg.height * schaal;
-      const dx = M + (PHOTO - dw) / 2;
-      const dy = y0 + (PHOTO - dh) / 2;
-      if (!pass.dry && page) page.drawImage(photoImg, { x: dx, y: dy, width: dw, height: dh });
-      const over = (x: number, yy: number, w: number, h: number) => {
-        if (w > 0.01 && h > 0.01) rect(x, yy, w, h, WIT);
-      };
-      over(dx, y0 + PHOTO, dw, dy + dh - (y0 + PHOTO));
-      over(dx, dy, dw, y0 - dy);
-      over(dx, y0, M - dx, PHOTO);
-      over(M + PHOTO, y0, dx + dw - (M + PHOTO), PHOTO);
-      const r = PHOTO_RAND;
-      rect(M - r, y0 + PHOTO, PHOTO + r * 2, r, LINE);
-      rect(M - r, y0 - r, PHOTO + r * 2, r, LINE);
-      rect(M - r, y0, r, PHOTO, LINE);
-      rect(M + PHOTO, y0, r, PHOTO, LINE);
-      textX = M + PHOTO + 18;
-    }
+    ty -= TYPE.label;
+    textTracked("KANDIDAATPROFIEL", M, ty, TYPE.label, fonts.bold, INK, TYPE.label * 0.19);
 
-    const textW = RIGHT - textX;
-    const capName = 22 * 0.73;
-    const capHead = 11.5 * 0.73;
-    const capMeta = TYPE.bandMeta * 0.73;
-    const stackH = capName + 9 + capHead + (doc.metaLine ? 8 + capMeta : 0);
-    const yName = top - (STRIPE_H - stackH) / 2 - capName;
-    text(truncateText(doc.displayName, fonts.bold, 22, textW, uni), textX, yName, 22, fonts.bold, ON_BAND);
-    const yHead = yName - 9 - capHead;
+    ty -= 17 + TYPE.name * 0.74;
+    const naamW = RIGHT - M - (LOGO_H * 1.4 + 24);
+    text(truncateText(doc.displayName, fonts.bold, TYPE.name, naamW, uni), M, ty, TYPE.name, fonts.bold, INK);
+
     if (doc.headline) {
-      text(truncateText(doc.headline, fonts.semibold, 11.5, textW, uni), textX, yHead, 11.5, fonts.semibold, ON_BAND);
+      ty -= 5 + TYPE.headline * 0.74;
+      text(truncateText(doc.headline, fonts.bold, TYPE.headline, RIGHT - M, uni), M, ty, TYPE.headline, fonts.bold, INK2);
     }
     if (doc.metaLine) {
-      text(truncateText(doc.metaLine, fonts.regular, TYPE.bandMeta, textW, uni), textX, yHead - 8 - capMeta, TYPE.bandMeta, fonts.regular, ON_BAND_SOFT);
+      ty -= 5 + TYPE.meta * 0.74;
+      text(truncateText(doc.metaLine, fonts.regular, TYPE.meta, RIGHT - M, uni), M, ty, TYPE.meta, fonts.regular, MUTED);
     }
+
+    ty -= 15;
+    line(M, ty, RIGHT, 0.6, LINE);
+    rect(M, ty - 1.2, 48, 2.4, BRAND);
+    return ty - 19;
   };
 
-  /** Vervolgpagina's: dezelfde witte kop, kleiner, met een dunne lijn eronder. */
-  const drawBand2 = () => {
-    drawHead(HEAD2_H, LOGO2_H, 8);
-    line(M, H - HEAD2_H, RIGHT, 0.5);
+  /** Vervolgpagina's: dezelfde kop, slank — label met de naam erbij, logo klein. */
+  const drawHead2 = (): number => {
+    // Het logo hangt aan de bovenmarge, de haarlijn blijft er vrij onder: anders
+    // loopt de lijn dwars door het beeldmerk.
+    drawLogo(RIGHT, H - M, LOGO2_H);
+    const ty = H - M - 12;
+    textTracked(
+      truncateText(`KANDIDAATPROFIEL · ${doc.displayName}`, fonts.bold, TYPE.label, 330, uni).toUpperCase(),
+      M,
+      ty,
+      TYPE.label,
+      fonts.bold,
+      MUTED,
+      TYPE.label * 0.17,
+    );
+    line(M, H - M - 22, RIGHT, 0.6, LINE);
+    return ty - 28;
+  };
+
+  // ---- de zijkolom ----------------------------------------------------------
+
+  /** Chips breken op kolombreedte; geeft de regels met hun breedtes terug. */
+  const chipRegels = (woorden: string[]) => {
+    const regels: { tekst: string; breedte: number }[][] = [];
+    let rij: { tekst: string; breedte: number }[] = [];
+    let breed = 0;
+    for (const w of woorden) {
+      const t = truncateText(w, fonts.semibold, TYPE.chip, SIDE_W - 10, uni);
+      const b = fonts.semibold.widthOfTextAtSize(t, TYPE.chip) + 10;
+      if (rij.length && breed + 3 + b > SIDE_W) {
+        regels.push(rij);
+        rij = [];
+        breed = 0;
+      }
+      rij.push({ tekst: t, breedte: b });
+      breed += (rij.length > 1 ? 3 : 0) + b;
+    }
+    if (rij.length) regels.push(rij);
+    return regels;
+  };
+
+  const CHIP_H = 13;
+  const CHIP_RIJ = CHIP_H + 3;
+  /** Kop + haarlijn van een zijkolom-blok, en de lucht tot het volgende blok. */
+  const ZIJ_KOP_H = 10.7;
+  const ZIJ_BLOK_MARGE = 16;
+  const RIGHTSIDE = M + SIDE_W;
+
+  /** Kop van een zijkolom-blok: tracked kapitaaltjes met een haarlijn eronder.
+   *  Geeft het anker terug waar de eerste regel vanaf telt. */
+  const zijKop = (titel: string, top: number): number => {
+    const ky = top - TYPE.sideKop * 0.9;
+    textTracked(titel.toUpperCase(), M, ky, TYPE.sideKop, fonts.bold, MUTED, TYPE.sideKop * 0.14);
+    line(M, ky - 4.5, RIGHTSIDE, 0.6, HAIR);
+    return ky - 4.5;
+  };
+
+  /** De contactkaart van Q4S: hoogte vooraf, zodat het vlak eronder past. */
+  const kaartHoogte = () => 49 + Math.max(0, doc.contactLines.length - 1) * 10.5;
+
+  /** Alle zijkolom-blokken met hun hoogte, in volgorde van belangrijkheid. */
+  type ZijBlok = { hoogte: number; teken: (top: number) => void };
+
+  const zijBlokken = (): ZijBlok[] => {
+    const blokken: ZijBlok[] = [];
+
+    if (photoImg) {
+      blokken.push({
+        hoogte: PHOTO + 14,
+        teken: (top) => {
+          // Bijsnijden zonder vervorming: pdf-lib kent geen clip-pad, dus ruim
+          // tekenen en de rand wegschilderen met wit (kan alleen op vlak wit).
+          const schaal = Math.max(PHOTO / photoImg.width, PHOTO / photoImg.height);
+          const dw = photoImg.width * schaal;
+          const dh = photoImg.height * schaal;
+          const dx = M + (PHOTO - dw) / 2;
+          const dy = top - PHOTO + (PHOTO - dh) / 2;
+          if (!pass.dry && page) page.drawImage(photoImg, { x: dx, y: dy, width: dw, height: dh });
+          const wit = rgb(1, 1, 1);
+          const over = (x: number, yy: number, w: number, h: number) => {
+            if (w > 0.01 && h > 0.01) rect(x, yy, w, h, wit);
+          };
+          over(dx, top, dw, dy + dh - top);
+          over(dx, dy, dw, top - PHOTO - dy);
+          over(dx, top - PHOTO, M - dx, PHOTO);
+          over(M + PHOTO, top - PHOTO, dx + dw - (M + PHOTO), PHOTO);
+        },
+      });
+    }
+
+    // De contactkaart — het enige blok dat er áltijd is.
+    const noteLines = doc.anonymized
+      ? wrapText(
+          `Dit CV is geanonimiseerd. Volledige gegevens en een kennismaking lopen via ${doc.companyName}.`,
+          fonts.regular,
+          TYPE.note,
+          SIDE_W,
+          uni,
+        )
+      : [];
+    blokken.push({
+      hoogte: kaartHoogte() + (noteLines.length ? 6 + noteLines.length * 9.4 : 0) + ZIJ_BLOK_MARGE,
+      teken: (top) => {
+        const h = kaartHoogte();
+        rect(M, top - h, SIDE_W, h, TINT);
+        rect(M, top - h, 2.5, h, BRAND);
+        let ky = top - 10 - TYPE.sideKop * 0.74;
+        textTracked(doc.contactLabel.toUpperCase(), M + 10, ky, TYPE.sideKop, fonts.bold, MUTED, TYPE.sideKop * 0.14);
+        ky -= 11;
+        text(truncateText(contactNaam(doc), fonts.bold, 9.75, SIDE_W - 18, uni), M + 10, ky, 9.75, fonts.bold, INK);
+        ky -= 10.5;
+        text(contactRol(doc), M + 10, ky, 8, fonts.regular, MUTED);
+        ky -= 4;
+        for (const l of doc.contactLines.slice(1)) {
+          ky -= 10.5;
+          text(truncateText(l, fonts.regular, TYPE.side, SIDE_W - 18, uni), M + 10, ky, TYPE.side, fonts.regular, INK2);
+        }
+        let ny = top - h - 6;
+        for (const l of noteLines) {
+          ny -= 9.4;
+          text(l, M, ny, TYPE.note, fonts.regular, FAINT);
+        }
+      },
+    });
+
+    if (doc.languages.length) {
+      const rijen = doc.languages.filter((l) => l.name);
+      blokken.push({
+        hoogte: ZIJ_KOP_H + rijen.length * 11 + ZIJ_BLOK_MARGE,
+        teken: (top) => {
+          let ky = zijKop("Talen", top);
+          for (const l of rijen) {
+            ky -= 11;
+            text(truncateText(l.name, fonts.bold, TYPE.side, SIDE_W - 52, uni), M, ky, TYPE.side, fonts.bold, INK);
+            if (l.level) textR(truncateText(l.level, fonts.regular, TYPE.side, 54, uni), RIGHTSIDE, ky, TYPE.side, fonts.regular, MUTED);
+          }
+        },
+      });
+    }
+
+    if (doc.skills.length) {
+      const regels = chipRegels(doc.skills);
+      blokken.push({
+        hoogte: ZIJ_KOP_H + regels.length * CHIP_RIJ + ZIJ_BLOK_MARGE,
+        teken: (top) => {
+          let ky = zijKop("Vaardigheden", top) + 2;
+          for (const rij of regels) {
+            ky -= CHIP_RIJ;
+            let cx = M;
+            for (const c of rij) {
+              rect(cx, ky - 3.6, c.breedte, CHIP_H, CHIP_BG);
+              text(c.tekst, cx + 5, ky, TYPE.chip, fonts.semibold, INK2);
+              cx += c.breedte + 3;
+            }
+          }
+        },
+      });
+    }
+
+    // De eigen gegevens van de kandidaat staan er alleen op een CV op naam, en
+    // vallen als eerste weg als de kolom vol is.
+    if (doc.candidateLines.length) {
+      blokken.push({
+        hoogte: ZIJ_KOP_H + doc.candidateLines.length * 11 + ZIJ_BLOK_MARGE,
+        teken: (top) => {
+          let ky = zijKop("Kandidaat", top);
+          for (const l of doc.candidateLines) {
+            ky -= 11;
+            text(truncateText(l, fonts.regular, TYPE.side, SIDE_W, uni), M, ky, TYPE.side, fonts.regular, INK2);
+          }
+        },
+      });
+    }
+
+    return blokken;
+  };
+
+  /**
+   * Teken de zijkolom van deze pagina. Op pagina 1 alles wat past (minst
+   * belangrijke blok valt als eerste weg), op vervolgpagina's alleen de
+   * contactkaart — zodat ook een los geprint vel compleet is.
+   */
+  const drawSide = (top: number, eerste: boolean) => {
+    const ruimte = top - BOTTOM;
+    let blokken = eerste ? zijBlokken() : zijBlokken().slice(photoImg ? 1 : 0, photoImg ? 2 : 1);
+    // Past het niet, laat dan van achter naar voren blokken vallen; de
+    // contactkaart (en de foto) blijven altijd staan.
+    const vast = photoImg ? 2 : 1;
+    while (blokken.length > vast && blokken.reduce((s, b) => s + b.hoogte, 0) > ruimte) {
+      blokken = blokken.slice(0, -1);
+    }
+    let ky = top;
+    for (const b of blokken) {
+      b.teken(ky);
+      ky -= b.hoogte;
+    }
+    // De haarlijn tussen de kolommen: één lijn van kop tot voet.
+    vline(MAIN_X - GUTTER / 2, top + 4, BOTTOM - 2);
   };
 
   // ---- pagina-mechaniek -----------------------------------------------------
+
+  /** Welke sectie doorloopt op de volgende pagina (dan komt er "(vervolg)" bij). */
+  let vervolgTitel: string | null = null;
 
   const newPage = () => {
     pageCount += 1;
@@ -321,12 +493,16 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
       page = pdf.addPage([W, H]);
       pages.push(page);
     }
-    if (pageCount === 1) {
-      drawBand();
-      y = H - HEAD_H - STRIPE_H - 22;
-    } else {
-      drawBand2();
-      y = H - HEAD2_H - 30;
+    const top = pageCount === 1 ? drawHead1() : drawHead2();
+    drawSide(top, pageCount === 1);
+    y = top;
+    // Een functie die zomaar bovenaan pagina 2 begint, leest als een losse
+    // bijlage. Eén regel erboven zegt waar je bent.
+    if (pageCount > 1 && vervolgTitel) {
+      y -= TYPE.section;
+      textTracked(`${vervolgTitel.toUpperCase()} (VERVOLG)`, MAIN_X, y, TYPE.section, fonts.bold, MUTED, TYPE.section * 0.15);
+      line(MAIN_X, y - 4.5, RIGHT, 0.6, LINE);
+      y -= titleGap();
     }
   };
 
@@ -341,22 +517,16 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   };
 
   /**
-   * Sectiekop: een korte dikke streep bóven de titel i.p.v. een dun lijntje eronder
-   * over de volle breedte. Het merkteken is zwaar en kort, de titel staat op de
-   * marge — zo blijft alles op één linkerlijn (de blik loopt langs die marge naar
-   * beneden) en heeft de kop tóch gewicht.
-   *
-   * `firstBlockH` = de hoogte van het eerste item eronder: een titel mag nooit als
-   * wees onderaan een pagina achterblijven.
+   * Sectiekop in de hoofdkolom. `firstBlockH` = de hoogte van het eerste item
+   * eronder: een titel mag nooit als wees onderaan een pagina achterblijven.
    */
   const sectionTitle = (title: string, firstBlockH: number) => {
     gap();
     const headH = TYPE.section + titleGap();
     if (y - (headH + firstBlockH) < BOTTOM) newPage();
     y -= TYPE.section;
-    textTracked(title.toUpperCase(), M, y, TYPE.section, fonts.bold, INK, 0.9);
-    // Dunne grijze lijn over de volle breedte, net onder de titel.
-    line(M, y - 6, RIGHT, 0.6);
+    textTracked(title.toUpperCase(), MAIN_X, y, TYPE.section, fonts.bold, INK, TYPE.section * 0.15);
+    line(MAIN_X, y - 4.5, RIGHT, 0.6, LINE);
     y -= titleGap();
   };
 
@@ -365,8 +535,8 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
     size: number,
     color: ReturnType<typeof rgb>,
     leading: number,
-    x = M,
-    width = CONTENT_W,
+    x = MAIN_X,
+    width = MAIN_W,
     f: PDFFont = fonts.regular,
   ) => {
     for (const l of wrapText(s, f, size, width, uni)) {
@@ -376,75 +546,46 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
     }
   };
 
-  // ---- secties --------------------------------------------------------------
+  // ---- de hoofdkolom --------------------------------------------------------
 
   /**
-   * Professional Profile: wie hij is, wat hij gedaan heeft en waar hij goed in is.
-   * NIET afkappen — de recruiter heeft deze tekst zelf in het review-scherm gezet.
+   * "Over Jan": drie à vier zinnen over wie hij is en wat hij kan. Staat
+   * bovenaan omdat een opdrachtgever in tien seconden wil weten of hij verder
+   * leest. NIET afkappen — kortCv() heeft de lengte al begrensd.
    */
   const drawSummary = () => {
     if (!doc.summary) return;
     const lead = leadLead();
-    sectionTitle("Professional Profile", lead * 2);
+    sectionTitle(doc.summaryLabel, lead * 2);
     for (const alinea of doc.summary.split(/\n\s*\n/)) {
-      paragraph(alinea.replace(/\s+/g, " ").trim(), TYPE.lead, INK, lead);
+      paragraph(alinea.replace(/\s+/g, " ").trim(), TYPE.lead, INK2, lead);
       y -= 4;
     }
-    y += 4 + lead - 10;
+    y += 4 + lead - TYPE.lead;
   };
 
-  /**
-   * Certificaten: het poort-filter, dus vol breedte en boven de vouw. Een smalle
-   * zijkolom zou "NEN-EN-ISO 9606-1 135 P BW FM1 S t10 PB ss nb" over drie regels
-   * breken — juist de string waar de klant op scant.
-   */
+  /** Certificaten: het poort-filter, dus vol breedte en boven de werkervaring. */
   const drawCertificates = () => {
     if (!doc.certificates.length) return;
-    const rowH = (c: (typeof doc.certificates)[number]) => (c.issuer ? 13 + 11 + itemGap() : 13 + itemGap());
-    sectionTitle("Certifications", rowH(doc.certificates[0]));
+    const rowH = (c: (typeof doc.certificates)[number]) => (c.issuer ? 11 + 10 + itemGap() : 11 + itemGap());
+    sectionTitle("Certificaten", rowH(doc.certificates[0]));
 
     doc.certificates.forEach((c, i) => {
       ensure(rowH(c));
-      if (i > 0) line(M, y + 12, RIGHT, 0.5);
-      const nameW = c.year ? CONTENT_W - YEAR_W : CONTENT_W;
-      text(truncateText(c.name || "—", fonts.semibold, TYPE.cert, nameW, uni), M, y, TYPE.cert, fonts.semibold, INK);
-      // Geldigheid is geen bijschrift maar de kern: een verlopen certificaat is een
-      // afwijzing. Daarom in INK/semibold, niet grijs weggemoffeld.
-      if (c.year) textR(c.year, RIGHT, y, TYPE.period, fonts.semibold, INK);
-      y -= 13;
+      if (i > 0) line(MAIN_X, y + 10, RIGHT, 0.5, HAIR);
+      const nameW = c.year ? MAIN_W - YEAR_W : MAIN_W;
+      text(truncateText(c.name || "—", fonts.bold, TYPE.cert, nameW, uni), MAIN_X, y, TYPE.cert, fonts.bold, INK);
+      // Geldigheid is geen bijschrift maar de kern: een verlopen certificaat is
+      // een afwijzing. Daarom in INK/bold, niet grijs weggemoffeld.
+      if (c.year) textR(truncateText(c.year, fonts.bold, TYPE.period, YEAR_W - 8, uni), RIGHT, y, TYPE.period, fonts.bold, INK);
+      y -= 11;
       if (c.issuer) {
-        text(truncateText(c.issuer, fonts.regular, TYPE.small, CONTENT_W, uni), M, y, TYPE.small, fonts.regular, MUTED);
-        y -= 11;
+        text(truncateText(c.issuer, fonts.regular, TYPE.certSub, MAIN_W, uni), MAIN_X, y, TYPE.certSub, fonts.regular, MUTED);
+        y -= 10;
       }
       y -= itemGap();
     });
     y += itemGap() - 2;
-  };
-
-  /** Core Expertise: twee kolommen met een vierkant blokje per punt. */
-  const drawSkills = () => {
-    if (!doc.skills.length) return;
-    const colGap = 24;
-    const colW = (CONTENT_W - colGap) / 2;
-    const bl = bulletLead();
-    const wrap = (sk: string) => wrapText(sk, fonts.regular, TYPE.bullet, colW - 14, uni);
-    const rows: string[][][] = [];
-    for (let i = 0; i < doc.skills.length; i += 2) {
-      rows.push(doc.skills.slice(i, i + 2).map(wrap));
-    }
-    const rowH = (r: string[][]) => Math.max(...r.map((c) => c.length)) * bl + 3;
-
-    sectionTitle("Core Expertise", rowH(rows[0]));
-    for (const r of rows) {
-      ensure(rowH(r));
-      r.forEach((lines, c) => {
-        const x = M + c * (colW + colGap);
-        rect(x + 1, y + 2, 3, 3, BRAND);
-        lines.forEach((l, i) => text(l, x + 14, y - i * bl, TYPE.bullet, fonts.regular, INK));
-      });
-      y -= rowH(r);
-    }
-    y += 3 + bl - 10;
   };
 
   /**
@@ -453,161 +594,127 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
    * achterblijven en de rest omslaat — dat leest als een afgekapt CV.
    */
   const jobHeight = (job: (typeof doc.experience)[number]) => {
-    let h = 13;
-    if ([job.employer, job.location].filter(Boolean).length) h += 13;
+    let h = 11;
+    if ([job.employer, job.location].filter(Boolean).length) h += 11;
     for (const b of job.bullets) {
-      h += wrapText(b, fonts.regular, TYPE.bullet, CONTENT_W - 14, uni).length * bulletLead();
+      h += wrapText(b, fonts.regular, TYPE.bullet, MAIN_W - 12, uni).length * bulletLead();
     }
     return h;
   };
 
+  /**
+   * Een gat onderaan de pagina dat groter is dan dit (≈ vier regels) leest als
+   * een fout; dan mag een functie wél breken, mits kop + twee bullets blijven
+   * staan. Kleinere gaten zijn het waard om een functie heel te houden.
+   */
+  const GAT_GRENS = 56;
+
   const drawExperience = () => {
     if (!doc.experience.length) return;
-    // Zoveel past er hoogstens op een vervolgpagina.
-    const pageAvail = H - HEAD2_H - 30 - BOTTOM;
-    /** Wat een functieblok minimaal nodig heeft vóórdat het mag breken. Past het blok
-     *  sowieso nooit op één pagina (heel lange bullet-lijst), dan mág het breken —
-     *  maar nooit vóór de eerste bullet. */
-    const need = (job: (typeof doc.experience)[number]) => {
-      const h = jobHeight(job);
-      return h <= pageAvail ? h : 13 + 13 + 13;
+    // Zoveel past er hoogstens op een vervolgpagina (slanke kop + vervolgtitel).
+    const pageAvail = H - M - 40 - (TYPE.section + titleGap()) - BOTTOM;
+    /** Wat een functieblok minimaal nodig heeft vóórdat het mag breken: kop,
+     *  werkgeverregel en twee bullets — echte regels, dus inclusief afbreking. */
+    const minHoogte = (job: (typeof doc.experience)[number]) => {
+      let h = 11 + ([job.employer, job.location].filter(Boolean).length ? 11 : 0);
+      for (const b of job.bullets.slice(0, 2)) {
+        h += wrapText(b, fonts.regular, TYPE.bullet, MAIN_W - 12, uni).length * bulletLead();
+      }
+      return h;
     };
 
-    sectionTitle("Professional Experience", need(doc.experience[0]));
+    /** Wat een functie nodig heeft om te mogen beginnen. Past het blok sowieso
+     *  nooit op één pagina (heel lange bullet-lijst), dan mág het breken — maar
+     *  nooit vóór de tweede bullet. */
+    const need = (job: (typeof doc.experience)[number]) => {
+      const h = jobHeight(job);
+      return h <= pageAvail ? h : minHoogte(job);
+    };
+
+    sectionTitle("Werkervaring", need(doc.experience[0]));
+    vervolgTitel = "Werkervaring";
 
     for (const job of doc.experience) {
-      ensure(need(job));
+      const ruimte = y - BOTTOM;
+      // Eerst de nette regel: een functie verhuist in z'n geheel. Alleen als dat
+      // een gat van meer dan GAT_GRENS achterlaat, breken we hem toch.
+      if (need(job) > ruimte && !(ruimte > GAT_GRENS && ruimte >= minHoogte(job))) newPage();
       const periodW = job.period
-        ? fonts.semibold.widthOfTextAtSize(sanitizePdfText(job.period, uni), TYPE.period) + 14
+        ? fonts.bold.widthOfTextAtSize(sanitizePdfText(job.period, uni), TYPE.period) + 12
         : 0;
       text(
-        truncateText(job.role || "—", fonts.bold, TYPE.role, CONTENT_W - periodW, uni),
-        M,
+        truncateText(job.role || "—", fonts.bold, TYPE.role, MAIN_W - periodW, uni),
+        MAIN_X,
         y,
         TYPE.role,
         fonts.bold,
         INK,
       );
-      if (job.period) textR(job.period, RIGHT, y, TYPE.period, fonts.semibold, MUTED);
-      y -= 13;
+      if (job.period) textR(job.period, RIGHT, y, TYPE.period, fonts.bold, MUTED);
+      y -= 11;
 
       const sub = [job.employer, job.location].filter(Boolean).join("  ·  ");
       if (sub) {
-        text(truncateText(sub, fonts.regular, TYPE.sub, CONTENT_W, uni), M, y, TYPE.sub, fonts.regular, MUTED);
-        y -= 13;
+        text(truncateText(sub, fonts.regular, TYPE.sub, MAIN_W, uni), MAIN_X, y, TYPE.sub, fonts.regular, MUTED);
+        y -= 11;
       }
 
       for (const bullet of job.bullets) {
-        const lines = wrapText(bullet, fonts.regular, TYPE.bullet, CONTENT_W - 14, uni);
+        const lines = wrapText(bullet, fonts.regular, TYPE.bullet, MAIN_W - 12, uni);
         const bl = bulletLead();
         ensure(bl * lines.length);
         lines.forEach((l, i) => {
-          // Vierkant blokje i.p.v. een bullet-glyph: zelfde vormtaal als de streep
-          // boven de sectiekoppen.
-          if (i === 0) rect(M + 1, y + 2, 2.5, 2.5, SOFT);
-          text(l, M + 14, y, TYPE.bullet, fonts.regular, INK);
+          // Vierkant blokje i.p.v. een bullet-glyph: zelfde vormtaal als het
+          // accentstuk onder de naam.
+          if (i === 0) rect(MAIN_X + 0.5, y + 2, 2.6, 2.6, FAINT);
+          text(l, MAIN_X + 12, y, TYPE.bullet, fonts.regular, INK2);
           y -= bl;
         });
       }
-      y -= itemGap();
+      y -= jobGap();
     }
-    y += itemGap();
+    y += jobGap();
+    vervolgTitel = null;
+
+    // De oudere/kortere klussen op één regel (zie kortCv in cv-layout.ts).
+    if (doc.earlierLine) {
+      const lines = wrapText(doc.earlierLine, fonts.regular, TYPE.earlier, MAIN_W, uni);
+      ensure(8 + lines.length * 11);
+      y -= 8;
+      line(MAIN_X, y + 4, RIGHT, 0.5, HAIR);
+      for (const l of lines) {
+        y -= 11;
+        text(l, MAIN_X, y, TYPE.earlier, fonts.regular, MUTED);
+      }
+      y += 11 - TYPE.earlier;
+    }
   };
 
   const drawEducation = () => {
     if (!doc.education.length) return;
-    sectionTitle("Education", 13 + 11);
+    sectionTitle("Opleidingen", 11 + 10);
     for (const ed of doc.education) {
-      ensure(13 + 11);
+      ensure(11 + 10);
       const periodW = ed.period
-        ? fonts.semibold.widthOfTextAtSize(sanitizePdfText(ed.period, uni), TYPE.period) + 14
+        ? fonts.bold.widthOfTextAtSize(sanitizePdfText(ed.period, uni), TYPE.period) + 12
         : 0;
       text(
-        truncateText(ed.degree || ed.school || "—", fonts.semibold, 9.75, CONTENT_W - periodW, uni),
-        M,
+        truncateText(ed.degree || ed.school || "—", fonts.bold, 8.75, MAIN_W - periodW, uni),
+        MAIN_X,
         y,
-        9.75,
-        fonts.semibold,
+        8.75,
+        fonts.bold,
         INK,
       );
-      if (ed.period) textR(ed.period, RIGHT, y, TYPE.period, fonts.semibold, MUTED);
-      y -= 12;
+      if (ed.period) textR(ed.period, RIGHT, y, TYPE.period, fonts.bold, MUTED);
+      y -= 11;
       if (ed.degree && ed.school) {
-        text(truncateText(ed.school, fonts.regular, TYPE.sub, CONTENT_W, uni), M, y, TYPE.sub, fonts.regular, MUTED);
-        y -= 12;
+        text(truncateText(ed.school, fonts.regular, 8, MAIN_W, uni), MAIN_X, y, 8, fonts.regular, MUTED);
+        y -= 10;
       }
-      y -= 4;
+      y -= itemGap() - 3;
     }
-    y -= itemGap() - 4;
-  };
-
-  /**
-   * Talen: zelfde kop-contract als elke andere sectie (dikke streep + 11pt bold
-   * caps), maar de waarden staan op DEZELFDE regel als de titel i.p.v. eronder.
-   *
-   * Waarom die uitzondering: als volwaardig blok kost deze sectie ~65pt voor één
-   * regel tekst, en dat is precies genoeg om "Talen" plus het contactblok in hun
-   * eentje naar pagina 2 te duwen. Een tweede pagina met drie woorden erop leest
-   * als een fout. Talen zijn operationeel relevant (toolbox, veiligheidsinstructie),
-   * maar geen selectiecriterium — dus die 25pt gaan naar de secties die het wél zijn.
-   */
-  const drawLanguages = () => {
-    if (!doc.languages.length) return;
-    const label = doc.languages
-      .map((l) => (l.level ? `${l.name} (${l.level})` : l.name))
-      .filter(Boolean)
-      .join("   ·   ");
-    if (!label) return;
-    gap();
-    ensure(20);
-    y -= TYPE.section;
-    textTracked("LANGUAGES", M, y, TYPE.section, fonts.bold, INK, 0.9);
-    line(M, y - 6, RIGHT, 0.6);
-    y -= titleGap();
-    text(label, M, y, TYPE.sub + 0.5, fonts.regular, INK);
-    // Cursor voorbij de regel zetten: anders tekent het blok hieronder er bovenop.
-    y -= 13;
-  };
-
-  /**
-   * Afsluitend contactblok: de enige call-to-action op het CV. Staat onderaan en
-   * niet in de kopbalk, omdat het daar de functietitel wegdrukte — en omdat een
-   * lezer die hier is aangekomen precies dán wil weten hoe hij deze man krijgt.
-   *
-   * Bij een geanonimiseerd CV verklaart dit blok meteen waarom er "Michał W." staat:
-   * zonder die zin leest een halve naam als een slordig CV i.p.v. een bewuste keuze.
-   */
-  const drawContactBlock = () => {
-    if (!doc.contactLines.length) return;
-    const noteText = doc.anonymized
-      ? `Dit CV is geanonimiseerd. Volledige gegevens en een kennismaking lopen via ${doc.companyName}.`
-      : "";
-    const padY = 12;
-    const labelH = 12;
-    const linesH = 13;
-    const noteLines = noteText ? wrapText(noteText, fonts.regular, TYPE.foot, CONTENT_W - 34, uni) : [];
-    const blockH = padY * 2 + labelH + linesH + noteLines.length * 10;
-
-    gap();
-    ensure(blockH);
-    // Meelopend in de tekst, NIET verankerd aan de paginavoet. Verankeren oogt op
-    // een mager CV mooier, maar dan zet dit blok de cursor op de bodem: de
-    // opvul-berekening hieronder ziet dan geen ruimte meer (slack = 0) én op een vol
-    // CV zou de laatste sectie eroverheen lopen. De opvulling verdeelt de ruimte al.
-    const top = y + 10;
-    rect(M, top - blockH, CONTENT_W, blockH, CHIP_BG);
-    // Zwarte accentstreep links: zelfde vormtaal als de sectiekoppen.
-    rect(M, top - blockH, 3, blockH, BRAND);
-
-    let by = top - padY - 9;
-    text(doc.contactLabel, M + 16, by, 9.5, fonts.bold, INK);
-    by -= linesH;
-    text(doc.contactLines.join("   ·   "), M + 16, by, TYPE.sub, fonts.regular, INK);
-    for (const l of noteLines) {
-      by -= 10;
-      text(l, M + 16, by, TYPE.foot, fonts.regular, MUTED);
-    }
-    y = top - blockH;
+    y += itemGap() - 3;
   };
 
   const layout = (p: Pass): LayoutResult => {
@@ -616,12 +723,9 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
     gapUnits = 0;
     newPage();
     drawSummary();
-    drawSkills();
     drawCertificates();
     drawExperience();
     drawEducation();
-    drawLanguages();
-    drawContactBlock();
     return { pageCount, endY: y, gapUnits };
   };
 
@@ -629,13 +733,13 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   //
   // Twee kwalen met één mechanisme. Eerst meten op het basisritme, dan bijsturen:
   //
-  //  - NET TE LANG: een CV dat 40pt tekortkomt, dumpt "Talen" in z'n eentje op
-  //    pagina 2. Dat leest als een fout, niet als een tweede pagina. Haal dan het
-  //    ritme aan tot het wél past. Lukt het ook aangehaald niet, dan is het CV écht
-  //    langer: laat het basisritme staan en breek gewoon.
-  //  - VEEL TE KORT: één functie en twee skills laten de onderste helft leeg; dat
-  //    oogt als een half ingevuld formulier. Verdeel de resthoogte dan over de
-  //    sectie-overgangen.
+  //  - NET TE LANG: een CV dat 40pt tekortkomt, dumpt "Opleidingen" in z'n
+  //    eentje op pagina 2. Dat leest als een fout, niet als een tweede pagina.
+  //    Haal dan het ritme aan tot het wél past. Lukt het ook aangehaald niet,
+  //    dan is het CV écht langer: laat het basisritme staan en breek gewoon.
+  //  - VEEL TE KORT: één functie en twee certificaten laten de onderste helft
+  //    leeg; dat oogt als een half ingevuld formulier. Verdeel de resthoogte dan
+  //    over de sectie-overgangen.
   const base = layout({ dry: true, gapExtra: 0, density: 1 });
   let density = 1;
   if (base.pageCount > 1) {
@@ -653,14 +757,13 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   let gapExtra = 0;
   if (base.pageCount === 1 && base.gapUnits > 0) {
     const slack = base.endY - BOTTOM;
-    // 0,88x i.p.v. alles: het contactblok mag niet tegen de voetlijn plakken. De
-    // bovengrens is een smaakgrens — meer dan ~46pt tussen twee secties leest niet
-    // meer als ritme maar als een gat, en dan is wat leegte onderaan eerlijker.
-    let wens = Math.max(0, Math.min(46, (slack * 0.88) / base.gapUnits));
-    // Opvullen mag nooit een pagina KOSTEN. Die 0,88 is niet veilig genoeg: `ensure()`
-    // kijkt een stukje conservatiever dan waar een blok echt eindigt, dus een CV dat
-    // op de millimeter paste, duwde het contactblok alsnog in z'n eentje naar pagina 2.
-    // Narekenen is de enige betrouwbare check — terugschalen tot het weer past.
+    // 0,8x i.p.v. alles: de laatste sectie mag niet tegen de voetlijn plakken.
+    // De bovengrens is een smaakgrens — meer dan ~40pt tussen twee secties leest
+    // niet meer als ritme maar als een gat, en dan is wat leegte onderaan
+    // eerlijker.
+    let wens = Math.max(0, Math.min(32, (slack * 0.8) / base.gapUnits));
+    // Opvullen mag nooit een pagina KOSTEN. Narekenen is de enige betrouwbare
+    // check — terugschalen tot het weer past.
     for (let i = 0; i < 8 && wens > 0.5; i++) {
       if (layout({ dry: true, gapExtra: wens, density: 1 }).pageCount === 1) {
         gapExtra = wens;
@@ -671,23 +774,27 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   }
   layout({ dry: false, gapExtra, density });
 
-  // ---- voettekst ------------------------------------------------------------
+  // ---- voetregel ------------------------------------------------------------
   pages.forEach((p, i) => {
-    const footY = M - 18;
-    p.drawLine({ start: { x: M, y: footY + 13 }, end: { x: RIGHT, y: footY + 13 }, thickness: 0.5, color: LINE });
-    p.drawText(truncateText(`${FOOT_BRAND} | ${doc.displayName}`, fonts.semibold, TYPE.foot, CONTENT_W - 60, uni), {
-      x: M,
-      y: footY,
-      size: TYPE.foot,
-      font: fonts.semibold,
-      color: MUTED,
+    p.drawLine({
+      start: { x: M, y: FOOT_RULE },
+      end: { x: RIGHT, y: FOOT_RULE },
+      thickness: 0.6,
+      color: LINE,
     });
-    const nr = `Page ${i + 1}`;
-    p.drawText(nr, {
-      x: RIGHT - fonts.regular.widthOfTextAtSize(nr, TYPE.foot),
-      y: footY,
+    p.drawText(truncateText(doc.footerLine, fonts.regular, TYPE.foot, RIGHT - M - 90, uni), {
+      x: M,
+      y: FOOT_BASE,
       size: TYPE.foot,
       font: fonts.regular,
+      color: MUTED,
+    });
+    const nr = `Pagina ${i + 1} van ${pages.length}`;
+    p.drawText(nr, {
+      x: RIGHT - fonts.semibold.widthOfTextAtSize(nr, TYPE.foot),
+      y: FOOT_BASE,
+      size: TYPE.foot,
+      font: fonts.semibold,
       color: MUTED,
     });
   });
@@ -695,9 +802,17 @@ export async function renderCvPdf(doc: CvDoc, opties: CvPdfOpties = {}): Promise
   return pdf.save();
 }
 
+/** De eerste regel van het contactblok is "Naam · Functie" (zie cv-layout.ts). */
+function contactNaam(doc: CvDoc): string {
+  return (doc.contactLines[0] ?? "").split(" · ")[0] ?? "";
+}
+function contactRol(doc: CvDoc): string {
+  return (doc.contactLines[0] ?? "").split(" · ")[1] ?? "";
+}
+
 /** Logo als PDF-image, of null als het ontbreekt/onleesbaar is (→ tekst-wordmark). */
-async function embedLogo(pdf: PDFDocument, wit: boolean) {
-  const logo = getCvLogoFile(wit);
+async function embedLogo(pdf: PDFDocument) {
+  const logo = getCvLogoFile(false);
   if (!logo || ![".png", ".jpg", ".jpeg"].includes(logo.ext)) return null;
   try {
     return logo.ext === ".png" ? await pdf.embedPng(logo.bytes) : await pdf.embedJpg(logo.bytes);
@@ -708,8 +823,8 @@ async function embedLogo(pdf: PDFDocument, wit: boolean) {
 
 /**
  * De pasfoto. pdf-lib kent alleen PNG en JPEG; een webp of heic uit een telefoon
- * levert geen fout op maar gewoon geen foto — de kopbalk valt dan terug op de
- * variant zonder.
+ * levert geen fout op maar gewoon geen foto — de zijkolom begint dan met de
+ * contactkaart.
  */
 async function embedPhoto(pdf: PDFDocument, photo: CvPdfOpties["photo"]) {
   if (!photo?.bytes?.length) return null;

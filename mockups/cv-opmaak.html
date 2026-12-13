@@ -1,0 +1,484 @@
+<!doctype html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mockup · Het Q4S-CV (CV opmaak)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<!--
+  HET Q4S-CV — nieuw template (plan 2026-12-09-cv-layout.md, T2 + aanvulling eigenaar 2026-12-13).
+  VERZONNEN GEGEVENS. Geen enkele naam, werkgever of certificaat hieronder komt uit de database.
+
+  Wat dit vel moet doen:
+   · korter — maximaal 2 A4, hooguit 5 functies, oudere klussen op één regel;
+   · een profieltekst bovenaan ("Over <voornaam>");
+   · het vaste contactblok van Q4S (Gjil · 06 · gjil.dejong@ · info@ · q4s.nl) in de zijkolom;
+   · zwart/wit met één accent, want het logo is zwart-wit en elke steunkleur vecht ermee;
+   · pagina 2 houdt dezelfde kolomlijn, met de contactregel bovenaan herhaald.
+
+  Maten zijn 1-op-1 die van de PDF (src/lib/cv-pdf.ts): A4, marge 48pt, zijkolom 152pt,
+  gutter 24pt, hoofdkolom 323pt. 1pt = 0.3528mm.
+-->
+<style>
+:root{
+  --ink:#131316;        /* tekst + accent (Q4S-zwart, = cvAccent) */
+  --ink2:#3d3f45;
+  --mute:#70737b;
+  --faint:#9b9ea5;
+  --line:#dcdce0;
+  --hair:#ececef;
+  --chip:#f2f2f4;
+  --tint:#f6f6f8;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#e9e9ec;font-family:Manrope,system-ui,sans-serif;color:var(--ink);-webkit-font-smoothing:antialiased}
+.canvas{padding:28px;display:flex;flex-wrap:wrap;gap:28px;align-items:flex-start;justify-content:center}
+.set{display:flex;flex-direction:column;gap:10px}
+.cap{font-size:12px;font-weight:700;color:#5b5e66;letter-spacing:.02em}
+.cap span{font-weight:500;color:#85888f}
+
+/* ---- het vel ---------------------------------------------------------- */
+.vel{
+  width:210mm;height:297mm;background:#fff;position:relative;overflow:hidden;
+  box-shadow:0 10px 34px rgb(0 0 0/.14),0 0 0 1px rgb(0 0 0/.06);
+  padding:16.93mm;                /* 48pt */
+  display:flex;flex-direction:column;
+  font-size:9.25pt;line-height:1.42;
+}
+
+/* ---- kopblok (pagina 1) ------------------------------------------------ */
+.kop{display:flex;align-items:flex-start;gap:12mm}
+.label{font-size:7.25pt;font-weight:800;letter-spacing:.19em;text-transform:uppercase;color:var(--ink)}
+.naam{font-size:25pt;font-weight:800;letter-spacing:-.025em;line-height:1.02;margin:5.4mm 0 0}
+.functie{font-size:11pt;font-weight:700;letter-spacing:-.005em;margin:1.5mm 0 0;color:var(--ink2)}
+.meta{font-size:8.5pt;color:var(--mute);margin:1.4mm 0 0}
+.merk{margin-left:auto;text-align:right;flex:none}
+.merk img{height:15mm;display:block}
+.regel{margin:5.2mm 0 0;height:0;border-top:1px solid var(--line);position:relative}
+.regel::before{content:"";position:absolute;left:0;top:-1.5px;width:17mm;height:3px;background:var(--ink)}
+
+/* ---- kopblok (vervolgpagina) ------------------------------------------ */
+.kop2{display:flex;align-items:center;gap:8mm;padding-bottom:3.4mm;border-bottom:1px solid var(--line)}
+.kop2 .label{font-size:6.75pt;letter-spacing:.17em;color:var(--mute)}
+.kop2 img{height:7.2mm;margin-left:auto}
+
+/* ---- twee kolommen ----------------------------------------------------- */
+.body{display:grid;grid-template-columns:53.62mm 8.47mm minmax(0,1fr);flex:1;min-height:0;padding-top:6.2mm;overflow:hidden}
+/* De zijkolom mag NOOIT over de voetregel heen lopen: hij is een vaste kaart,
+   geen stroom. In de PDF betekent dat: past hij niet, dan vallen de minst
+   belangrijke blokken eruit (eerst "Kandidaat", daarna chips). */
+.zij{min-width:0;overflow:hidden}
+.scheiding{border-left:1px solid var(--hair);margin:0 auto}
+.hoofd{min-width:0}
+
+/* ---- blokken ----------------------------------------------------------- */
+.blok{margin-bottom:5.6mm}
+.blok:last-child{margin-bottom:0}
+.bkop{font-size:7.25pt;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--ink);
+      padding-bottom:1.3mm;border-bottom:1px solid var(--line);margin-bottom:2.4mm}
+.zij .bkop{font-size:6.9pt;letter-spacing:.14em;color:var(--mute);border-bottom-color:var(--hair)}
+
+/* contactkaart */
+.kaart{background:var(--tint);border-left:2.5px solid var(--ink);padding:3mm 3.2mm;margin-bottom:5.6mm}
+.kaart .t{font-size:6.9pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--mute);margin-bottom:1.6mm}
+.kaart .n{font-size:9.75pt;font-weight:800;letter-spacing:-.01em}
+.kaart .r{font-size:8pt;color:var(--mute);margin-bottom:1.8mm}
+.kaart .l{font-size:8.25pt;color:var(--ink2);display:flex;gap:1.8mm;align-items:baseline}
+.kaart .l b{font-weight:700;color:var(--ink)}
+.kaart .l + .l{margin-top:.9mm}
+.anon{font-size:7.4pt;line-height:1.35;color:var(--faint);margin:-3.6mm 0 5.6mm}
+
+.pas{width:100%;aspect-ratio:1;background:var(--chip);margin-bottom:4mm;
+     display:grid;place-items:center;color:var(--faint);font-size:8pt;font-weight:600;
+     box-shadow:0 0 0 1px var(--line)}
+
+.zrij{display:flex;justify-content:space-between;gap:2mm;font-size:8.5pt;padding:.7mm 0}
+.zrij b{font-weight:700}
+.zrij span{color:var(--mute)}
+.chips{display:flex;flex-wrap:wrap;gap:1.2mm}
+.chip{background:var(--chip);padding:.7mm 1.8mm;font-size:7.9pt;font-weight:600;color:var(--ink2);border-radius:2px}
+.zteks{font-size:8.5pt;color:var(--ink2)}
+
+/* profieltekst */
+.over{font-size:9.75pt;line-height:1.5;color:var(--ink2)}
+.over b{color:var(--ink);font-weight:700}
+
+/* certificaten */
+.cert{display:flex;gap:3mm;align-items:baseline;padding:1.5mm 0;border-bottom:1px solid var(--hair)}
+.cert:last-child{border-bottom:0}
+.cert .n{font-size:9pt;font-weight:700;flex:1;min-width:0}
+.cert .u{display:block;font-size:7.9pt;font-weight:500;color:var(--mute);margin-top:.3mm}
+.cert .j{font-size:8pt;font-weight:700;white-space:nowrap}
+
+/* werkervaring */
+.job{margin-bottom:3.8mm;break-inside:avoid}
+.job:last-child{margin-bottom:0}
+.jkop{display:flex;gap:3mm;align-items:baseline}
+.jkop .r{font-size:9.5pt;font-weight:800;letter-spacing:-.01em;flex:1;min-width:0}
+.jkop .p{font-size:8pt;font-weight:700;color:var(--mute);white-space:nowrap}
+.jsub{font-size:8.25pt;color:var(--mute);margin:.5mm 0 1.4mm}
+.job ul{margin:0;padding:0;list-style:none}
+.job li{position:relative;padding-left:3.4mm;font-size:8.75pt;line-height:1.46;margin-bottom:.7mm;color:var(--ink2)}
+.job li::before{content:"";position:absolute;left:0;top:1.45mm;width:1.5mm;height:1.5mm;background:var(--ink);opacity:.55}
+.eerder{font-size:8pt;color:var(--mute);padding-top:1.6mm;border-top:1px solid var(--hair);margin-top:1mm}
+.eerder b{color:var(--ink2);font-weight:700}
+
+/* opleiding */
+.opl{display:flex;gap:3mm;align-items:baseline;padding:1.1mm 0}
+.opl .d{font-size:8.75pt;font-weight:700;flex:1;min-width:0}
+.opl .d span{display:block;font-weight:500;font-size:8pt;color:var(--mute)}
+.opl .p{font-size:8pt;font-weight:700;color:var(--mute);white-space:nowrap}
+
+/* voet */
+.voet{margin-top:auto;padding-top:2.6mm;border-top:1px solid var(--line);
+      display:flex;gap:4mm;font-size:7.25pt;color:var(--mute)}
+.voet .p{margin-left:auto;white-space:nowrap}
+.voet b{font-weight:700;color:var(--ink2)}
+.vervolg{font-size:7.5pt;color:var(--mute);padding-bottom:2.6mm;margin-bottom:3.6mm;border-bottom:1px solid var(--hair)}
+.vervolg b{color:var(--ink2);font-weight:700}
+</style>
+</head>
+<body>
+<div class="canvas">
+
+<!-- ================================================================= -->
+<!-- VARIANT A — kort CV, anoniem: past op één A4                      -->
+<!-- ================================================================= -->
+<div class="set">
+  <p class="cap">A · kort CV, anoniem <span>— één A4</span></p>
+
+  <div class="vel">
+    <div class="kop">
+      <div>
+        <div class="label">Kandidaatprofiel</div>
+        <h1 class="naam">Tomasz W.</h1>
+        <p class="functie">QA/QC Inspecteur · Lassen &amp; NDO</p>
+        <p class="meta">Regio Rotterdam · Beschikbaar: per direct · 11 jaar ervaring</p>
+      </div>
+      <div class="merk"><img src="../public/logo/cv/q4s-logo.png" alt="Q4S Project Partners"></div>
+    </div>
+    <div class="regel"></div>
+
+    <div class="body">
+      <div class="zij">
+        <div class="kaart">
+          <div class="t">Uw contactpersoon</div>
+          <div class="n">Gjil de Jong</div>
+          <div class="r">Recruiter</div>
+          <div class="l"><b>T</b> +31 6 83859566</div>
+          <div class="l"><b>E</b> gjil.dejong@q4s.nl</div>
+          <div class="l"><b>E</b> info@q4s.nl</div>
+          <div class="l"><b>W</b> q4s.nl</div>
+        </div>
+
+        <p class="anon">Dit CV is geanonimiseerd. Volledige gegevens en een
+          kennismaking lopen via Q4S.</p>
+
+        <div class="blok">
+          <div class="bkop">Talen</div>
+          <div class="zrij"><b>Pools</b><span>moedertaal</span></div>
+          <div class="zrij"><b>Engels</b><span>vloeiend</span></div>
+          <div class="zrij"><b>Nederlands</b><span>B1</span></div>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Vaardigheden</div>
+          <div class="chips">
+            <span class="chip">Visuele lasinspectie</span>
+            <span class="chip">ISO 5817</span>
+            <span class="chip">EN 1090</span>
+            <span class="chip">PT / MT</span>
+            <span class="chip">Lasboekcontrole</span>
+            <span class="chip">WPS / WPQR</span>
+            <span class="chip">Offshore</span>
+            <span class="chip">Rapportage</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="scheiding"></div>
+
+      <div class="hoofd">
+        <div class="blok">
+          <div class="bkop">Over Tomasz</div>
+          <p class="over" style="margin:0">
+            Tomasz is QA/QC-inspecteur met elf jaar ervaring in staalbouw, offshore en
+            petrochemie. Hij controleert laswerk volgens ISO 5817 en EN 1090, begeleidt
+            lassers bij kwalificaties en houdt de lasboeken bij. Hij werkt zelfstandig op
+            locatie, rapporteert kort en bruikbaar, en is gewend aan toolboxen en
+            veiligheidsinstructies in het Engels. Per direct beschikbaar voor 40 uur.
+          </p>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Certificaten</div>
+          <div class="cert">
+            <div class="n">VCA VOL<span class="u">Besacc-VCA</span></div>
+            <div class="j">geldig t/m 2029</div>
+          </div>
+          <div class="cert">
+            <div class="n">ISO 9712 NDT niveau 2 — PT, MT<span class="u">Lloyd&rsquo;s Register</span></div>
+            <div class="j">2024</div>
+          </div>
+          <div class="cert">
+            <div class="n">Welding Inspector (IWI-C)<span class="u">NIL</span></div>
+            <div class="j">2021</div>
+          </div>
+          <div class="cert">
+            <div class="n">Offshore BOSIET / HUET<span class="u">Falck</span></div>
+            <div class="j">geldig t/m 2027</div>
+          </div>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Werkervaring</div>
+
+          <div class="job">
+            <div class="jkop"><div class="r">QA/QC Inspecteur</div><div class="p">2021 – heden</div></div>
+            <p class="jsub">Noordkaap Staalbouw · Vlissingen</p>
+            <ul>
+              <li>Visuele en NDO-inspectie van lasverbindingen op jacketsecties, volgens ISO 5817 klasse B.</li>
+              <li>Opstellen en controleren van lasboeken, WPS/WPQR en reparatierapporten.</li>
+              <li>Eerste aanspreekpunt voor de klasse-inspecteur bij keuringen op locatie.</li>
+            </ul>
+          </div>
+
+          <div class="job">
+            <div class="jkop"><div class="r">Lasinspecteur</div><div class="p">2017 – 2021</div></div>
+            <p class="jsub">Delta Industrial Services · Terneuzen</p>
+            <ul>
+              <li>Dagelijkse inspectie van pijpleidingwerk in de petrochemie (turnarounds).</li>
+              <li>Begeleiding van lasserskwalificaties volgens ISO 9606-1.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Opleidingen</div>
+          <div class="opl"><div class="d">MBO 4 Werktuigbouwkunde<span>ROC Zeeland</span></div><div class="p">2010 – 2014</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="voet">
+      <span><b>Q4S Project Partners</b> · Driemanssteeweg 412 · 3084 CB Rotterdam · KvK 86742193 · q4s.nl</span>
+      <span class="p">Pagina 1 van 1</span>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================= -->
+<!-- VARIANT B — vol CV op naam, met pasfoto: twee A4                  -->
+<!-- ================================================================= -->
+<div class="set">
+  <p class="cap">B · vol CV op naam, met pasfoto <span>— twee A4</span></p>
+
+  <!-- pagina 1 -->
+  <div class="vel">
+    <div class="kop">
+      <div>
+        <div class="label">Kandidaatprofiel</div>
+        <h1 class="naam">Tomasz Wiśniewski</h1>
+        <p class="functie">Senior QA/QC Inspecteur · Lassen &amp; NDO</p>
+        <p class="meta">Rotterdam · Beschikbaar: per 1 februari · 18 jaar ervaring</p>
+      </div>
+      <div class="merk"><img src="../public/logo/cv/q4s-logo.png" alt="Q4S Project Partners"></div>
+    </div>
+    <div class="regel"></div>
+
+    <div class="body">
+      <div class="zij">
+        <div class="pas">pasfoto</div>
+
+        <div class="kaart">
+          <div class="t">Uw contactpersoon</div>
+          <div class="n">Gjil de Jong</div>
+          <div class="r">Recruiter</div>
+          <div class="l"><b>T</b> +31 6 83859566</div>
+          <div class="l"><b>E</b> gjil.dejong@q4s.nl</div>
+          <div class="l"><b>E</b> info@q4s.nl</div>
+          <div class="l"><b>W</b> q4s.nl</div>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Talen</div>
+          <div class="zrij"><b>Pools</b><span>moedertaal</span></div>
+          <div class="zrij"><b>Engels</b><span>vloeiend</span></div>
+          <div class="zrij"><b>Nederlands</b><span>B2</span></div>
+          <div class="zrij"><b>Duits</b><span>A2</span></div>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Vaardigheden</div>
+          <div class="chips">
+            <span class="chip">Visuele lasinspectie</span>
+            <span class="chip">ISO 5817</span>
+            <span class="chip">EN 1090-2</span>
+            <span class="chip">ASME IX</span>
+            <span class="chip">PT / MT / UT</span>
+            <span class="chip">WPS / WPQR</span>
+            <span class="chip">Lasboeken</span>
+            <span class="chip">Turnarounds</span>
+            <span class="chip">Offshore</span>
+            <span class="chip">Rapportage</span>
+          </div>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Kandidaat</div>
+          <p class="zteks" style="margin:0">t.wisniewski@voorbeeld.nl<br>+31 6 12 34 56 78</p>
+        </div>
+      </div>
+
+      <div class="scheiding"></div>
+
+      <div class="hoofd">
+        <div class="blok">
+          <div class="bkop">Over Tomasz</div>
+          <p class="over" style="margin:0">
+            Tomasz is senior QA/QC-inspecteur met achttien jaar ervaring in staalbouw,
+            offshore en petrochemie. Hij controleert laswerk volgens ISO 5817, EN 1090-2 en
+            ASME IX, stuurt NDO-ploegen aan en bewaakt het lasdossier van offerte tot
+            oplevering. Hij werkt zelfstandig op locatie, schakelt makkelijk met klasse en
+            opdrachtgever, en is per 1 februari beschikbaar voor 40 uur.
+          </p>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Certificaten</div>
+          <div class="cert">
+            <div class="n">VCA VOL<span class="u">Besacc-VCA</span></div>
+            <div class="j">geldig t/m 2029</div>
+          </div>
+          <div class="cert">
+            <div class="n">ISO 9712 NDT niveau 2 — PT, MT, UT<span class="u">Lloyd&rsquo;s Register</span></div>
+            <div class="j">2024</div>
+          </div>
+          <div class="cert">
+            <div class="n">International Welding Inspector — Comprehensive (IWI-C)<span class="u">NIL</span></div>
+            <div class="j">2019</div>
+          </div>
+          <div class="cert">
+            <div class="n">NEN-EN-ISO 9606-1 135 P BW FM1 S t10 PB ss nb<span class="u">TÜV Rheinland</span></div>
+            <div class="j">geldig t/m 2027</div>
+          </div>
+          <div class="cert">
+            <div class="n">Offshore BOSIET / HUET<span class="u">Falck Safety Services</span></div>
+            <div class="j">geldig t/m 2027</div>
+          </div>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Werkervaring</div>
+
+          <div class="job">
+            <div class="jkop"><div class="r">Senior QA/QC Inspecteur</div><div class="p">2021 – heden</div></div>
+            <p class="jsub">Noordkaap Staalbouw · Vlissingen</p>
+            <ul>
+              <li>Visuele en NDO-inspectie van lasverbindingen op jacketsecties en monopiles, volgens ISO 5817 klasse B.</li>
+              <li>Opstellen en bewaken van het lasdossier: WPS, WPQR, lasboeken en reparatierapporten.</li>
+              <li>Aanspreekpunt voor klasse-inspecteur en opdrachtgever bij keuringen op locatie.</li>
+              <li>Begeleiding van vier lassers bij hun hernieuwde kwalificatie (ISO 9606-1).</li>
+            </ul>
+          </div>
+
+          <div class="job">
+            <div class="jkop"><div class="r">QA/QC Inspecteur</div><div class="p">2017 – 2021</div></div>
+            <p class="jsub">Delta Industrial Services · Terneuzen</p>
+            <ul>
+              <li>Dagelijkse inspectie van pijpleiding- en tankwerk tijdens turnarounds in de petrochemie.</li>
+              <li>Vrijgave van laswerk volgens ASME IX en klantspecificaties.</li>
+              <li>Coördinatie met de NDO-onderaannemer over PT-, MT- en UT-rapporten.</li>
+              <li>Invoeren van een vaste checklist, waarmee de hoeveelheid herkeuringen zichtbaar daalde.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="voet">
+      <span><b>Q4S Project Partners</b> · Driemanssteeweg 412 · 3084 CB Rotterdam · KvK 86742193 · q4s.nl</span>
+      <span class="p">Pagina 1 van 2</span>
+    </div>
+  </div>
+
+  <!-- pagina 2 -->
+  <div class="vel">
+    <div class="kop2">
+      <div class="label">Kandidaatprofiel · Tomasz Wiśniewski</div>
+      <img src="../public/logo/cv/q4s-logo.png" alt="Q4S Project Partners">
+    </div>
+
+    <div class="body">
+      <div class="zij">
+        <!-- Pagina 2 houdt dezelfde kolomlijn; de zijkolom herhaalt alleen het
+             contact, zodat ook een losgeprint vel compleet is. -->
+        <div class="kaart">
+          <div class="t">Uw contactpersoon</div>
+          <div class="n">Gjil de Jong</div>
+          <div class="r">Recruiter</div>
+          <div class="l"><b>T</b> +31 6 83859566</div>
+          <div class="l"><b>E</b> gjil.dejong@q4s.nl</div>
+        </div>
+      </div>
+
+      <div class="scheiding"></div>
+
+      <div class="hoofd">
+        <div class="blok">
+          <div class="bkop">Werkervaring <span style="font-weight:600;letter-spacing:0;text-transform:none;color:var(--faint)">(vervolg)</span></div>
+
+          <div class="job">
+            <div class="jkop"><div class="r">Lasinspecteur</div><div class="p">2014 – 2017</div></div>
+            <p class="jsub">Hanze Pipe Solutions · Groningen</p>
+            <ul>
+              <li>Inspectie van prefab pijpspools voor de food- en farma-industrie (RVS, orbitaal lassen).</li>
+              <li>Controle van materiaalcertificaten (3.1) en traceerbaarheid per spool.</li>
+              <li>Opleveringsdossiers samengesteld voor de eindklant.</li>
+            </ul>
+          </div>
+
+          <div class="job">
+            <div class="jkop"><div class="r">Lasser / voorman</div><div class="p">2011 – 2014</div></div>
+            <p class="jsub">Stocznia Północna · Gdańsk, Polen</p>
+            <ul>
+              <li>MIG/MAG- en TIG-werk aan scheepssecties, positie PB en PF.</li>
+              <li>Begeleiding van drie lassers in opleiding.</li>
+              <li>Eerste lijnscontrole op eigen werk vóór aanbieding aan de inspecteur.</li>
+            </ul>
+          </div>
+
+          <div class="job">
+            <div class="jkop"><div class="r">Lasser</div><div class="p">2008 – 2011</div></div>
+            <p class="jsub">Baltic Steel Works · Gdynia, Polen</p>
+            <ul>
+              <li>Constructiewerk in scheepsbouw; MIG/MAG op dikwandig plaatwerk.</li>
+              <li>Werken volgens tekening en WPS.</li>
+            </ul>
+          </div>
+
+          <p class="eerder">
+            <b>Eerdere opdrachten:</b> Lasser bij Pomorska Konstrukcja (2007 – 2008) ·
+            Assistent-lasser bij Stal-Serwis (2006 – 2007)
+          </p>
+        </div>
+
+        <div class="blok">
+          <div class="bkop">Opleidingen</div>
+          <div class="opl"><div class="d">MBO 4 Werktuigbouwkunde<span>ROC Zeeland</span></div><div class="p">2015 – 2018</div></div>
+          <div class="opl"><div class="d">Technikum Mechaniczne<span>Zespół Szkół Technicznych, Gdańsk</span></div><div class="p">2002 – 2006</div></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="voet">
+      <span><b>Q4S Project Partners</b> · Driemanssteeweg 412 · 3084 CB Rotterdam · KvK 86742193 · q4s.nl</span>
+      <span class="p">Pagina 2 van 2</span>
+    </div>
+  </div>
+</div>
+
+</div>
+</body>
+</html>

@@ -28,12 +28,14 @@ const profiel = {
 };
 const settings = { companyName: "Q4S", email: "admin@q4s.nl", phone: "+31 85 782 6818", website: "q4s.nl", address: "Driemanssteeweg 412", postalCode: "3084 CB", city: "Rotterdam", kvkNumber: "12345678" };
 
-test("een enorm CV wordt een Q4S-CV van maximaal 3 pagina's", async () => {
+test("een enorm CV blijft binnen 3 pagina's en volgt de inkort-regels", async () => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const doc = buildCvDoc(profiel as any, settings as any, null);
   const pdf = await PDFDocument.load(await renderCvPdf(doc));
-  // Het doel is 2 A4 (eigenaar, 2026-12-13); dat haalt pas het nieuwe template
-  // met zijkolom (T2). De inhoud is hier al ingekort, de opmaak nog niet.
+  // Dit is met opzet onrealistisch: 5 functies × 4 bullets van elk drie regels
+  // ís meer dan twee A4. Het harde plafond zit op de aantallen (kortCv), niet op
+  // gemeten hoogte — vandaar 3 als vangnet, en de 2-A4-eis op een echt CV
+  // hieronder.
   assert.ok(pdf.getPageCount() <= 3, `${pdf.getPageCount()} pagina's`);
   // De inkort-regels van kortCv() (zie cv-layout.ts) komen hier aan.
   assert.equal(doc.experience.length, CV_KORT.functies);
@@ -41,6 +43,56 @@ test("een enorm CV wordt een Q4S-CV van maximaal 3 pagina's", async () => {
   assert.equal(doc.experience[4].bullets.length, CV_KORT.bulletsOud);
   // De 15 functies die eraf vielen staan als één regel onder de werkervaring.
   assert.ok(doc.earlierLine?.startsWith("Eerdere opdrachten: "));
-  // En het contactblok is altijd Q4S, ook op een CV op naam.
+  // En het contactblok is altijd Q4S.
   assert.ok(doc.contactLines.some((l) => l.includes("Gjil de Jong")));
+});
+
+// Een vol, maar NORMAAL vakman-CV: 7 functies (5 op het vel), beknopte bullets,
+// 5 certificaten, 10 vaardigheden. Dit is waar de eis "max. 2 A4" over gaat.
+const bullet = "Visuele en NDO-inspectie van lasverbindingen op jacketsecties en monopiles, volgens ISO 5817 klasse B.";
+const echt = {
+  ...profiel,
+  anonymize: false,
+  summary:
+    "Tomasz is senior QA/QC-inspecteur met achttien jaar ervaring in staalbouw, offshore en " +
+    "petrochemie. Hij controleert laswerk volgens ISO 5817, EN 1090-2 en ASME IX, stuurt NDO-ploegen " +
+    "aan en bewaakt het lasdossier van offerte tot oplevering. Per 1 februari beschikbaar voor 40 uur.",
+  skillsJson: JSON.stringify(Array.from({ length: 10 }, (_, i) => `Vaardigheid ${i}`)),
+  languagesJson: JSON.stringify(Array.from({ length: 4 }, (_, i) => ({ name: `Taal ${i}`, level: "vloeiend" }))),
+  experienceJson: JSON.stringify(
+    Array.from({ length: 7 }, (_, i) => ({
+      employer: `Werkgever ${i} B.V.`, role: "QA/QC Inspecteur", period: `${2008 + i * 2} – ${2010 + i * 2}`, location: "Rotterdam",
+      bullets: Array.from({ length: 4 }, () => bullet),
+    })),
+  ),
+  educationJson: JSON.stringify(Array.from({ length: 2 }, (_, i) => ({ school: `School ${i}`, degree: "MBO 4 Werktuigbouw", period: "1995 – 1999" }))),
+  certificatesJson: JSON.stringify(Array.from({ length: 5 }, (_, i) => ({ name: `ISO 9712 NDT niveau ${i}`, issuer: "Lloyd's Register", year: "geldig t/m 2027" }))),
+};
+
+test("een vol maar normaal vakman-CV past op twee A4", async () => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const doc = buildCvDoc(echt as any, settings as any, { email: "t@voorbeeld.nl", phone: "+31 6 12 34 56 78" } as any);
+  const pdf = await PDFDocument.load(await renderCvPdf(doc));
+  assert.ok(pdf.getPageCount() <= 2, `${pdf.getPageCount()} pagina's`);
+  // Op naam: dan staan zijn eigen gegevens er apart bij, náást het Q4S-blok.
+  assert.deepEqual(doc.candidateLines, ["t@voorbeeld.nl", "+31 6 12 34 56 78"]);
+  assert.equal(doc.summaryLabel, "Over Jan");
+});
+
+test("een kort CV past op één A4", async () => {
+  const kort = {
+    ...echt,
+    experienceJson: JSON.stringify([
+      {
+        employer: "Noordkaap Staalbouw", role: "QA/QC Inspecteur", period: "2021 – heden", location: "Vlissingen",
+        bullets: [bullet, bullet, bullet],
+      },
+    ]),
+    certificatesJson: JSON.stringify([{ name: "VCA VOL", issuer: "Besacc-VCA", year: "geldig t/m 2029" }]),
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const doc = buildCvDoc(kort as any, settings as any, null);
+  const pdf = await PDFDocument.load(await renderCvPdf(doc));
+  assert.equal(pdf.getPageCount(), 1);
+  assert.equal(doc.earlierLine, null);
 });
