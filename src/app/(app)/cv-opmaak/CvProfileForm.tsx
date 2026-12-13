@@ -22,6 +22,13 @@ import type {
  * De herhalende secties zijn client-state (toevoegen/verwijderen/herordenen kan
  * niet met platte form-velden) en gaan als JSON-tekst mee in verborgen inputs.
  * De server valideert die JSON opnieuw met Zod — zie saveCvProfile in actions.ts.
+ *
+ * STAAT MOMENTEEL NERGENS MEER IN: `/cv-opmaak/[id]` is sinds 2026-12-13 de
+ * editor, waarin je op het CV zélf werkt (zie `[id]/CvEditor.tsx`). Dit formulier
+ * blijft staan omdat het de énige ingang naar `saveCvProfile` is, en die hoort
+ * bij de livegang: de editor kan niet opslaan zolang v2 alleen-lezen is. Bij
+ * livegang: dit formulier óf weg (en de editor laten opslaan), óf terug als
+ * "velden nakijken" naast de editor. Niet zomaar laten liggen.
  */
 
 function SectionCard({

@@ -615,3 +615,64 @@ input[type="number"] {
 .facturatie-midden :is(th, td):not(:first-child) > :is(.flex, .inline-flex) {
   justify-content: center !important;
 }
+
+/* ---------------------------------------------------------------------------
+   Het A4-vel in de CV-editor (/cv-opmaak/[id]).
+
+   Inter, uit exact dezelfde bestanden die de PDF insluit (zie cv-fonts.ts).
+   Stond het vel in Manrope, dan breken de regels anders af dan op papier en is
+   "wat je ziet is de PDF" meteen een loze belofte. Kerning en ligaturen gaan
+   uit, want pdf-lib past die ook niet toe — zo lopen de regellengtes gelijk op.
+   --------------------------------------------------------------------------- */
+@font-face {
+  font-family: "Q4S CV";
+  src: url("/fonts/Inter-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Q4S CV";
+  src: url("/fonts/Inter-SemiBold.ttf") format("truetype");
+  font-weight: 600;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Q4S CV";
+  src: url("/fonts/Inter-Bold.ttf") format("truetype");
+  font-weight: 700;
+  font-display: swap;
+}
+
+.cv-vel {
+  font-family: "Q4S CV", var(--font-sans);
+  font-kerning: none;
+  font-variant-ligatures: none;
+  font-feature-settings:
+    "kern" 0,
+    "liga" 0;
+}
+
+/* Tekst op het vel waar je in kunt typen. In rust onzichtbaar (het vel moet
+   eruitzien als het CV), bij hover een vleugje merkkleur, bij typen een
+   duidelijke rand. Leeg → een grijze hint die nooit op papier komt. */
+.cv-bewerk {
+  border-radius: 2px;
+  outline: none;
+  cursor: text;
+  box-shadow: 0 0 0 2px transparent;
+  transition:
+    box-shadow 100ms ease,
+    background-color 100ms ease;
+}
+.cv-bewerk:hover {
+  background-color: var(--color-brand-50);
+  box-shadow: 0 0 0 2px var(--color-brand-50);
+}
+.cv-bewerk:focus {
+  background-color: #ffffff;
+  box-shadow: 0 0 0 2px var(--color-brand-300);
+}
+.cv-bewerk:empty::before {
+  content: attr(data-leeg);
+  color: var(--color-ink-300);
+}
