@@ -1,38 +1,32 @@
 import { Mail } from "lucide-react";
-import { BackLink } from "@/components/back-link";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import Link from "next/link";
-import { getCompanySettings } from "@/lib/settings";
 import { emailLogoDataUri, defaultBadgeDataUris } from "@/lib/email";
-import { currentUser } from "@/lib/session";
+import { eigenAccount } from "../toegang";
 import { db } from "@/lib/db";
 import {
   signatureFromSettings,
   renderSignatureDocument,
   renderSignatureHtml,
   renderSignatureText,
-  DEFAULT_SIG_DISCLAIMER,
 } from "@/lib/email-signature";
-import { saveSignature } from "./actions";
 import { CopySignatureButton } from "./CopySignatureButton";
-import { SignatureCompanyForm } from "./SignatureCompanyForm";
 
 export const metadata = { title: "E-mailhandtekening" };
 export const dynamic = "force-dynamic";
 
-export default async function HandtekeningPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ opgeslagen?: string }>;
-}) {
-  const { opgeslagen } = await searchParams;
-  const settings = await getCompanySettings();
+export default async function HandtekeningPage() {
+  const sessionUser = await eigenAccount();
+  const settings = await db.companySettings.findUnique({ where: { id: "default" }, select: {
+    emailSigWebsite:true, emailSigAddress:true, emailSigBadgesJson:true, emailSigDisclaimer:true,
+    kvkNumber:true, phone:true, email:true, website:true, address:true, postalCode:true, city:true, country:true,
+  }});
   const logo = emailLogoDataUri() ?? "";
 
   // Naam/functie/telefoon/e-mail komen van het ingelogde account, zodat iedereen
   // zijn EIGEN handtekening klaar heeft staan.
-  const sessionUser = await currentUser();
+
   const account = sessionUser
     ? await db.appUser.findUnique({
         where: { id: sessionUser.id },
@@ -60,7 +54,7 @@ export default async function HandtekeningPage({
     email: account?.email || "",
   };
 
-  const sig = signatureFromSettings(settings, logo, signer);
+  const sig = signatureFromSettings(settings ?? {}, logo, signer);
   // Standaard staan de Q4S-keurmerken (DNV/VCU/SNA) al ingebed. Heeft het bedrijf
   // eigen badge-URL's ingevuld, dan winnen die; anders tonen we de ingebedde set.
   const customBadges = sig.badges;
@@ -72,19 +66,7 @@ export default async function HandtekeningPage({
 
   return (
     <div className="space-y-6">
-      <BackLink href="/gebruikers">Terug naar instellingen</BackLink>
-
-      <PageHeader
-        title="E-mailhandtekening"
-        description="Jouw persoonlijke Q4S-handtekening. Naam, functie en telefoon komen van je account; adres, keurmerken en disclaimer zijn bedrijfsbreed. Kopieer 'm naar Outlook of Gmail."
-      />
-
-      {opgeslagen === "1" && (
-        <p className="rounded-sm bg-emerald-50 px-4 py-3 text-sm text-emerald-800">
-          Handtekening opgeslagen.
-        </p>
-      )}
-
+      <PageHeader title="E-mailhandtekening" description="Kopieer je persoonlijke handtekening naar Outlook of Gmail." />
       <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
         <div className="space-y-6">
           {/* Persoonlijke gegevens — komen uit het account. */}
@@ -114,23 +96,10 @@ export default async function HandtekeningPage({
                 </div>
               </div>
               <p className="text-xs text-ink-400">
-                Dit staat op jouw persoonlijke handtekening. Functie en telefoon komen van je
-                medewerkerskaart (Gegevens &amp; contract). Kloppen ze niet? Pas ze aan bij{" "}
-                <Link href="/medewerkers" className="underline">
-                  Medewerkers
-                </Link>
-                . Naam en e-mail komen van je account (Gebruikers).
+                <Link href="/gebruikers/profiel" className="underline">Mijn profiel bekijken</Link>
               </p>
             </CardContent>
           </Card>
-
-          {/* Bedrijfsbrede gegevens — gedeeld door iedereen, standaard op slot. */}
-          <SignatureCompanyForm
-            action={saveSignature}
-            address={sig.addressLines.join("\n")}
-            website={sig.website}
-            disclaimer={sig.disclaimer || DEFAULT_SIG_DISCLAIMER}
-          />
         </div>
 
         <Card>

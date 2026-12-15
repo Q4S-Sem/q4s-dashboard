@@ -183,7 +183,7 @@ function AppMenu({ hub, badges, access }: { hub: NavHub; badges?: Record<string,
         const aan = item.href === actief?.href;
         const Icon = item.icon;
         const count = item.badge ? (badges?.[item.badge] ?? 0) : 0;
-        const kop = i === 0 ? hub.label : item.section !== items[i - 1].section ? item.section : null;
+        const kop = i === 0 ? (hub.href === "/gebruikers" ? item.section : hub.label) : item.section !== items[i - 1].section ? item.section : null;
         return (
           <div key={item.href}>
             {kop && (
@@ -294,6 +294,9 @@ function GebruikerMenu({ user }: { user: { name: string; role: string } }) {
           <Link href="/" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
             <LayoutGrid className="h-4 w-4 text-ink-400" /> Alle apps
           </Link>
+          <Link href="/gebruikers/profiel" role="menuitem" onClick={() => setOpen(false)} className={MENU_ITEM}>
+            <Avatar name={user.name} size="sm" /> Mijn profiel
+          </Link>
           {/* GET-route: werkt ook in het alleen-lezen v2. */}
           <a href="/api/auth/logout" role="menuitem" className={MENU_ITEM}>
             <LogOut className="h-4 w-4 text-ink-400" /> Uitloggen
@@ -305,7 +308,7 @@ function GebruikerMenu({ user }: { user: { name: string; role: string } }) {
 }
 
 /** Rechtsboven, op elke pagina: offline-waarschuwing (alleen als nodig) · AI-hulp · meldingen · account. */
-function TopActies({ notifications, user }: { notifications?: Notifications; user?: { name: string; role: string } | null }) {
+function TopActies({ notifications, user }: { notifications?: Notifications; user?: { id?: string; name: string; role: string } | null }) {
   const online = useOnline();
   return (
     <div className="flex shrink-0 items-center gap-0.5 sm:gap-1">
@@ -317,13 +320,13 @@ function TopActies({ notifications, user }: { notifications?: Notifications; use
       <button
         type="button"
         onClick={() => window.dispatchEvent(new Event(ASK_AI_EVENT))}
-        title="AI-hulp: stel een vraag over het dashboard"
+        title="Q4S Assistent openen"
         aria-label="AI-hulp"
         className={ICONKNOP}
       >
         <Sparkles className="h-[18px] w-[18px]" />
       </button>
-      {notifications && <NotificationCenter data={notifications} />}
+      {notifications && <NotificationCenter data={notifications} userId={user?.id} />}
       {user && <GebruikerMenu user={user} />}
     </div>
   );
@@ -338,7 +341,7 @@ export function AppShell({
   children: React.ReactNode;
   badges?: Record<string, number>;
   notifications?: Notifications;
-  user?: { name: string; role: string; allowedHubs?: string[]; allowedPages?: string[] } | null;
+  user?: { id?: string; name: string; role: string; allowedHubs?: string[]; allowedPages?: string[] } | null;
 }) {
   const pathname = usePathname();
   const access: UserAccess | null = user
@@ -359,7 +362,7 @@ export function AppShell({
           {/* In een app: geen logo, linksboven direct de app-kiezer. */}
           <AppKiezer hub={hub} hubs={hubs} />
           <div className="mt-2">
-            <NieuwKnop access={access} breed />
+            {hub.href !== "/gebruikers" && <NieuwKnop access={access} breed />}
           </div>
           <div className="mt-1 min-h-0 flex-1 overflow-y-auto">
             <AppMenu hub={hub} badges={badges} access={access} />
@@ -387,7 +390,7 @@ export function AppShell({
               </p>
               <div className="ml-auto flex items-center gap-1 sm:gap-2">
                 <div className="min-[900px]:hidden">
-                  <NieuwKnop access={access} />
+                  {hub.href !== "/gebruikers" && <NieuwKnop access={access} />}
                 </div>
                 <TopActies notifications={notifications} user={user} />
               </div>
@@ -399,7 +402,7 @@ export function AppShell({
           </div>
         </div>
 
-        <AskAi />
+        <AskAi key={user?.id} />
       </div>
     );
   }
@@ -429,8 +432,8 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Globale AI-assistent (rechtsonder), op elke pagina */}
-      <AskAi />
+      {/* Globale AI-assistent */}
+      <AskAi key={user?.id} />
     </div>
   );
 }

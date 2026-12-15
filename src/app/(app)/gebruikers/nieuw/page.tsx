@@ -1,6 +1,5 @@
-import Link from "next/link";
+import { beheerder } from "../toegang";
 import { BackLink } from "@/components/back-link";
-import { ArrowLeft } from "lucide-react";
 import { PageHeader } from "@/components/ui/page-header";
 import { navTree } from "@/components/nav";
 import { GebruikerForm } from "../GebruikerForm";
@@ -8,7 +7,8 @@ import { createUser } from "../actions";
 
 export const metadata = { title: "Nieuwe gebruiker" };
 
-export default function NieuweGebruikerPage() {
+export default async function NieuweGebruikerPage() {
+  await beheerder();
   return (
     <div className="max-w-3xl space-y-6">
       <BackLink href="/gebruikers">
@@ -16,7 +16,7 @@ export default function NieuweGebruikerPage() {
       </BackLink>
       <PageHeader
         title="Nieuwe gebruiker"
-        description="Voeg een medewerker toe die met het dashboard werkt."
+        description="Proefversie · wijzigingen worden niet opgeslagen."
       />
       <GebruikerForm
         action={createUser}

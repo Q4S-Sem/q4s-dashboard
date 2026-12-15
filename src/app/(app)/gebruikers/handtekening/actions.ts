@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
+import { beheerder } from "../toegang";
 import { db } from "@/lib/db";
 
 /** Sla de BEDRIJFSBREDE delen van de e-mailhandtekening op (adres, website,
@@ -9,6 +10,7 @@ import { db } from "@/lib/db";
  *  en worden daar beheerd. De keurmerk-logo's (DNV/VCU/SNA) staan standaard
  *  ingebed en blijven ongemoeid. */
 export async function saveSignature(formData: FormData): Promise<void> {
+  await beheerder();
   const str = (k: string, max = 300) =>
     String(formData.get(k) ?? "").trim().slice(0, max);
 

@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Notifications } from "@/lib/notifications";
+import { useGedempt } from "./meldingsvoorkeuren";
 import { opPrioriteit } from "@/lib/meldingen-prio";
 import { AppIcon } from "@/components/ui/app-icon";
 
@@ -52,7 +53,7 @@ function metaRegel(g: { late: number; today: number; future: number }): string {
  * een rij met een grijs icoonvlak, titel met urgentie-stip, omschrijving en een
  * meta-regel met de tellingen. Klik op een rij → naar die module. Alle hoeken 6px.
  */
-export function NotificationCenter({ data }: { data: Notifications }) {
+export function NotificationCenter({ data, userId }: { data: Notifications; userId?: string }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -70,9 +71,10 @@ export function NotificationCenter({ data }: { data: Notifications }) {
     };
   }, [open]);
 
-  const { urgent } = data;
+  const { muted } = useGedempt(userId);
   // Zelfde volgorde als de Meldingen-pagina: belangrijkste bovenaan.
-  const groups = opPrioriteit(data.groups);
+  const groups = opPrioriteit(data.groups.filter(g => !muted.has(g.key)));
+  const urgent = groups.reduce((n, g) => n + g.late + g.today, 0);
 
   return (
     <div ref={rootRef} className="relative">

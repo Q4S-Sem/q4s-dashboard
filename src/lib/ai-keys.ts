@@ -264,19 +264,7 @@ export async function recordAiUsage(u: {
 export type UsageOverview = {
   totalTokens: number;
   totalCostUsd: number;
-  totalCalls: number;
-  byProvider: { provider: string; tokens: number; costUsd: number; calls: number }[];
   perDay: { date: string; tokens: number; costUsd: number }[];
-  recent: {
-    id: string;
-    provider: string;
-    model: string;
-    kind: string;
-    feature: string | null;
-    totalTokens: number;
-    estCostUsd: number;
-    createdAt: Date;
-  }[];
 };
 
 function dayKey(d: Date): string {
@@ -286,23 +274,28 @@ function dayKey(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
-/** Aggregatie voor de Tokenverbruik-pagina. */
-export async function aiUsageOverview(): Promise<UsageOverview> {
-  const rows = await db.aiUsage.findMany({ orderBy: { createdAt: "desc" } });
+export function maandBereik(month: Date) {
+  const year = month.getFullYear();
+  const index = month.getMonth();
+  return { gte: new Date(year, index, 1), lt: new Date(year, index + 1, 1) };
+}
 
+export async function aiUsageOverview(month: Date): Promise<UsageOverview> {
+  const rows = await db.aiUsage.findMany({
+    where: { createdAt: maandBereik(month) },
+    select: { createdAt: true, totalTokens: true, estCostUsd: true },
+  });
+  return verbruikPerDag(rows);
+}
+
+export function verbruikPerDag(rows: { createdAt: Date; totalTokens: number; estCostUsd: number }[]): UsageOverview {
   let totalTokens = 0;
   let totalCostUsd = 0;
-  const byProv = new Map<string, { tokens: number; costUsd: number; calls: number }>();
   const byDay = new Map<string, { tokens: number; costUsd: number }>();
 
   for (const r of rows) {
     totalTokens += r.totalTokens;
     totalCostUsd += r.estCostUsd;
-    const p = byProv.get(r.provider) ?? { tokens: 0, costUsd: 0, calls: 0 };
-    p.tokens += r.totalTokens;
-    p.costUsd += r.estCostUsd;
-    p.calls += 1;
-    byProv.set(r.provider, p);
     const dk = dayKey(new Date(r.createdAt));
     const d = byDay.get(dk) ?? { tokens: 0, costUsd: 0 };
     d.tokens += r.totalTokens;
@@ -313,23 +306,8 @@ export async function aiUsageOverview(): Promise<UsageOverview> {
   return {
     totalTokens,
     totalCostUsd,
-    totalCalls: rows.length,
-    byProvider: [...byProv.entries()]
-      .map(([provider, v]) => ({ provider, ...v }))
-      .sort((a, b) => b.costUsd - a.costUsd),
     perDay: [...byDay.entries()]
       .map(([date, v]) => ({ date, ...v }))
-      .sort((a, b) => a.date.localeCompare(b.date))
-      .slice(-30),
-    recent: rows.slice(0, 25).map((r) => ({
-      id: r.id,
-      provider: r.provider,
-      model: r.model,
-      kind: r.kind,
-      feature: r.feature,
-      totalTokens: r.totalTokens,
-      estCostUsd: r.estCostUsd,
-      createdAt: r.createdAt,
-    })),
+      .sort((a, b) => a.date.localeCompare(b.date)),
   };
 }

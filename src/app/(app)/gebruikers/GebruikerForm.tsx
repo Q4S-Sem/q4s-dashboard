@@ -18,17 +18,19 @@ export function GebruikerForm({
   isSelf,
   submitLabel,
   cancelHref,
+  onClose,
   navTree,
   initialHubs,
   initialPages,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
-  user?: AppUser;
+  user?: Pick<AppUser, "id" | "name" | "email" | "jobTitle" | "phone" | "role" | "active">;
   /** Bewerk je je eigen account? Dan verdwijnt het directe wachtwoordveld:
    *  je eigen wachtwoord loopt via de bevestiging per e-mail eronder. */
   isSelf?: boolean;
   submitLabel: string;
   cancelHref: string;
+  onClose?: () => void;
   navTree: NavTreeHub[];
   initialHubs: string[];
   initialPages: string[];
@@ -38,7 +40,7 @@ export function GebruikerForm({
   const [role, setRole] = useState(user?.role ?? "GEBRUIKER");
 
   return (
-    <form action={formAction}>
+    <form data-no-persist action={formAction} onSubmit={event => event.preventDefault()}>
       {user && <input type="hidden" name="id" value={user.id} />}
       <Card>
         <CardContent className="space-y-5">
@@ -92,7 +94,7 @@ export function GebruikerForm({
 
           <div className="grid gap-5 sm:grid-cols-2">
             <Field label="Rol" htmlFor="role" error={e.role}>
-              <Select id="role" name="role" defaultValue={user?.role ?? "GEBRUIKER"} onValueChange={setRole}>
+              <Select id="role" name="role" defaultValue={role} onValueChange={setRole}>
                 {APP_USER_ROLES.map((r) => (
                   <option key={r.value} value={r.value}>
                     {r.label}
@@ -114,9 +116,9 @@ export function GebruikerForm({
                 <Input
                   id="password"
                   name="password"
-                  type="password"
+                  type="password" disabled
                   autoComplete="new-password"
-                  placeholder={user?.passwordHash ? "••••••••" : "Nieuw wachtwoord"}
+                  placeholder={user ? "••••••••" : "Nieuw wachtwoord"}
                 />
               </Field>
             )}
@@ -154,10 +156,10 @@ export function GebruikerForm({
           )}
         </CardContent>
         <CardFooter className="flex justify-end gap-2">
-          <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
+          {onClose ? <button type="button" className={buttonVariants({ variant: "outline" })} onClick={onClose}>Sluiten</button> : <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
             Annuleren
-          </Link>
-          <SubmitButton>{submitLabel}</SubmitButton>
+          </Link>}
+          <SubmitButton disabled title="Alleen-lezen in de proefversie">{submitLabel}</SubmitButton>
         </CardFooter>
       </Card>
     </form>
