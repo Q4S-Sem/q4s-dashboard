@@ -15,7 +15,7 @@ import {
   type InleverRij,
 } from "@/lib/facturatie-flow";
 import { TEST_CONCEPTEN, TEST_INLEVER_ROWS, TEST_OPGEPAKT, TEST_WEEK, TEST_WEEK_ROWS, testPayables } from "@/lib/facturatie-testdata";
-import { getWeekOverview, resolveWeek, type WeekRow } from "@/lib/facturatie-week";
+import { getWeekOverview, opgepaktPerPlaatsing, resolveWeek, type WeekRow } from "@/lib/facturatie-week";
 import { periodeVan } from "@/lib/factuur-periode";
 import { payableReceivedInvoices, ZZP_PAYMENT_TERM_DAYS, type PayableRow } from "@/lib/betalingen";
 import { betaalAdvies, teBetalen } from "@/lib/zzp-betalen";
@@ -121,6 +121,10 @@ export default async function DezeWeekPage({
   const standen = new Map(concepten.map((c) => [c.id, verzendStand(verzendControle(c.invoer))]));
   const klaar = [...standen.values()].filter((s) => s.mag).length;
   const controle = uitzonderingen(rows);
+  // Wie welke afwijking heeft opgepakt (één query voor de hele lijst).
+  const opgepakt = echt
+    ? await opgepaktPerPlaatsing(controle.flatMap((r) => (r.placementId ? [r.placementId] : [])), week.key)
+    : TEST_OPGEPAKT;
 
   const stappen = stapStatus({
     inleveren: inleverStand(inleverRijen),
@@ -206,9 +210,9 @@ export default async function DezeWeekPage({
       </nav>
 
       {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} weekKey={week.key} echt={echt} />}
-      {gekozen === "uitzonderingen" && <LijstControleren rijen={controle} weekKey={week.key} echt={echt} opgepakt={echt ? {} : TEST_OPGEPAKT} />}
-      {gekozen === "versturen" && <LijstVersturen concepten={concepten} standen={standen} echt={echt} />}
-      {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} />}
+      {gekozen === "uitzonderingen" && <LijstControleren rijen={controle} weekKey={week.key} echt={echt} opgepakt={opgepakt} />}
+      {gekozen === "versturen" && <LijstVersturen concepten={concepten} standen={standen} weekKey={week.key} echt={echt} />}
+      {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} echt={echt} />}
 
       <p className="text-xs text-ink-400">
         Proefversie · alleen lezen. Er worden geen facturen verstuurd of betalingen uitgevoerd.

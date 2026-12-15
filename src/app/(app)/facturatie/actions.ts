@@ -14,7 +14,14 @@ import {
   type InvoiceExtracted,
 } from "@/lib/invoice-extract";
 import { akkoordWeken } from "@/lib/facturatie-akkoord";
-import { getWeekDossier, resolveWeek } from "@/lib/facturatie-week";
+import {
+  FACTURATIE_ENTITY,
+  OPPAK_KEY,
+  getWeekDossier,
+  resolveWeek,
+  weekEntityId,
+} from "@/lib/facturatie-week";
+import { currentUser } from "@/lib/session";
 import { dubbelBesluit, weekBeslissing, wekenInPeriode } from "@/lib/facturatie-volgende";
 import { nameMatches } from "@/lib/name-match";
 import { syncPlaatsingStatus } from "@/lib/plaatsing-status";
@@ -638,6 +645,59 @@ async function onthoudBedrijfsgegevens(consultantId: string, data: InvoiceExtrac
     await db.consultant.update({ where: { id: consultantId }, data: vul });
     await syncPlaatsingStatus({ consultantId }); // misschien is de plaatsing nu compleet
   }
+}
+
+// ===========================================================================
+// "Oppakken" — wie gaat er achter deze afwijking aan
+// ===========================================================================
+
+/**
+ * Zet je naam bij een afwijking, zodat een collega er niet óók achteraan belt.
+ * Dit verandert niets aan de administratie: het is dezelfde aantekening-mechaniek
+ * als "fouten geaccepteerd" (één `Activity` per week met sourceKey `oppak`), en
+ * hij verdwijnt vanzelf met de week — `verwijderEnOpnieuw` en `verwijderStuk`
+ * ruimen de aantekeningen van die week al op.
+ *
+ * De naam komt van de SESSIE, nooit uit het formulier: je kunt dus niet namens
+ * een ander oppakken.
+ */
+export async function pakAfwijkingOp(formData: FormData) {
+  const weekKey = resolveWeek(tekst(formData, "week"), new Date()).key;
+  const terug = (params: Record<string, string>) =>
+    `/facturatie?${new URLSearchParams({ week: weekKey, stap: "uitzonderingen", bron: "echt", ...params })}`;
+
+  const placementId = tekst(formData, "placementId");
+  if (!placementId) redirect(terug({ fout: "oppakken" }));
+
+  const user = await currentUser();
+  if (!user) redirect("/login");
+  const naam = user.name?.trim() || user.email?.trim();
+  if (!naam) redirect(terug({ fout: "oppakken" }));
+
+  const entityId = weekEntityId(placementId, weekKey);
+  const bestaand = await db.activity.findFirst({
+    where: { entityType: FACTURATIE_ENTITY, entityId, sourceKey: OPPAK_KEY },
+    select: { id: true },
+  });
+  if (bestaand) {
+    // Al opgepakt: de laatste die klikt is degene die ermee bezig is.
+    await db.activity.update({ where: { id: bestaand.id }, data: { body: naam, authorId: user.id } });
+  } else {
+    await db.activity.create({
+      data: {
+        entityType: FACTURATIE_ENTITY,
+        entityId,
+        kind: "LOG",
+        type: "NOTE",
+        body: naam,
+        sourceKey: OPPAK_KEY,
+        authorId: user.id,
+      },
+    });
+  }
+
+  revalidatePath("/facturatie");
+  redirect(terug({ opgepakt: "1" }));
 }
 
 // ===========================================================================

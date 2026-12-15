@@ -52,10 +52,39 @@ const ZONDER_WEEK_DAGEN = 60;
 export const FACTURATIE_ENTITY = "facturatie-week";
 export const ACK_PREFIX = "ack:";
 export const ACCEPT_KEY = "accept";
+/** Wie deze afwijking heeft opgepakt (de naam staat in `body`). */
+export const OPPAK_KEY = "oppak";
 
 /** De id waaronder een week zijn aantekeningen (akkoord/geaccepteerd) krijgt. */
 export function weekEntityId(placementId: string, weekKey: string): string {
   return `${placementId}:${weekKey}`;
+}
+
+/**
+ * Wie welke afwijking van deze week heeft opgepakt: plaatsing-id → naam. Eén
+ * query voor de hele lijst (geen vraag per regel), zodat het weekoverzicht er
+ * niets langzamer van wordt.
+ */
+export async function opgepaktPerPlaatsing(
+  placementIds: readonly string[],
+  weekKey: string,
+): Promise<Record<string, string>> {
+  if (placementIds.length === 0) return {};
+  const rijen = await db.activity.findMany({
+    where: {
+      entityType: FACTURATIE_ENTITY,
+      sourceKey: OPPAK_KEY,
+      entityId: { in: placementIds.map((id) => weekEntityId(id, weekKey)) },
+    },
+    select: { entityId: true, body: true },
+  });
+  const uit: Record<string, string> = {};
+  for (const r of rijen) {
+    // entityId = "<plaatsing>:<week>" — de week is al in de query vastgelegd.
+    const plaatsing = r.entityId.slice(0, r.entityId.lastIndexOf(":"));
+    if (plaatsing && r.body.trim()) uit[plaatsing] = r.body.trim();
+  }
+  return uit;
 }
 
 // ===========================================================================

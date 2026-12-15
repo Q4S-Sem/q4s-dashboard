@@ -17,6 +17,8 @@ export type PayableRow = {
   id: string;
   number: string;
   consultantName: string;
+  /** Wiens factuur dit is — voor de doorklik naar zijn dossier (IBAN aanvullen). */
+  consultantId: string;
   iban: string | null;
   total: number;
   issueDate: Date;
@@ -44,6 +46,7 @@ export async function payableReceivedInvoices(): Promise<PayableRow[]> {
       id: p.id,
       number: p.number.trim(),
       consultantName: name,
+      consultantId: p.consultantId,
       iban,
       total: p.amount,
       issueDate: p.issueDate,

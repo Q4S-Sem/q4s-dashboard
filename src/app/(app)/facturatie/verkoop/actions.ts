@@ -18,6 +18,9 @@ import {
   partitionBulk,
 } from "@/lib/factuur-bulk";
 import { KLANTMAIL_UIT, sendSalesInvoiceById, type SendOutcome } from "@/lib/send-invoice";
+import { verzendStand } from "@/lib/facturatie-flow";
+import { verzendControle } from "@/lib/verzendcontrole";
+import { conceptFacturen } from "../concepten";
 import { getCompanySettings } from "@/lib/settings";
 import { reminderSendData } from "@/lib/reminders";
 import { herinneringAanDeBeurt } from "@/lib/cashflow";
@@ -517,6 +520,63 @@ export async function naarAdministratie(formData: FormData) {
     if (outcome === "error") p.set("mislukt", "1");
   }
   redirect(`${LIJST}?${p.toString()}`);
+}
+
+/**
+ * "Verstuur N facturen" op Deze week → Versturen: de conceptfacturen die de
+ * verzendcontrole GOEDKEURT naar de klant, na een bevestiging in het scherm.
+ *
+ * Welke facturen dat zijn bepaalt de SERVER opnieuw: `conceptFacturen()` +
+ * `verzendControle()` + `verzendStand()`, dezelfde drie die de lijst tekent. De
+ * browser stuurt geen ids mee — een vinkje in een tabel is nooit een bewijs.
+ *
+ * Per factuur hetzelfde pad als de losse knop `naarAdministratie`: eerst DRAFT →
+ * READY (`updateMany` met statusvoorwaarde), daarna `sendSalesInvoiceById`, dat
+ * de rij atomair van READY naar SENT claimt. Dubbel klikken verstuurt dus nooit
+ * twee keer. Staat de hoofdschakelaar KLANTMAIL_UIT aan, dan gaat er niets weg en
+ * wordt er ook niets vrijgegeven.
+ */
+export async function verstuurGoedgekeurdeConcepten(formData: FormData) {
+  const week = String(formData.get("week") ?? "");
+  const heen = (params: Record<string, string>) =>
+    `/facturatie?${new URLSearchParams({ stap: "versturen", bron: "echt", ...(week ? { week } : {}), ...params })}`;
+  if (KLANTMAIL_UIT) redirect(heen({ klantmail: "uit" }));
+
+  const concepten = await conceptFacturen();
+  const mogen = concepten.filter((c) => verzendStand(verzendControle(c.invoer)).mag);
+  if (mogen.length === 0) redirect(heen({ verzonden: "0" }));
+
+  let live = 0;
+  let simulated = 0;
+  let noEmail = 0;
+  let failed = 0;
+  let skipped = 0;
+  for (const c of mogen) {
+    // Alleen een écht concept schuift door naar klaar; iets anders is intussen
+    // door een collega opgepakt en laten we met rust.
+    const vrij = await db.invoice.updateMany({ where: { id: c.id, status: "DRAFT" }, data: { status: "READY" } });
+    if (vrij.count === 0) {
+      skipped++;
+      continue;
+    }
+    const outcome: SendOutcome = await sendSalesInvoiceById(c.id);
+    if (outcome === "sent") live++;
+    else if (outcome === "simulated") simulated++;
+    else if (outcome === "no-email") noEmail++;
+    else if (outcome === "error") failed++;
+    // "already" → een gelijktijdige verzending was ons voor; stil overslaan.
+  }
+
+  herlaad();
+  const verstuurd = live + simulated;
+  const p: Record<string, string> = {
+    verzonden: String(verstuurd),
+    modus: verstuurd > 0 && live === 0 ? "sim" : "live",
+  };
+  if (skipped > 0) p.overgeslagen = String(skipped);
+  if (noEmail > 0) p.geenmail = String(noEmail);
+  if (failed > 0) p.mislukt = String(failed);
+  redirect(heen(p));
 }
 
 /** Open declaraties (doorbelasten) van de personen op deze concept-/klaar-factuur erbij zetten. */

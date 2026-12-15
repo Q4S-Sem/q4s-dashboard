@@ -221,6 +221,7 @@ export function testPayables(now: Date): PayableRow[] {
       id: `test-inkoop-${nr}`,
       number: `TEST-2026-0${nr}`,
       consultantName: naam,
+      consultantId: `test-persoon-${nr}`,
       iban: "NL00TEST0123456789",
       total,
       issueDate: new Date(executionDate.getTime() - TERMIJN_DAGEN * DAG),

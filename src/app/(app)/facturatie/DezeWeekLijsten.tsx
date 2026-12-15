@@ -7,6 +7,8 @@ import { AppIcon } from "@/components/ui/app-icon";
 import { PersoonVierkant } from "@/components/ui/persoon-vierkant";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ActieCel, ActieKop } from "@/components/ui/acties";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { afwijkingSamenvatting, type Afwijking } from "@/lib/afwijking-tekst";
 import type { ConceptFactuur, InleverRij } from "@/lib/facturatie-flow";
 import type { VerzendStand } from "@/lib/facturatie-flow";
@@ -16,6 +18,8 @@ import type { PayableRow } from "@/lib/betalingen";
 import { cadansLabel } from "@/lib/inleverritme";
 import { cn, formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { Actie, NogNiet } from "./TestBron";
+import { pakAfwijkingOp } from "./actions";
+import { verstuurGoedgekeurdeConcepten } from "./verkoop/actions";
 
 // ---------------------------------------------------------------------------
 // De vier lijsten onder de stappenbalk van "Deze week". Alleen tonen: tellen en
@@ -216,10 +220,21 @@ export function LijstControleren({
                   )}
                 </TD>
                 <TD className="hidden xl:table-cell">
-                  {opgepakt[r.key] ? (
-                    <span className="text-[13px] text-ink-700">{opgepakt[r.key]}</span>
+                  {(r.placementId && opgepakt[r.placementId]) ? (
+                    <span className="text-[13px] text-ink-700">{opgepakt[r.placementId]}</span>
+                  ) : echt && r.placementId ? (
+                    // Je eigen naam komt van de sessie, niet uit dit formulier.
+                    <form action={pakAfwijkingOp}>
+                      <input type="hidden" name="placementId" value={r.placementId} />
+                      <input type="hidden" name="week" value={weekKey} />
+                      <SubmitButton variant="outline" size="sm" pendingLabel="Bezig…">
+                        Oppakken
+                      </SubmitButton>
+                    </form>
                   ) : (
-                    <NogNiet title="Oppakken wordt bewaard bij livegang.">Oppakken</NogNiet>
+                    <NogNiet title="In Testmodus wordt er niets bewaard — schakel naar Echte gegevens.">
+                      Oppakken
+                    </NogNiet>
                   )}
                 </TD>
                 <ActieCel>
@@ -261,10 +276,12 @@ export function LijstControleren({
 export function LijstVersturen({
   concepten,
   standen,
+  weekKey,
   echt,
 }: {
   concepten: ConceptFactuur[];
   standen: Map<string, VerzendStand>;
+  weekKey: string;
   echt: boolean;
 }) {
   const klaar = concepten.filter((c) => standen.get(c.id)?.mag).length;
@@ -274,9 +291,32 @@ export function LijstVersturen({
   return (
     <Card className="overflow-hidden">
       <Kop titel="Klaar om te versturen" aantal={concepten.length}>
-        <NogNiet variant="primary" title="In v2 gaat er niets naar een klant.">
-          <Send className="h-3.5 w-3.5" /> Verstuur {klaar} {klaar === 1 ? "factuur" : "facturen"}
-        </NogNiet>
+        {echt && klaar > 0 ? (
+          // De server bepaalt zélf opnieuw welke facturen mee mogen; dit is een
+          // bevestigde klik, geen automaat. KLANTMAIL_UIT houdt alles nog tegen.
+          <ConfirmSubmit
+            action={verstuurGoedgekeurdeConcepten}
+            hidden={{ week: weekKey }}
+            trigger="button"
+            variant="primary"
+            size="sm"
+            confirmVariant="primary"
+            confirmLabel="Ja, versturen"
+            message={`${klaar} factu${klaar === 1 ? "ur" : "ren"} naar de klant versturen?`}
+            description="De factuur-PDF gaat per e-mail naar de administratie van de klant en komt daarna op 'Verzonden' te staan. Alleen de facturen zonder fouten gaan mee — de controle wordt op de server nog een keer gedraaid."
+          >
+            <span className="inline-flex items-center gap-2">
+              <Send className="h-3.5 w-3.5" /> Verstuur {klaar} {klaar === 1 ? "factuur" : "facturen"}
+            </span>
+          </ConfirmSubmit>
+        ) : (
+          <NogNiet
+            variant="primary"
+            title={echt ? "Geen enkel concept is foutvrij: los eerst de controlepunten op." : "In Testmodus gaat er niets naar een klant — schakel naar Echte gegevens."}
+          >
+            <Send className="h-3.5 w-3.5" /> Verstuur {klaar} {klaar === 1 ? "factuur" : "facturen"}
+          </NogNiet>
+        )}
       </Kop>
       <Table>
         <THead>
@@ -322,7 +362,7 @@ export function LijstVersturen({
 
 export type BetaalRegel = PayableRow & { advies: BetaalAdvies; kiesbaar: boolean };
 
-export function LijstBetalen({ regels, aantal, totaal }: { regels: BetaalRegel[]; aantal: number; totaal: number }) {
+export function LijstBetalen({ regels, aantal, totaal, echt }: { regels: BetaalRegel[]; aantal: number; totaal: number; echt: boolean }) {
   const zichtbaar = regels.filter((r) => r.advies.stap === "betalen" || r.advies.stap === "blokkade");
   if (zichtbaar.length === 0)
     return <EmptyState icon={<AppIcon name="coins" size={28} />} title="Niets te betalen" description="Er vervalt deze week geen goedgekeurde ZZP-factuur." />;
@@ -331,9 +371,18 @@ export function LijstBetalen({ regels, aantal, totaal }: { regels: BetaalRegel[]
     <Card className="overflow-hidden">
       <Kop titel="ZZP'ers nu betalen" aantal={aantal}>
         <span className="text-[13px] text-ink-500">{formatCurrency(totaal)}</span>
-        <NogNiet variant="primary" title="SEPA-bestanden maken kan bij livegang; v2 kijkt alleen mee.">
+        {/* Een DOWNLOAD, geen betaling: het bestand keur je in de bank zelf goed. */}
+        <Actie
+          href={echt && aantal > 0 ? "/api/betalingen/sepa" : null}
+          variant="primary"
+          title={
+            echt
+              ? "Download het SEPA-betaalbestand (pain.001) — goedkeuren doe je in je bank"
+              : "In Testmodus is er niets te betalen — schakel naar Echte gegevens."
+          }
+        >
           <Landmark className="h-3.5 w-3.5" /> SEPA-bestand maken ({aantal})
-        </NogNiet>
+        </Actie>
       </Kop>
       <Table>
         <THead>
@@ -356,9 +405,13 @@ export function LijstBetalen({ regels, aantal, totaal }: { regels: BetaalRegel[]
               <TD className="text-right font-medium text-ink-900">{formatCurrency(r.total)}</TD>
               <ActieCel>
                 {r.advies.stap === "blokkade" ? (
-                  <NogNiet variant="primary" title="IBAN bevestigen gebeurt in het dossier van de persoon (bij livegang).">
+                  <Actie
+                    href={echt ? `/werknemers/${r.consultantId}/bewerken#iban` : null}
+                    variant="primary"
+                    title={`Het dossier van ${r.consultantName} openen om ${r.advies.reden.toLowerCase()} op te lossen`}
+                  >
                     Oplossen
-                  </NogNiet>
+                  </Actie>
                 ) : null}
               </ActieCel>
             </TR>
