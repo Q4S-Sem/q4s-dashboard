@@ -8,7 +8,6 @@ import { buttonVariants } from "@/components/ui/button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { DossierTabs } from "@/components/dossier-tabs";
 import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import { domein } from "@/lib/lijst";
 import { db } from "@/lib/db";
 import { deleteClient } from "../../actions";
@@ -167,9 +166,15 @@ export default async function KlantDossierLayout({
               ))}
             </ul>
             <div className="mt-2">
-              <NogNiet title="Contactpersonen toevoegen komt bij de livegang (v2 is alleen-lezen)." variant="ghost">
+              {/* Het contactformulier staat in CRM; met ?clientId staat deze klant
+                  er al in, zodat het contact meteen in deze rail terugkomt. */}
+              <Link
+                href={`/crm/contacten/nieuw?clientId=${client.id}`}
+                title="Een contactpersoon bij deze klant aanmaken"
+                className={buttonVariants({ variant: "ghost", size: "sm", className: "w-full sm:w-auto" })}
+              >
                 <Users className="h-4 w-4" /> HR, planner of administratie toevoegen
-              </NogNiet>
+              </Link>
             </div>
           </section>
         </aside>

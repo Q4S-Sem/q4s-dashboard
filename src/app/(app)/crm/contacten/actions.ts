@@ -54,6 +54,9 @@ export async function createContact(_prev: FormState, formData: FormData): Promi
 
   const created = await db.crmContact.create({ data: { ...data, company } });
   revalidatePath("/crm/contacten");
+  // De contactpersonen staan ook in de rail van het klantdossier — daar komt dit
+  // contact vandaan als het vanuit die knop is aangemaakt.
+  if (data.clientId) revalidatePath(`/klanten/${data.clientId}`);
   redirect(`/crm/contacten/${created.id}`);
 }
 
