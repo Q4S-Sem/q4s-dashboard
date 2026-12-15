@@ -82,14 +82,14 @@ export default async function AuditPage({
     <div className="space-y-6">
       <BackLink href="/audits/nen-4400">Terug naar NEN 4400-1</BackLink>
       <PageHeader
-        title="Facturen-steekproef (Kiwa/SNA)"
-        description="Plak de factuurnummers uit de opvraagmail van de auditor. Je ziet direct welke facturen we hebben, welke onder de LET OP-regel vallen, en downloadt alles inclusief urenspecificaties als ZIP voor de gedeelde map."
+        title="Facturensteekproef"
+        description="Zoek maximaal 25 factuurnummers, ook over meerdere jaren. Controleer de selectie en urenspecificaties vóór het downloaden."
       />
 
       <Card>
         <CardContent className="pt-5">
           <form method="GET" className="flex flex-wrap items-end gap-3">
-            <div className="min-w-72 flex-1">
+            <div className="min-w-0 basis-72 flex-1">
               <label htmlFor="q" className="mb-1.5 block text-sm font-medium text-ink-700">
                 Factuurnummers uit de mail
               </label>
@@ -99,7 +99,7 @@ export default async function AuditPage({
                 rows={2}
                 defaultValue={sp.q ?? ""}
                 placeholder={"Bijv. 2025116, 2025143, 2025170\nof elk nummer op een eigen regel"}
-                className="w-full rounded-md border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                className="w-full rounded-xl border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
               />
               <p className="mt-1 text-xs text-ink-400">
                 Gescheiden door komma, spatie of nieuwe regel. Voor de ZZP/inleen-steekproef

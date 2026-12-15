@@ -1,8 +1,7 @@
+import { JaarDossier, type JaarQuery } from "../JaarDossier";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2, FileText, ShieldCheck, Users } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { PageHeader } from "@/components/ui/page-header";
-import { buttonVariants } from "@/components/ui/button";
 import { StatCard } from "@/components/ui/stat-card";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +19,9 @@ export const metadata = { title: "NEN 4400-1" };
 export const dynamic = "force-dynamic";
 
 const STATUS_META: Record<DossierStatus, { label: string; color: BadgeColor }> = {
-  red: { label: "Niet auditproof", color: "red" },
+  red: { label: "Direct controleren", color: "red" },
   amber: { label: "Vraagt aandacht", color: "amber" },
-  green: { label: "In orde", color: "green" },
+  green: { label: "Geen signaal", color: "green" },
 };
 
 /**
@@ -31,26 +30,20 @@ const STATUS_META: Record<DossierStatus, { label: string; color: BadgeColor }> =
  * pagina vraagt niets op, mailt niets en wijzigt geen dossier of status; de
  * beoordeling zelf komt uit de pure check in src/lib/dossier-check.ts.
  */
-export default async function DossiercheckPage() {
+export default async function DossiercheckPage({searchParams}:{searchParams:JaarQuery}) {
   const checks = checkDossiers(await loadDossierPeople(), new Date());
   const count = (status: DossierStatus) => checks.filter((c) => c.status === status).length;
 
   return (
     <div className="space-y-6">
-      <PageHeader
-        title="NEN 4400-1 — dossiercheck"
-        actions={
-          <Link href="/audits/nen-4400/facturen" className={buttonVariants({ variant: "outline" })}>
-            <FileText className="h-4 w-4" /> Facturen-steekproef (Kiwa/SNA)
-          </Link>
-        }
-        description="Is elk personeelsdossier compleet? Per persoon zie je welke verplichte stukken ontbreken of verlopen zijn, zodat je ze vóór een audit kunt opvragen. Deze pagina leest alleen — opvragen en bijwerken doe je zelf in het dossier."
-      />
-
+      <JaarDossier norm="NEN" query={searchParams}/>
+      <details id="dossiers" className="rounded-2xl border border-ink-200 p-4 open:space-y-4">
+        <summary className="cursor-pointer font-semibold">Actieve dossiers vandaag · {checks.length} dossiers · {count("red")} direct controleren</summary>
+        <p className="text-sm text-ink-500">Actuele dossiercheck, onafhankelijk van het gekozen auditjaar.</p>
       <div className="grid gap-3 sm:grid-cols-4">
         <StatCard label="Dossiers gecontroleerd" value={checks.length} icon={<Users className="h-5 w-5" />} accent="brand" />
         <StatCard
-          label="Niet auditproof"
+          label="Direct controleren"
           value={count("red")}
           icon={<AlertTriangle className="h-5 w-5" />}
           accent={count("red") ? "red" : "slate"}
@@ -61,7 +54,7 @@ export default async function DossiercheckPage() {
           icon={<ShieldCheck className="h-5 w-5" />}
           accent={count("amber") ? "amber" : "slate"}
         />
-        <StatCard label="In orde" value={count("green")} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" />
+        <StatCard label="Geen signaal" value={count("green")} icon={<CheckCircle2 className="h-5 w-5" />} accent="green" />
       </div>
 
       {checks.length === 0 ? (
@@ -138,11 +131,12 @@ export default async function DossiercheckPage() {
             ))}
           </ul>
           <p className="text-xs text-ink-400">
-            Rood = de audit valt hierop om, oranje = vraagt aandacht. Een evaluatie mag maximaal{" "}
-            {EVALUATION_MAX_AGE_MONTHS} maanden oud zijn.
+            Interne Q4S-signalen, geen oordeel van de inspecteur. Evaluatietermijn voor dit overzicht:{" "}
+            {EVALUATION_MAX_AGE_MONTHS} maanden.
           </p>
         </CardContent>
       </Card>
+      </details>
     </div>
   );
 }
