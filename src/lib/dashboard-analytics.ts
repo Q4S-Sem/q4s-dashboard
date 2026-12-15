@@ -141,10 +141,10 @@ export async function dashboardComposition(
     dealOpen,
     openDeals,
   ] = await Promise.all([
-    // Omzet-mix: verkoopfactuurregels van niet-geannuleerde facturen met issueDate
+    // Omzet-mix: verkoopfactuurregels van verzonden, vervallen en betaalde facturen met issueDate
     // in de periode, gekoppeld aan de werknemer (discipline + dienstverband).
     db.invoiceLine.findMany({
-      where: { invoice: { status: { not: "CANCELLED" }, issueDate: { gte: start, lt: end } } },
+      where: { invoice: { status: { in: ["SENT", "OVERDUE", "PAID"] }, issueDate: { gte: start, lt: end } } },
       select: {
         amount: true,
         placement: { select: { consultant: { select: { discipline: true, employmentType: true } } } },
@@ -168,7 +168,7 @@ export async function dashboardComposition(
       where: { weekStart: { gte: start, lt: end } },
       select: { weekStart: true, entries: { select: { hours: true } } },
     }),
-    db.invoice.findMany({ where: { status: "SENT" }, select: { total: true, dueDate: true } }),
+    db.invoice.findMany({ where: { status: { in: ["SENT", "OVERDUE"] } }, select: { total: true, dueDate: true } }),
     db.invoice.findMany({
       where: { status: "PAID", paidDate: { gte: start, lt: end } },
       select: { issueDate: true, paidDate: true },
