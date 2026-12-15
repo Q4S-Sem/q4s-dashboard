@@ -7,7 +7,8 @@ import { buttonVariants } from "@/components/ui/button";
 import {
   Kpi, KpiStrook, Pil, Sectie, Tijdlijn, SECTIE_TABEL, SECTIE_TH, SECTIE_TD, type TijdlijnItem,
 } from "@/components/ui/lijst";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { zetHandmatigActief } from "../../actions";
 import { TIMESHEET_STATUSES, labelFor } from "@/lib/domain";
 import { tariefSuffix } from "@/lib/toeslag";
 import { eindeStatus, eindeTekst } from "@/lib/plaatsing-einde";
@@ -122,10 +123,31 @@ export default async function PlaatsingOverzichtPage({
             <Link href={`/plaatsingen/${p.id}/bewerken`} className={buttonVariants({ variant: "outline", size: "sm" })}>
               <Pencil className="h-4 w-4" /> Aanvullen
             </Link>
+            {/* De status volgt normaal de ingevulde velden; dit zet hem met de hand
+                op Actief (of geeft hem terug aan de automaat). */}
             {p.status !== "ENDED" && (
-              <NogNiet title="Status wijzigen komt bij de livegang (v2 is alleen-lezen).">
+              <ConfirmSubmit
+                action={zetHandmatigActief}
+                id={p.id}
+                hidden={{ aan: p.forceActive ? "0" : "1" }}
+                trigger="button"
+                variant="outline"
+                size="sm"
+                confirmVariant="primary"
+                confirmLabel={p.forceActive ? "Weer automatisch" : "Op actief zetten"}
+                message={
+                  p.forceActive
+                    ? "De status weer automatisch laten bepalen?"
+                    : "Deze plaatsing toch op Actief zetten?"
+                }
+                description={
+                  p.forceActive
+                    ? "De status volgt dan weer de ingevulde velden, dus hij kan meteen terugvallen zolang er nog iets ontbreekt."
+                    : `Hij telt dan mee als lopende plaatsing terwijl ${p.ontbreekt.join(", ")} nog ontbreekt. Vul dat alsnog aan.`
+                }
+              >
                 {p.forceActive ? "Weer automatisch" : "Toch op actief zetten"}
-              </NogNiet>
+              </ConfirmSubmit>
             )}
           </span>
         </div>

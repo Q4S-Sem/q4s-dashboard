@@ -11,7 +11,8 @@ import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Weergaven, Eigenschap } from "@/components/ui/lijst";
 import { ZijPaneel } from "@/components/ui/zij-paneel";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { deletePlacementDraft } from "./actions";
 import { DISCIPLINES, EMPLOYMENT_TYPES, labelFor } from "@/lib/domain";
 import { sinds, downloadCsv } from "@/lib/lijst";
 import {
@@ -376,14 +377,22 @@ function ConceptenTabel({ concepten }: { concepten: ConceptRij[] }) {
                 </td>
                 <td className={cn(TD, "text-ink-500")}>{sinds(c.bijgewerkt)}</td>
                 <td className={cn(TD, "pr-6 text-right")}>
-                  {/* Vaste plekken: verder gaan is een gewone pagina, weggooien schrijft (nog niet). */}
+                  {/* Vaste plekken: verder gaan is een gewone pagina, weggooien vraagt eerst. */}
                   <span className="inline-flex items-center gap-1.5">
                     <Link href={`/plaatsingen/nieuw?draft=${c.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
                       Verder gaan
                     </Link>
-                    <NogNiet title="Concepten weggooien komt bij de livegang (v2 is alleen-lezen).">
-                      <X className="h-4 w-4" />
-                    </NogNiet>
+                    <ConfirmSubmit
+                      action={deletePlacementDraft}
+                      id={c.id}
+                      message={`Het concept van ${c.naam} weggooien?`}
+                      description="Alleen dit halve formulier gaat weg; de kandidaat en de klant blijven staan."
+                      trigger="icon"
+                      icon={<X className="h-[15px] w-[15px]" />}
+                      iconClassName={ICOON}
+                    >
+                      Concept weggooien
+                    </ConfirmSubmit>
                   </span>
                 </td>
               </tr>
