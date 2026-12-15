@@ -15,6 +15,9 @@ import {
   LIJST_ICOON as ICOON, LIJST_TABEL, LIJST_TD as TD, LIJST_TH as TH,
 } from "@/components/ui/lijst";
 import { ZijPaneel } from "@/components/ui/zij-paneel";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { deleteCvProfile, profileFromCandidateCv } from "./actions";
 import { sinds } from "@/lib/lijst";
 import {
   CV_CONTACT, CV_WEERGAVEN, cvMappen, disciplineLabel, inMap, inWeergave, zoekTekst,
@@ -29,12 +32,14 @@ import {
  * De pagina "CV opmaak": bovenaan een CV erin zetten, daaronder alles wat al is
  * opgemaakt — links in mappen, rechts als lijst met snel-paneel.
  *
- * UPLOADEN WERKT, OPSLAAN NIET (eigenaar akkoord 2026-12-13). v2 is alleen-lezen
- * (zie ALLEEN_LEZEN in src/proxy.ts), met één uitzondering: POST
- * /api/cv-opmaak/uitlezen leest een geüpload CV in het geheugen uit en geeft het
- * terug. Het resultaat gaat naar sessionStorage en opent in de editor
- * (`/cv-opmaak/nieuw`) — niet naar de database. Een CV uit een bestaand dossier
- * opmaken zou wél een profiel opslaan en blijft daarom dicht.
+ * TWEE WEGEN NAAR DE EDITOR, met opzet verschillend:
+ *  - Een bestand hiernaast neerleggen gaat langs POST /api/cv-opmaak/uitlezen,
+ *    dat het CV in het geheugen uitleest en teruggeeft. Het resultaat gaat naar
+ *    sessionStorage en opent in `/cv-opmaak/nieuw` — proefmodus, dus niets in de
+ *    database (eigenaar akkoord 2026-12-13; zie ALLEEN_LEZEN in src/proxy.ts).
+ *  - "Opmaken" bij een kandidaat gebruikt het CV dat al in zijn dossier ligt en
+ *    slaat er mét `profileFromCandidateCv` een profiel van op; dat hoort bij die
+ *    kandidaat te blijven staan.
  */
 
 /** Een kandidaat met een CV in het dossier: bron voor een nieuw Q4S-CV. */
@@ -71,6 +76,7 @@ export function CvOpmaak({
   beginMap,
   beginZoek,
   beginWeergave,
+  fout,
 }: {
   rijen: CvRij[];
   bronnen: KandidaatBron[];
@@ -80,6 +86,8 @@ export function CvOpmaak({
   beginMap: string;
   beginZoek: string;
   beginWeergave: CvWeergave;
+  /** Ging "Opmaken" bij een kandidaat mis, dan staat hier waarom. */
+  fout?: string | null;
 }) {
   const router = useRouter();
   const pathname = usePathname();
@@ -148,7 +156,13 @@ export function CvOpmaak({
       </div>
 
       {/* Het begin van de pagina: een CV erin zetten. */}
-      <div className="px-6 pb-4">
+      <div className="space-y-3 px-6 pb-4">
+        {fout && (
+          <p className="flex items-start gap-2 rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-[12.5px] text-red-900">
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            {fout}
+          </p>
+        )}
         <Uploadzone bronnen={bronnen} sleutels={sleutels} />
       </div>
 
@@ -489,13 +503,15 @@ function Uploadzone({ bronnen, sleutels }: { bronnen: KandidaatBron[]; sleutels:
                   Openen
                 </Link>
               ) : (
-                <span
-                  aria-disabled="true"
-                  title="Een CV uit het dossier opmaken slaat een profiel op bij de kandidaat — dat kan pas bij livegang (v2 is alleen-lezen). Sleep het CV hiernaast in de uploadzone om het nu al te proberen."
-                  className={cn(buttonVariants({ variant: "outline", size: "sm" }), "pointer-events-none opacity-40")}
-                >
-                  Opmaken
-                </span>
+                // Het CV dat al bij de kandidaat staat door de uitlezer halen; je
+                // hoeft dus niets opnieuw te uploaden. Komt uit in de editor.
+                <form action={profileFromCandidateCv}>
+                  <input type="hidden" name="candidateId" value={b.id} />
+                  <input type="hidden" name="terug" value="/cv-opmaak" />
+                  <SubmitButton variant="outline" size="sm" pendingLabel="Uitlezen…">
+                    Opmaken
+                  </SubmitButton>
+                </form>
               )}
             </li>
           ))}
@@ -598,13 +614,16 @@ function Rij({
           >
             <FileType2 />
           </a>
-          <span
-            aria-disabled="true"
-            title="Verwijderen kan pas bij livegang — het nieuwe dashboard (v2) is alleen-lezen."
-            className={cn(ICOON, "pointer-events-none opacity-40")}
+          <ConfirmSubmit
+            action={deleteCvProfile}
+            id={r.id}
+            message={`Het Q4S-CV van ${r.naam} verwijderen?`}
+            description="Alleen de opmaak gaat weg. Het bron-CV van de kandidaat blijft staan."
+            trigger="icon"
+            iconClassName={cn(ICOON, "hover:text-red-700")}
           >
-            <Trash2 />
-          </span>
+            Verwijderen
+          </ConfirmSubmit>
         </span>
       </td>
     </tr>

@@ -9,9 +9,10 @@ import { CvOpmaak, type KandidaatBron } from "./CvOpmaak";
  * CV opmaak — ÉÉN pagina (eigenaar, 2026-12-13): bovenaan een CV erin zetten,
  * daaronder alles wat al is opgemaakt, in mappen.
  *
- * Uploaden werkt hier wél (eigenaar akkoord 2026-12-13): het CV wordt uitgelezen
- * zonder iets te bewaren en opent in de editor op `/cv-opmaak/nieuw`. Zie
- * src/lib/cv-proef.ts en src/app/api/cv-opmaak/uitlezen/route.ts.
+ * Een CV hier neerleggen wordt uitgelezen zonder iets te bewaren en opent in de
+ * editor op `/cv-opmaak/nieuw` (eigenaar akkoord 2026-12-13; zie src/lib/cv-proef.ts
+ * en src/app/api/cv-opmaak/uitlezen/route.ts). "Opmaken" bij een kandidaat slaat
+ * wél een profiel op — dat hoort bij die kandidaat te blijven staan.
  *
  * De oude twee pagina's (CV-generator + Inkomende CV's) zijn hierin opgegaan:
  * de binnengekomen CV's zijn geen eigen scherm meer maar een bron bij het
@@ -106,6 +107,16 @@ export default async function CvOpmaakPage({
         beginMap={sp.map?.trim() || "alle"}
         beginZoek={sp.q?.trim() || ""}
         beginWeergave={isCvWeergave(sp.weergave) ? (sp.weergave as CvWeergave) : "alle"}
+        // De codes komen uit `profileFromCandidateCv` ("Opmaken" bij een kandidaat).
+        fout={
+          sp.fout === "geen-cv"
+            ? "Bij deze kandidaat staat geen CV in het dossier — upload het hierboven."
+            : sp.fout === "cv-bestand"
+              ? "Het CV-bestand van deze kandidaat is niet te openen. Upload het opnieuw bij de kandidaat."
+              : sp.fout === "uitlezen"
+                ? "Dit CV is niet uit te lezen. Probeer het hierboven met het bestand zelf, of vul het CV met de hand."
+                : null
+        }
       />
     </div>
   );
