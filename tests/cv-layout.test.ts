@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
-  CV_CONTACT, CV_KORT, cvContactRegels, cvMappen, cvWerkVan, disciplineLabel, eerdereRegel,
+  CV_CONTACT, CV_KORT, cvContactRegels, cvMappen, cvOpslaanData, cvWerkVan, disciplineLabel, eerdereRegel,
   inMap, inWeergave, inZijkolom, klusRegel, kortCv, LEGE_FUNCTIE, maandLabel, maandSleutel,
   naIndex, overKop, sectieAan, sectieAantal, toonAlleFuncties, toonFunctie, verbergFunctie,
   verschuif, verschuifSectie, vervang, voornaam, weggelatenSecties, wisselSectie, zoekTekst,
@@ -178,6 +178,37 @@ test("alles tonen zet elke verborgen functie terug", () => {
   assert.deepEqual(na.verborgen, []);
   assert.equal(na.data.experience.length, 12);
   assert.equal(eerdereRegel(na.verborgen), null);
+});
+
+// --- Opslaan in map --------------------------------------------------------
+
+test("opslaan houdt de verborgen functies vast — een CV mag geen werkervaring kwijtraken", () => {
+  const w = werk();
+  // Het vel toont er vijf; het profiel telt er twaalf.
+  assert.equal(w.data.experience.length, CV_KORT.functies);
+  assert.equal(cvOpslaanData(w).experience.length, 12);
+
+  // Ook wat de gebruiker zelf wegklikte blijft in de map staan: verbergen is
+  // "niet op dit CV", niet "weg uit het dossier".
+  const metHandWeg = verbergFunctie(w, 0);
+  const bewaard = cvOpslaanData(metHandWeg).experience.map((e) => e.employer);
+  assert.ok(bewaard.includes("Werkgever 0"));
+  assert.equal(bewaard.length, 12);
+
+  // De oudste staan achteraan, dus de volgorde van het bron-CV blijft staan.
+  assert.equal(cvOpslaanData(w).experience[0].employer, "Werkgever 0");
+  assert.equal(cvOpslaanData(w).experience.at(-1)?.employer, "Werkgever 11");
+});
+
+test("opslaan laat het vel zelf met rust", () => {
+  // Een sectie uitzetten hoort bij dít vel: in de map verandert er niets aan de
+  // inhoud, want CvProfile heeft geen kolom voor de volgorde.
+  const w = werk();
+  const zonderCert = wisselSectie(w, "certificates");
+  assert.deepEqual(cvOpslaanData(zonderCert).certificates, cvOpslaanData(w).certificates);
+  // En de werkkopie blijft onaangeroerd — opslaan is geen bewerking.
+  assert.equal(w.data.experience.length, CV_KORT.functies);
+  assert.equal(w.verborgen.length, 12 - CV_KORT.functies);
 });
 
 test("een sectie uitzetten en terugzetten houdt de eigen volgorde aan", () => {

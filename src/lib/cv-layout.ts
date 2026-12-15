@@ -290,6 +290,23 @@ export function toonAlleFuncties(werk: CvWerk): CvWerk {
   };
 }
 
+/**
+ * Wat er van de editor in de map hoort als je op "Opslaan in map" klikt: de
+ * inhoud van het vel, mét de verborgen functies er weer achteraan.
+ *
+ * Verbergen is een keuze over dít vel — het inkorten houdt het CV op twee
+ * kantjes — en geen opdracht om die opdrachten uit het profiel te gooien. Zou
+ * alleen `werk.data` opgeslagen worden, dan raakte een kandidaat bij elke
+ * opmaakbeurt zijn oudste werkervaring kwijt, onomkeerbaar.
+ *
+ * De sectievolgorde en de pasfoto-keuze blijven er bewust buiten: daar heeft
+ * model CvProfile geen kolom voor (zie prisma/schema.prisma) en een schemawijziging
+ * hoort niet bij deze knop.
+ */
+export function cvOpslaanData(werk: CvWerk): CvProfileData {
+  return toonAlleFuncties(werk).data;
+}
+
 // --- Secties: weglaten, terugzetten, verplaatsen ----------------------------
 
 export function sectieAan(werk: CvWerk, k: CvSectionKey): boolean {

@@ -8,15 +8,18 @@ import {
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { ConfirmSubmit } from "@/components/confirm-submit";
 import { Pil } from "@/components/ui/lijst";
 import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import { cvDocVan, cvFileName, type CvAfzender } from "@/lib/cv-doc";
 import { maakCvPdfInBrowser, haalPasfoto } from "@/lib/cv-pdf-browser";
 import {
-  CV_CONTACT, klusRegel, sectieAantal, toonAlleFuncties, toonFunctie, weggelatenSecties,
-  wisselSectie,
+  CV_CONTACT, cvOpslaanData, klusRegel, sectieAantal, toonAlleFuncties, toonFunctie,
+  weggelatenSecties, wisselSectie,
   type CvWerk,
 } from "@/lib/cv-layout";
+import { deleteCvProfile, saveCvProfile } from "../actions";
 import { CV_PROEF_MELDING } from "@/lib/cv-proef";
 import { CvVel, SECTIE_LABELS } from "./CvVel";
 
@@ -26,10 +29,13 @@ import { CvVel, SECTIE_LABELS } from "./CvVel";
  * Je werkt op het A4-vel zelf (zie CvVel.tsx) en klikt daarna rechtsboven op
  * "Goedkeuren & PDF". Drie dingen die de vorm hier verklaren:
  *
- * 1. ALLES BLIJFT IN DE BROWSER. v2 is alleen-lezen (ALLEEN_LEZEN in
- *    src/proxy.ts) — er gaat geen POST uit, dus ook geen "opslaan". Dat is geen
- *    tijdelijke schijnknop: "Opslaan in map" en "Goedgekeurd zetten" staan er
- *    bewust als `NogNiet` bij, zodat duidelijk is wat er bij livegang bijkomt.
+ * 1. BEWERKEN GEBEURT IN DE BROWSER, OPSLAAN IS EEN APARTE KLIK. Elke
+ *    toetsaanslag meteen wegschrijven zou de map volzetten met halve zinnen, dus
+ *    het vel is een werkkopie: "Opslaan in map" legt hem met `saveCvProfile` vast.
+ *    Wat er dan heen gaat staat in `cvOpslaanData` (cv-layout.ts) — mét de
+ *    verborgen functies, anders raakt een kandidaat werkervaring kwijt.
+ *    "Goedgekeurd zetten" bestaat niet: model CvProfile heeft geen statusveld, en
+ *    een knop die niets vastlegt is erger dan geen knop. Goedkeuren ís de PDF.
  *
  * 2. DE PDF KOMT UIT DEZELFDE RENDERER ALS DE SERVER. pdf-lib draait ook in de
  *    browser, dus `renderCvPdf()` wordt hier letterlijk met dezelfde
@@ -67,6 +73,7 @@ export function CvEditor({
   accent,
   logoSrc,
   fotoUrl,
+  opgeslagen,
 }: {
   begin: CvWerk;
   profiel: CvEditorProfiel;
@@ -76,6 +83,8 @@ export function CvEditor({
   accent: string;
   logoSrc: string | null;
   fotoUrl: string | null;
+  /** Net terug van "Opslaan in map" (?opgeslagen=1). */
+  opgeslagen?: boolean;
 }) {
   // De geschiedenis ZELF is de state — lijst én waar we erin staan, in één
   // object, want anders kan een bewerking de twee uit de pas laten lopen.
@@ -272,8 +281,15 @@ export function CvEditor({
         </div>
       </div>
 
-      {/* Proefmodus-balk: wat hier gebeurt, blijft in deze browser. */}
+      {/* Wat er met je wijzigingen gebeurt: bij een proef-CV niets, anders pas
+          zodra je op "Opslaan in map" klikt. */}
       <div className="px-6 pb-3">
+        {opgeslagen && (
+          <p className="mb-2 flex items-start gap-2 rounded-sm border border-emerald-300 bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-900">
+            <Check className="mt-0.5 h-4 w-4 shrink-0" />
+            Opgeslagen in de map. De sectievolgorde en de pasfoto-keuze horen bij dit vel en gaan niet mee.
+          </p>
+        )}
         <p className="flex items-start gap-2 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
           {proef ? (
@@ -284,8 +300,8 @@ export function CvEditor({
             </span>
           ) : (
             <span>
-              Je wijzigingen staan alleen in dit tabblad — het nieuwe dashboard (v2) slaat nog niets op.
-              “Goedkeuren &amp; PDF” werkt wél en geeft je precies dit CV als PDF.
+              Je wijzigingen staan in dit tabblad tot je ze met “Opslaan in map” vastlegt.
+              “Goedkeuren &amp; PDF” geeft je precies dit CV als PDF, opgeslagen of niet.
             </span>
           )}
         </p>
@@ -525,7 +541,7 @@ function Rail({
         )}
       </Blok>
 
-      {/* Downloaden en wat er nog niet kan */}
+      {/* Downloaden, opslaan en weggooien */}
       <Blok kop="Klaar?">
         <button
           type="button"
@@ -539,19 +555,25 @@ function Rail({
         <p className="px-1 pt-1.5 text-[11.5px] text-ink-400">
           Deze PDF komt uit wat je nu ziet — dezelfde opmaak als de PDF van de server.
         </p>
-        <div className="mt-2 flex flex-wrap gap-1.5 border-t border-ink-100 pt-2">
-          <NogNiet title="Opslaan schrijft in de database. Het nieuwe dashboard (v2) is nog alleen-lezen; dit kan bij livegang.">
-            Opslaan in map
-          </NogNiet>
-          <NogNiet title="Een CV op “goedgekeurd” zetten vraagt een statusveld in de database — dat komt bij livegang.">
-            Goedgekeurd zetten
-          </NogNiet>
-          {profielId && (
-            <NogNiet title="Dit Q4S-CV-profiel verwijderen (het bron-CV blijft staan) — kan pas bij livegang, v2 is alleen-lezen.">
+        {/* Vaste plek: opslaan en verwijderen. Bij een proef-CV is er niets om in
+            te schrijven, dus blijft de rij leeg in plaats van halfdood. */}
+        {profielId && (
+          <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-ink-100 pt-2">
+            <Opslaan werk={werk} profielId={profielId} />
+            <ConfirmSubmit
+              action={deleteCvProfile}
+              id={profielId}
+              message="Dit Q4S-CV verwijderen?"
+              description="Alleen de opmaak gaat weg. Het bron-CV van de kandidaat blijft staan."
+              trigger="button"
+              variant="outline"
+              confirmVariant="danger"
+              size="sm"
+            >
               <Trash2 className="h-4 w-4" /> Verwijderen
-            </NogNiet>
-          )}
-        </div>
+            </ConfirmSubmit>
+          </div>
+        )}
         {profielId ? (
           <>
             <p className="px-1 pt-2 text-[11.5px] text-ink-400">
@@ -588,6 +610,44 @@ function Rail({
         )}
       </Blok>
     </aside>
+  );
+}
+
+/**
+ * "Opslaan in map": het vel terug de database in via `saveCvProfile`. De velden
+ * gaan verborgen mee omdat er niet in losse invoervelden gewerkt wordt maar op
+ * het A4 zelf — de state ís het formulier.
+ *
+ * Wat er opgeslagen wordt komt uit {@link cvOpslaanData}: de sectievolgorde en de
+ * pasfoto-keuze horen bij dít vel en hebben geen kolom in model CvProfile, dus die
+ * blijven erbuiten (en staan er na het opslaan nog gewoon).
+ */
+function Opslaan({ werk, profielId }: { werk: CvWerk; profielId: string }) {
+  const [state, formAction] = React.useActionState(saveCvProfile, {});
+  const d = cvOpslaanData(werk);
+  const fout = state.error ?? state.fieldErrors?.fullName ?? Object.values(state.fieldErrors ?? {})[0];
+
+  return (
+    <form action={formAction} className="contents">
+      <input type="hidden" name="id" value={profielId} />
+      <input type="hidden" name="fullName" value={d.fullName} />
+      <input type="hidden" name="headline" value={d.headline} />
+      <input type="hidden" name="location" value={d.location} />
+      <input type="hidden" name="availability" value={d.availability} />
+      <input type="hidden" name="summary" value={d.summary} />
+      <input type="hidden" name="yearsExperience" value={d.yearsExperience ?? ""} />
+      {/* Checkbox-conventie: de action leest `=== "on"`, dus alleen meesturen als hij aanstaat. */}
+      {werk.anoniem && <input type="hidden" name="anonymize" value="on" />}
+      <input type="hidden" name="skillsJson" value={JSON.stringify(d.skills)} />
+      <input type="hidden" name="languagesJson" value={JSON.stringify(d.languages)} />
+      <input type="hidden" name="experienceJson" value={JSON.stringify(d.experience)} />
+      <input type="hidden" name="educationJson" value={JSON.stringify(d.education)} />
+      <input type="hidden" name="certificatesJson" value={JSON.stringify(d.certificates)} />
+      <SubmitButton variant="outline" size="sm" pendingLabel="Opslaan…">
+        Opslaan in map
+      </SubmitButton>
+      {fout && <span className="px-1 text-[11.5px] text-red-700">{fout}</span>}
+    </form>
   );
 }
 

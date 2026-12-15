@@ -11,8 +11,8 @@ import { CvEditor } from "./CvEditor";
  * De editor: in het CV zélf werken en er daarna een PDF van maken.
  *
  * Deze pagina doet niets anders dan het profiel inladen en het beginpunt van de
- * editor klaarzetten; vanaf daar gebeurt alles in de browser (zie CvEditor.tsx
- * voor het waarom — v2 is alleen-lezen, dus er gaat geen POST uit).
+ * editor klaarzetten; het bewerken zelf gebeurt in de browser en gaat pas de
+ * database in als je op "Opslaan in map" klikt (zie CvEditor.tsx).
  *
  * Wat er naar de browser gaat, gaat bewust met de hand: alleen de velden die op
  * het CV terechtkomen. Niet het hele `CompanySettings`-record (daar zitten
@@ -23,8 +23,15 @@ import { CvEditor } from "./CvEditor";
 export const metadata = { title: "CV opmaak — bewerken" };
 export const dynamic = "force-dynamic";
 
-export default async function CvEditorPage({ params }: { params: Promise<{ id: string }> }) {
+export default async function CvEditorPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ opgeslagen?: string }>;
+}) {
   const { id } = await params;
+  const sp = await searchParams;
 
   const profile = await db.cvProfile.findUnique({
     where: { id },
@@ -42,6 +49,7 @@ export default async function CvEditorPage({ params }: { params: Promise<{ id: s
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
       <CvEditor
+        opgeslagen={sp.opgeslagen === "1"}
         begin={cvWerkVan(profileToData(profile), profile.anonymize, template.showPhoto, template.sectionOrder)}
         profiel={{
           id: profile.id,

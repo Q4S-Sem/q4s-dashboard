@@ -21,9 +21,9 @@ import { getObject } from "@/lib/storage";
  * Server actions van "CV opmaak": bestand erin → AI leest het → CvProfile →
  * nakijken → PDF/Word. Zie src/lib/cv-profile.ts voor de vorm van het profiel.
  *
- * LET OP: in v2 komt hier niets doorheen — de proxy beantwoordt elke POST met
- * een 403 (ALLEEN_LEZEN in src/proxy.ts). Ze staan er voor het live dashboard en
- * voor de livegang; de pagina zet de bijbehorende knoppen daarom dood.
+ * De knoppen in de editor (Opslaan in map, Verwijderen) roepen `saveCvProfile` en
+ * `deleteCvProfile` aan. Zolang ALLEEN_LEZEN in src/proxy.ts aanstaat beantwoordt
+ * de proxy die POST nog met een 403; dat gaat bij de livegang uit.
  */
 
 /** Profieldata → de kolommen van CvProfile (secties als JSON-tekst). */
