@@ -1,3 +1,5 @@
+import { Werkweek } from "../Werkweek";
+import { werkweken } from "@/lib/weekcijfers";
 import { Upload } from "lucide-react";
 import { inkoopVergelijking, koppelAlle } from "@/lib/factuur-koppel";
 import { testInkoop, testVerkoop } from "@/lib/facturatie-testdata";
@@ -19,7 +21,7 @@ export const dynamic = "force-dynamic";
 export default async function InkoopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string }>;
+  searchParams: Promise<{ bron?: string; week?: string }>;
 }) {
   const sp = await searchParams;
   const echt = sp.bron === "echt";
@@ -53,7 +55,7 @@ export default async function InkoopPage({
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
       <InkoopTable
-        rijen={regels}
+        rijen={sp.week ? regels.filter(r => werkweken(r).includes(sp.week!)) : regels}
         nu={now.toISOString()}
         echt={echt}
         acties={
@@ -62,10 +64,13 @@ export default async function InkoopPage({
             <NogNiet title="Facturen inlezen kan bij livegang; v2 slaat niets op.">
               <Upload className="h-3.5 w-3.5" /> Factuur inlezen
             </NogNiet>
-            <BronSchakelaar basePath="/facturatie/inkoop" echt={echt} />
+            <BronSchakelaar basePath="/facturatie/inkoop" echt={echt} extra={{ week: sp.week }} />
           </>
         }
-        balk={!echt ? <TestmodusBalk /> : null}
+        balk={<>
+          {!echt && <TestmodusBalk />}
+          <Werkweek pad="inkoop" week={sp.week} echt={echt} rijen={regels} />
+        </>}
       />
     </div>
   );

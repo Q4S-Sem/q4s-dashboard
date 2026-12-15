@@ -258,6 +258,8 @@ export type InkoopLijstRij = InkoopRij & {
   periodeLabel: string;
   /** Bedrag incl. btw, zoals zij het stuurden. */
   bedrag: number;
+  btwOnbekend?: boolean;
+  verdeling?: { week: string; bedrag: number | null }[];
   /** Bedrag excl. btw — waarmee de marge gerekend wordt. */
   exclBtw: number;
   /** Factuurdatum; null = die stond er niet op. */
@@ -346,6 +348,7 @@ export type VerkoopLijstRij = VerkoopRij & {
   periodeLabel: string;
   /** Totaal incl. btw. */
   bedrag: number;
+  verdeling?: { week: string | null; bedrag: number }[];
   /** Subtotaal excl. btw — waarmee de marge gerekend wordt. */
   exclBtw: number;
   datum: Date;
@@ -406,6 +409,8 @@ export type BonLijstRij = {
   /** De plaatsing waar de kosten bij horen (persoon bij klant); null = onbekend. */
   plaatsingLabel: string | null;
   datum: Date | null;
+  vatAmount?: number | null;
+  vatDeductible?: boolean;
   /** Bedrag incl. btw (zoals op de bon). */
   bedrag: number;
   /** Doorbelasten aan de klant? */

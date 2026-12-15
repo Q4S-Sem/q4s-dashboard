@@ -14,14 +14,15 @@ import {
   verzendStand,
   type InleverRij,
 } from "@/lib/facturatie-flow";
-import { TEST_CONCEPTEN, TEST_INLEVER_ROWS, TEST_OPGEPAKT, TEST_WEEK_ROWS, testPayables } from "@/lib/facturatie-testdata";
-import { getWeekOverview, resolveWeek, verwerkDag, type WeekRow } from "@/lib/facturatie-week";
+import { TEST_CONCEPTEN, TEST_INLEVER_ROWS, TEST_OPGEPAKT, TEST_WEEK, TEST_WEEK_ROWS, testPayables } from "@/lib/facturatie-testdata";
+import { getWeekOverview, resolveWeek, type WeekRow } from "@/lib/facturatie-week";
 import { periodeVan } from "@/lib/factuur-periode";
 import { payableReceivedInvoices, ZZP_PAYMENT_TERM_DAYS, type PayableRow } from "@/lib/betalingen";
 import { betaalAdvies, teBetalen } from "@/lib/zzp-betalen";
 import { verzendControle } from "@/lib/verzendcontrole";
 import { cn, formatCurrency } from "@/lib/utils";
 import { ymd } from "@/lib/week-nav";
+import { Weekcontrole } from "./Weekcontrole";
 import { WeekStrip } from "./WeekStrip";
 import { BronSchakelaar, NogNiet, TestmodusBalk, bronHref } from "./TestBron";
 import { conceptFacturen } from "./concepten";
@@ -90,12 +91,17 @@ export default async function DezeWeekPage({
   const now = new Date();
 
   const overzicht = echt ? await getWeekOverview(sp.week, now) : null;
-  const week = overzicht?.week ?? resolveWeek(sp.week, sp.week ? now : verwerkDag(now));
+  const week = overzicht?.week ?? resolveWeek(sp.week || TEST_WEEK, now);
   const rows: WeekRow[] = overzicht?.rows ?? TEST_WEEK_ROWS;
 
-  const [inleverRijen, concepten, payables] = echt
-    ? await Promise.all([echteInleverRijen(rows, week.monday), conceptFacturen(), payableReceivedInvoices()])
-    : [TEST_INLEVER_ROWS, TEST_CONCEPTEN, testPayables(now)];
+  const [inleverRijen, concepten, payables, bonnen] = echt
+    ? await Promise.all([
+        echteInleverRijen(rows, week.monday), conceptFacturen(), payableReceivedInvoices(),
+        db.expense.count({ where: {
+          date: { gte: week.monday, lte: week.sunday }, rebill: true, invoiceLineId: null, status: { not: "REJECTED" },
+        }}),
+      ])
+    : [TEST_INLEVER_ROWS, TEST_CONCEPTEN, testPayables(now), 0];
 
   // ponytail: betaalafspraak per persoon staat nog niet in de database (A3, livegang) →
   // iedereen 30 dagen; IBAN op de factuur alleen in Testmodus. Echt: Contract.zzpBetaalSoort.
@@ -127,7 +133,7 @@ export default async function DezeWeekPage({
   const stand = inleverStand(inleverRijen);
   const sub: Record<Stap, string> = {
     inleveren: stand.verwacht === 0 ? "niemand verwacht" : `van ${stand.verwacht} binnen`,
-    uitzonderingen: `${Math.max(0, rows.length - controle.length)} automatisch goed`,
+    uitzonderingen: `${teBeslissen(rows).length} te beslissen`,
     versturen: formatCurrency(concepten.filter((c) => standen.get(c.id)?.mag).reduce((s, c) => s + c.bedrag, 0)),
     betalen: formatCurrency(betalen.totaal),
   };
@@ -143,7 +149,7 @@ export default async function DezeWeekPage({
     <div className="space-y-5">
       <PageHeader
         title="Deze week"
-        description={`Week ${week.isoWeek} · ${week.bereik} — van urenstaat tot betaling op één scherm. Wat klopt gaat vanzelf door; jij ziet alleen wat aandacht nodig heeft.`}
+        description={`Week ${week.isoWeek} · ${week.bereik} · Controleer de uren en facturen per plaatsing.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {/* v2 is alleen-lezen (ALLEEN_LEZEN): uploaden schrijft, dus pas bij livegang. */}
@@ -155,11 +161,11 @@ export default async function DezeWeekPage({
         }
       />
 
-      {!echt && <TestmodusBalk />}
+      {!echt && <TestmodusBalk>Dezelfde voorbeelddossiers worden in iedere week getoond.</TestmodusBalk>}
 
       <WeekStrip huidig={week.key} vandaag={ymd(now)} basePath="/facturatie" extra={{ bron: echt ? "echt" : undefined, stap: sp.stap }} />
 
-      {/* De stappenbalk: één rij, vier gelijke vakken; op een telefoon 2×2. */}
+      <Weekcontrole key={week.key} rows={rows} week={week.key} echt={echt} los={overzicht?.losseUploads ?? []} bonnen={bonnen} />
       <nav className="grid grid-cols-2 overflow-hidden rounded-lg border border-ink-200 bg-white md:grid-cols-4" aria-label="Stappen">
         {stappen.map((s, i) => {
           const actief = s.key === gekozen;
@@ -184,7 +190,7 @@ export default async function DezeWeekPage({
                 >
                   {klaarStap && !actief ? "✓" : i + 1}
                 </span>
-                {STAP_LABEL[s.key]}
+                {STAP_LABEL[s.key]}{(s.key === "versturen" || s.key === "betalen") && " · alle weken"}
               </span>
               <span className="text-[22px] font-semibold tabular-nums text-ink-900">{getal[s.key]}</span>
               <span className="text-[12.5px] text-ink-500">{sub[s.key]}</span>
@@ -204,8 +210,7 @@ export default async function DezeWeekPage({
       {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} />}
 
       <p className="text-xs text-ink-400">
-        Alles blijft handmatig aan te passen: elke regel openen, uren of bedrag wijzigen, toch goedkeuren met notitie. Elke
-        wijziging komt in de logregel. Niets gaat naar een klant, ZZP&apos;er of de bank zonder dat jij erop klikt.
+        Proefversie · alleen lezen. Er worden geen facturen verstuurd of betalingen uitgevoerd.
       </p>
     </div>
   );

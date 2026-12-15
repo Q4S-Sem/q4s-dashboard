@@ -34,7 +34,7 @@ import type { WeekRow } from "./facturatie-week";
 // ---------------------------------------------------------------------------
 
 /** De week waar de voorbeeldweek over gaat — alleen voor de links in de fixture. */
-const TEST_WEEK = "2026-W48";
+export const TEST_WEEK = "2026-W48";
 
 const DAG = 86_400_000;
 /** Centen afronden — lokaal, zodat dit bestand bij TYPE-imports blijft. */
@@ -144,6 +144,8 @@ export const TEST_WEEK_ROWS: WeekRow[] = [
     status: "KLAAR",
     uren: 36,
     timesheetId: "test-urenstaat-5",
+    inkoopStatus: "APPROVED",
+    verkoopStatus: "SENT",
     vastgelegd: true,
     gefactureerd: true,
     verkoopFactuurId: "test-verkoop-1",

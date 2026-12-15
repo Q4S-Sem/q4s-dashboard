@@ -143,6 +143,9 @@ export type WeekRow = {
   gefactureerd: boolean;
   verkoopFactuurId: string | null;
   verkoopFactuurNummer: string | null;
+  verkoopStatus?: string | null;
+  inkoopStatus?: string | null;
+  verkoopExcl?: number | null;
   /** Staat deze week in de wachtkamer (geparkeerd)? */
   wachtkamerSinds: Date | null;
   timesheetOntvangen: boolean;
@@ -241,6 +244,17 @@ function beoordeelMetPlaatsing(input: FacturatieCheckInput, p: PlacementRow | nu
       ...result.checks,
     ],
   };
+}
+
+function weekBedragen(input: FacturatieCheckInput, week: WeekSlotInfo, p: PlacementRow) {
+  return computeTimesheetMoney(
+    {
+      entries: timesheetEntries(input.timesheet?.days ?? [], week.monday),
+      overtimeHours: input.timesheet?.overtimeHours ?? null,
+      kilometers: input.timesheet?.kilometers ?? null,
+    },
+    termsVan(p),
+  );
 }
 
 function termsVan(p: PlacementRow): PlacementTerms {
@@ -981,6 +995,8 @@ async function beoordeelRij(args: {
       )
     : null;
   const verkoop = urenstaat?.invoiceLine?.invoice ?? null;
+  const verkoopExcl = p && input.timesheet && p.chargeRate > 0 && (p.currency || "EUR") === "EUR"
+    ? weekBedragen(input, week, p).sell.total : null;
 
   return {
     key: p?.id ?? `los-${consultantId}`,
@@ -998,6 +1014,9 @@ async function beoordeelRij(args: {
     gefactureerd: Boolean(verkoop),
     verkoopFactuurId: verkoop?.id ?? null,
     verkoopFactuurNummer: verkoop?.number ?? null,
+    verkoopStatus: verkoop?.status,
+    inkoopStatus: factuur?.status,
+    verkoopExcl,
     wachtkamerSinds: inbox?.wachtkamerSince ?? null,
     timesheetOntvangen: input.timesheet !== null,
     factuurOntvangen: input.invoice !== null,
@@ -1322,14 +1341,7 @@ export async function getWeekDossier(
 
   // Dezelfde dagregels als de controle-machine gebruikt (timesheetEntries), zodat
   // het weekbedrag op het scherm nooit kan afwijken van waar de controle op afging.
-  const geld = computeTimesheetMoney(
-    {
-      entries: timesheetEntries(input.timesheet?.days ?? [], week.monday),
-      overtimeHours: input.timesheet?.overtimeHours ?? null,
-      kilometers: input.timesheet?.kilometers ?? null,
-    },
-    termsVan(p),
-  );
+  const geld = weekBedragen(input, week, p);
 
   const factuurRaw = leesJson(factuur?.extractedJson ?? null);
 

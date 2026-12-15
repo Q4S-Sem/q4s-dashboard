@@ -1,3 +1,4 @@
+import { Weekrapport } from "./Weekrapport";
 import Link from "next/link";
 import { AlertTriangle, ArrowDownToLine, FileSpreadsheet, TrendingUp, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -23,6 +24,7 @@ export const dynamic = "force-dynamic";
 
 const TABS = [
   ["overzicht", "Overzicht"],
+  ["weken", "Per week"],
   ["rapportage", "Rapportage"],
   ["kosten", "Bedrijfskosten"],
 ] as const;
@@ -68,6 +70,17 @@ export default async function CijfersPage({
       </div>
     );
   }
+
+  if (tab === "weken") return (
+    <div className="space-y-4">
+      <PageHeader title="Cijfers" description="Per werkweek · maandag t/m zondag" actions={
+        <BronSchakelaar basePath="/facturatie/cijfers" echt={echt} extra={{ tab, week: sp.week }} />
+      } />
+      {tabs}
+      {!echt && <TestmodusBalk />}
+      <Weekrapport echt={echt} week={sp.week} />
+    </div>
+  );
 
   const c = echt
     ? await invoicingOverview().then((o) => ({

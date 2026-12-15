@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { inkoopVervaldatum, type InkoopLijstRij, type VerkoopLijstRij } from "@/lib/facturatie-lijsten";
-import { weekSleutel } from "@/lib/factuur-koppel";
+import { verkoopWeek } from "@/lib/weekcijfers";
 import {
   koppelTimesheets,
   wekenVanFactuur,
@@ -240,6 +240,10 @@ export async function echteInkoopRijen(): Promise<InkoopLijstRij[]> {
       periodes,
       periodeLabel: periodeLabelVan(periodes, f.periodStart, f.periodEnd),
       bedrag: f.amount,
+      btwOnbekend: f.vatAmount == null,
+      verdeling: periodes.length > 1 ? timesheets.weken.map(w => ({
+        week: w.week, bedrag: w.status === "APPROVED" || w.status === "INVOICED" ? w.verwachtExcl : null,
+      })) : undefined,
       exclBtw,
       datum: f.issueDate,
       vervalt: inkoopVervaldatum(f.issueDate, ZZP_PAYMENT_TERM_DAYS),
@@ -281,6 +285,7 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
       lines: {
         select: {
           placementId: true,
+          amount: true,
           weekNumber: true,
           quantity: true,
           unitPrice: true,
@@ -296,19 +301,17 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
   // die weken: ook onze eigen factuur hangt aan dezelfde urenstaten (invoiceLine),
   // zodat inkoop ↔ timesheets ↔ verkoop één keten is.
   const basisRijen = facturen.map((f) => {
-    // De week van een regel staat het hardst in de gekoppelde urenstaat; anders
-    // het weeknummer op de regel met het jaar van de factuurdatum.
+    const ankers = new Set(f.lines.flatMap(l => l.timesheet ? [weekKeyVanDatum(ymd(l.timesheet.weekStart))] : []));
     const periodes: string[] = [];
-    for (const l of f.lines) {
+    const verdeling = f.lines.map(l => {
       const key = l.timesheet
         ? weekKeyVanDatum(ymd(l.timesheet.weekStart))
-        : l.weekNumber
-          ? weekSleutel(f.issueDate.getFullYear(), l.weekNumber)
-          : null;
+        : verkoopWeek(l.weekNumber, ankers);
       if (key && !periodes.includes(key)) periodes.push(key);
-    }
+      return { week: key, bedrag: l.amount };
+    });
     periodes.sort();
-    return { f, periodes, placementId: f.lines.find((l) => l.placementId)?.placementId ?? null };
+    return { f, periodes, verdeling, placementId: f.lines.find((l) => l.placementId)?.placementId ?? null };
   });
   const perWeek = await urenstatenPerWeek(
     new Set(
@@ -318,7 +321,7 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
     ),
   );
 
-  return basisRijen.map(({ f, periodes, placementId }): VerkoopLijstRij => {
+  return basisRijen.map(({ f, periodes, verdeling, placementId }): VerkoopLijstRij => {
     const urenRegels = f.lines.filter((l) => l.lineKind === "HOURS");
     const basis = urenRegels.length > 0 ? urenRegels : f.lines.slice(0, 1);
     const uren = basis.length > 0 ? round2(basis.reduce((s, l) => s + l.quantity, 0)) : null;
@@ -339,6 +342,7 @@ export async function echteVerkoopRijen(): Promise<VerkoopLijstRij[]> {
       periodes,
       periodeLabel: periodeLabelVan(periodes, f.issueDate, f.issueDate),
       bedrag: f.total,
+      verdeling,
       exclBtw: f.subtotal,
       datum: f.issueDate,
       dueDate: f.dueDate,
