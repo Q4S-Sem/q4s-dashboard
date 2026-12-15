@@ -17,6 +17,8 @@ import {
   uitzonderingen,
   verdeelWeek,
   verzendStand,
+  voorstelKey,
+  zonderGenegeerd,
   type AfspraakPlaatsing,
   type StapInvoer,
 } from "../src/lib/facturatie-flow";
@@ -498,4 +500,38 @@ test("afspraakVoorstellen: pas vanaf 2x hetzelfde veld", () => {
     afspraakVoorstellen([{ placementId: "p1", velden: ["overuren", "kilometers"] }, { placementId: "p1", velden: ["overuren"] }]),
     [{ placementId: "p1", veld: "overuren", aantal: 2 }],
   );
+});
+
+test("voorstelKey: plaatsing en veld, plaatsing staat vooraan", () => {
+  assert.equal(voorstelKey("p1", "overuren"), "p1:overuren");
+});
+
+const voorstel = (placementId: string, veld: string, aantal: number) => ({ placementId, veld, aantal });
+
+test("zonderGenegeerd: zonder aantekeningen blijft alles staan", () => {
+  const vs = [voorstel("p1", "overuren", 3), voorstel("p2", "dagUren", 2)];
+  assert.deepEqual(zonderGenegeerd(vs, {}), vs);
+});
+
+test("zonderGenegeerd: weggeklikt bij hetzelfde aantal verdwijnt", () => {
+  const vs = [voorstel("p1", "overuren", 3)];
+  assert.deepEqual(zonderGenegeerd(vs, { "p1:overuren": 3 }), []);
+});
+
+test("zonderGenegeerd: een nieuwe correctie haalt het voorstel terug", () => {
+  // Weggeklikt bij 3; er is er eentje bij gekomen → weer tonen.
+  const vs = [voorstel("p1", "overuren", 4)];
+  assert.deepEqual(zonderGenegeerd(vs, { "p1:overuren": 3 }), vs);
+});
+
+test("zonderGenegeerd: negeren geldt per veld en per plaatsing", () => {
+  const vs = [
+    voorstel("p1", "overuren", 2),
+    voorstel("p1", "kilometers", 2),
+    voorstel("p2", "overuren", 2),
+  ];
+  assert.deepEqual(zonderGenegeerd(vs, { "p1:overuren": 2 }), [
+    voorstel("p1", "kilometers", 2),
+    voorstel("p2", "overuren", 2),
+  ]);
 });

@@ -719,3 +719,33 @@ export function afspraakVoorstellen(
   }
   return [...tel.values()].filter((t) => t.aantal >= 2).sort((a, b) => b.aantal - a.aantal);
 }
+
+/** Aantekening-soort voor weggeklikte voorstellen (zelfde mechaniek als een weeknotitie). */
+export const VOORSTEL_ENTITY = "facturatie-voorstel";
+export const NEGEER_KEY = "negeer";
+
+/**
+ * De sleutel waaronder één voorstel bewaard wordt (plaatsing + veld). Dezelfde
+ * vorm als `weekEntityId`: wat vóór de laatste dubbele punt staat is de plaatsing.
+ */
+export function voorstelKey(placementId: string, veld: string): string {
+  return `${placementId}:${veld}`;
+}
+
+/**
+ * Haal de voorstellen weg die iemand met "Negeren" heeft weggeklikt. Het
+ * voorstel zélf blijft kloppen (de correcties staan er nog); we tonen het alleen
+ * niet meer. Komt er daarna een NIEUWE correctie bij, dan telt `aantal` hoger dan
+ * toen hij genegeerd werd en verschijnt hij opnieuw — zo blijft wegklikken een
+ * "niet nu" en geen "nooit meer".
+ */
+export function zonderGenegeerd<T extends { placementId: string; veld: string; aantal: number }>(
+  voorstellen: readonly T[],
+  /** Sleutel (`voorstelKey`) → bij welk aantal correcties hij weggeklikt is. */
+  genegeerd: Readonly<Record<string, number>>,
+): T[] {
+  return voorstellen.filter((v) => {
+    const bij = genegeerd[voorstelKey(v.placementId, v.veld)];
+    return bij === undefined || v.aantal > bij;
+  });
+}

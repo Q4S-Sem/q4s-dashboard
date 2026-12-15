@@ -4,10 +4,12 @@ import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Table, TBody, TD, TR } from "@/components/ui/table";
 import { ActieCel } from "@/components/ui/acties";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { db } from "@/lib/db";
-import { afspraakVoorstellen } from "@/lib/facturatie-flow";
+import { afspraakVoorstellen, zonderGenegeerd } from "@/lib/facturatie-flow";
 import { testAfspraakPersonen } from "@/lib/facturatie-testdata";
 import { Actie, BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
+import { genegeerdeVoorstellen, negeerVoorstel } from "./actions";
 import { echtePersonen } from "./data";
 import { AfsprakenTable, type AfspraakRegel } from "./AfsprakenTable";
 
@@ -56,8 +58,9 @@ export default async function AfsprakenPage({
   const echt = sp.bron === "echt";
 
   const personen = echt ? await echtePersonen() : testAfspraakPersonen();
+  // Weggeklikte voorstellen blijven weg tot er een nieuwe correctie bij komt.
   const voorstellen = echt
-    ? await echteVoorstellen()
+    ? zonderGenegeerd(await echteVoorstellen(), await genegeerdeVoorstellen())
     : personen[0]
       ? [{ placementId: personen[0].id, veld: "overuren", aantal: 3 }]
       : [];
@@ -99,7 +102,20 @@ export default async function AfsprakenPage({
                           {VELD[v.veld] ?? v.veld} {v.aantal}× met de hand aangepast. Afspraak bijwerken zodat dit niet meer fout gaat?
                         </TD>
                         <ActieCel>
-                          <NogNiet title="Negeren wordt bewaard bij livegang.">Negeren</NogNiet>
+                          {echt ? (
+                            <form action={negeerVoorstel}>
+                              <input type="hidden" name="placementId" value={v.placementId} />
+                              <input type="hidden" name="veld" value={v.veld} />
+                              <input type="hidden" name="aantal" value={v.aantal} />
+                              <SubmitButton variant="outline" size="sm" pendingLabel="Bezig…">
+                                Negeren
+                              </SubmitButton>
+                            </form>
+                          ) : (
+                            <NogNiet title="In Testmodus wordt er niets bewaard — schakel naar Echte gegevens.">
+                              Negeren
+                            </NogNiet>
+                          )}
                         </ActieCel>
                         <ActieCel>
                           <Actie
