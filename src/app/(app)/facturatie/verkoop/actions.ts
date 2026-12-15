@@ -7,6 +7,7 @@ import { db } from "@/lib/db";
 import { factureerCompletePeriodes } from "@/lib/facturatie-akkoord";
 import {
   DUPLICAAT_FACTUURNUMMER,
+  nextInvoiceNumber,
   parseManualInvoiceNumber,
   reconcileInvoiceSequence,
 } from "@/lib/numbering";
@@ -577,6 +578,65 @@ export async function verstuurGoedgekeurdeConcepten(formData: FormData) {
   if (noEmail > 0) p.geenmail = String(noEmail);
   if (failed > 0) p.mislukt = String(failed);
   redirect(heen(p));
+}
+
+/**
+ * Een HANDMATIGE factuur: een leeg concept voor deze klant, waarna je hem op de
+ * bestaande factuurpagina verder invult (`InvoiceEditForm` + `updateInvoice` doen
+ * de regels, datums, btw en het nummer).
+ *
+ * Voor alles wat uit uren komt is dit NIET de weg — daar loopt de factuur via
+ * Akkoord → `createSalesInvoice`, zodat de urenstaten eraan vastzitten en nooit
+ * dubbel gefactureerd worden. Dit is de uitzondering: een bedrag zonder urenstaat
+ * (een nacalculatie, een doorbelasting, een creditregel).
+ *
+ * Het nummer komt uit `nextInvoiceNumber` binnen de transactie — dezelfde
+ * atomaire teller als elke andere factuur, dus nooit een dubbel nummer.
+ */
+export async function maakHandmatigeFactuur(formData: FormData) {
+  const clientId = String(formData.get("clientId") ?? "").trim();
+  const heen = (params: Record<string, string>) =>
+    `${LIJST}?${new URLSearchParams({ bron: "echt", ...params })}`;
+  if (!clientId) redirect(heen({ fout: "geen-klant" }));
+
+  const [client, settings] = await Promise.all([
+    db.client.findUnique({ where: { id: clientId }, select: { id: true, paymentTermDays: true } }),
+    getCompanySettings(),
+  ]);
+  if (!client) redirect(heen({ fout: "geen-klant" }));
+
+  const issueDate = new Date();
+  const dueDate = new Date(issueDate);
+  dueDate.setDate(dueDate.getDate() + (client.paymentTermDays || settings.defaultPaymentTermDays || 30));
+
+  const id = await db.$transaction(async (tx) => {
+    const number = await nextInvoiceNumber(tx, {
+      year: issueDate.getFullYear(),
+      prefix: settings.invoicePrefix,
+      startNumber: settings.invoiceStartNumber,
+    });
+    const inv = await tx.invoice.create({
+      data: {
+        number,
+        clientId,
+        issueDate,
+        dueDate,
+        status: "DRAFT",
+        vatRate: settings.defaultVatRate ?? 21,
+        // Nog geen bedragen: die rekent `updateInvoice` zodra de regels kloppen.
+        lines: {
+          create: [
+            { description: "Omschrijving", quantity: 1, unitPrice: 0, amount: 0, lineKind: "OTHER" },
+          ],
+        },
+      },
+      select: { id: true },
+    });
+    return inv.id;
+  });
+
+  herlaad();
+  redirect(`${detail(id)}?nieuw=1`);
 }
 
 /** Open declaraties (doorbelasten) van de personen op deze concept-/klaar-factuur erbij zetten. */

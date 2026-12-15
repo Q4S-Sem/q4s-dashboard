@@ -8,12 +8,12 @@ import { cn } from "@/lib/utils";
 // De drie onderdelen die élk scherm van de nieuwe facturatie-hub deelt.
 //
 // Elke stap staat standaard in TESTMODUS: dan komen de regels uit
-// src/lib/facturatie-testdata.ts en is elke actieknop dood. `?bron=echt` laat
-// de echte gegevens zien — nog steeds alleen lezen, alleen met werkende links
-// naar de bestaande schermen waar die stap al bestaat.
+// src/lib/facturatie-testdata.ts en is elke actieknop dood — voorbeeldgegevens
+// zijn niets om aan te werken. `?bron=echt` laat de echte administratie zien,
+// mét werkende knoppen.
 //
-// Eén plek voor de schakelaar, de waarschuwingsbalk en de dode knop, zodat de
-// zes stappen niet langzaam uit elkaar gaan lopen.
+// Eén plek voor de schakelaar, de waarschuwingsbalk, de melding achteraf en de
+// dode knop, zodat de zes stappen niet langzaam uit elkaar gaan lopen.
 // ---------------------------------------------------------------------------
 
 /** De linkjes van de schakelaar: dezelfde pagina, met en zonder `?bron=echt`. */

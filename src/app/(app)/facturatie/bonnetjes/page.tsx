@@ -14,8 +14,9 @@ import { BonnetjesTable, type BonRegel } from "./BonnetjesTable";
 // komen, los van de facturen. Van wie is de bon, bij welke plaatsing hoort hij,
 // en gaat hij door naar de klant?
 //
-// Inlezen en toewijzen SCHRIJVEN → `NogNiet` in v2. Bewerken gaat via de
-// bestaande declaratiepagina (/facturatie/inkoop/declaraties/[id]).
+// "Bonnen inlezen" draait de bestaande mail-intake; "Toewijzen" (in het paneel)
+// zet een bon op naam. Verder bewerken gaat via de bestaande declaratiepagina
+// (/facturatie/inkoop/declaraties/[id]).
 // ---------------------------------------------------------------------------
 
 export const metadata = { title: "Bonnetjes" };

@@ -15,7 +15,7 @@ import {
   type TimesheetKoppeling,
 } from "@/lib/inkoop-timesheet";
 import { cn, formatCurrency, formatHours } from "@/lib/utils";
-import { NogNiet } from "./TestBron";
+import { Actie } from "./TestBron";
 
 // ---------------------------------------------------------------------------
 // GEKOPPELDE TIMESHEETS — het blok dat in het snel-paneel van Inkoop én van
@@ -45,6 +45,9 @@ export function TimesheetsBlok({
 }) {
   const stand = timesheetSamenvatting(koppeling);
   const vergelijking = timesheetVergelijking(koppeling, factuur);
+  // Het dossier van de eerste week die een doorklik heeft; null = Testmodus of
+  // (nog) geen week gevonden om de koppeling in bij te stellen.
+  const eersteDossier = koppeling.weken.find((w) => w.href)?.href ?? null;
   // De verschillen in getallen staan al in de tabel eronder (✓/✗ met beide
   // waarden); deze lijst vertelt in mensentaal wat die tabel NIET zegt — een
   // week zonder urenstaat, of een week die al op een eigen inkoopfactuur staat.
@@ -161,10 +164,19 @@ export function TimesheetsBlok({
 
       {aanpasbaar && (
         <div className="mt-2">
-          {/* v2 is alleen-lezen: een andere week kiezen schrijft, dus pas bij livegang. */}
-          <NogNiet title="Handmatig een andere week kiezen kan bij livegang; v2 slaat niets op.">
+          {/* De koppeling IS de periode op de factuur (of zijn weeksleutel). Die
+              pas je aan in het weekdossier, waar de factuurvelden staan — dus
+              wijst deze knop naar de eerste week die we wél gevonden hebben. */}
+          <Actie
+            href={eersteDossier}
+            title={
+              eersteDossier
+                ? "In het weekdossier pas je de periode op de factuur aan; daarmee verschuift de koppeling mee"
+                : "Er is nog geen weekdossier om heen te gaan — vul eerst de periode op de factuur in"
+            }
+          >
             Koppeling aanpassen
-          </NogNiet>
+          </Actie>
         </div>
       )}
     </div>

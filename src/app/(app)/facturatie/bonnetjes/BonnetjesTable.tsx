@@ -18,8 +18,9 @@ import { wijsBonToe } from "./actions";
 // BONNETJES (/facturatie/bonnetjes) — de declaraties die binnenkomen: van wie is
 // de bon, hoort hij bij een plaatsing, en gaat hij door naar de klant?
 //
-// Toewijzen en inlezen SCHRIJVEN, dus die zijn in v2 `NogNiet` (ALLEEN_LEZEN in
-// src/proxy.ts). Bewerken gaat via de bestaande declaratiepagina.
+// "Toewijzen" in het paneel zet de bon op naam (of op Q4S zelf). Alles verder
+// bewerken — bedrag, btw, doorbelasten — gaat via de declaratiepagina. In
+// Testmodus blijft de knop dood: daar is niemand om aan toe te wijzen.
 // ---------------------------------------------------------------------------
 
 export type BonRegel = BonLijstRij & {

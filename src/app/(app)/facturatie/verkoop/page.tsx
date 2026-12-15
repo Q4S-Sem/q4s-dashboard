@@ -1,10 +1,14 @@
 import { Werkweek } from "../Werkweek";
 import { werkweken } from "@/lib/weekcijfers";
 import { Plus } from "lucide-react";
+import { Select } from "@/components/ui/select";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { db } from "@/lib/db";
 import { koppelAlle } from "@/lib/factuur-koppel";
 import { testInkoop, testVerkoop } from "@/lib/facturatie-testdata";
-import { BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
+import { BronSchakelaar, Melding, NogNiet, TestmodusBalk } from "../TestBron";
 import { echteInkoopRijen, echteVerkoopRijen } from "../koppel-data";
+import { maakHandmatigeFactuur } from "./actions";
 import { VerkoopTable, type VerkoopRegel } from "./VerkoopTable";
 
 // ---------------------------------------------------------------------------
@@ -22,15 +26,19 @@ export const dynamic = "force-dynamic";
 export default async function VerkoopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string; week?: string }>;
+  searchParams: Promise<{ bron?: string; week?: string; fout?: string }>;
 }) {
   const sp = await searchParams;
   const echt = sp.bron === "echt";
   const now = new Date();
 
-  const [inkoop, verkoop] = echt
-    ? await Promise.all([echteInkoopRijen(), echteVerkoopRijen()])
-    : [testInkoop(now), testVerkoop(now)];
+  const [inkoop, verkoop, klanten] = echt
+    ? await Promise.all([
+        echteInkoopRijen(),
+        echteVerkoopRijen(),
+        db.client.findMany({ orderBy: { companyName: "asc" }, select: { id: true, companyName: true } }),
+      ])
+    : [testInkoop(now), testVerkoop(now), []];
 
   const regels: VerkoopRegel[] = koppelAlle(verkoop, inkoop, "verkoop").map((r) => ({
     ...r,
@@ -47,15 +55,39 @@ export default async function VerkoopPage({
         echt={echt}
         acties={
           <>
-            {/* v2 is alleen-lezen: een factuur maken schrijft, dus pas bij livegang. */}
-            <NogNiet variant="primary" title="Een factuur maken kan bij livegang (v2 is alleen lezen).">
-              <Plus className="h-3.5 w-3.5" /> Handmatige factuur
-            </NogNiet>
+            {echt && klanten.length > 0 ? (
+              // Een leeg concept voor deze klant; invullen gebeurt op de
+              // factuurpagina zelf. Uren lopen nooit hierlangs — die gaan via
+              // Akkoord, zodat de urenstaten eraan vast blijven zitten.
+              <form action={maakHandmatigeFactuur} className="flex items-center gap-1.5">
+                <Select name="clientId" aria-label="Voor welke klant?" className="w-52">
+                  <option value="" disabled>
+                    — kies een klant —
+                  </option>
+                  {klanten.map((k) => (
+                    <option key={k.id} value={k.id}>
+                      {k.companyName}
+                    </option>
+                  ))}
+                </Select>
+                <SubmitButton size="sm" pendingLabel="Aanmaken…">
+                  <Plus className="h-3.5 w-3.5" /> Handmatige factuur
+                </SubmitButton>
+              </form>
+            ) : (
+              <NogNiet
+                variant="primary"
+                title={echt ? "Er staan nog geen klanten in het dossier." : "In Testmodus wordt er niets aangemaakt — schakel naar Echte gegevens."}
+              >
+                <Plus className="h-3.5 w-3.5" /> Handmatige factuur
+              </NogNiet>
+            )}
             <BronSchakelaar basePath="/facturatie/verkoop" echt={echt} extra={{ week: sp.week }} />
           </>
         }
         balk={<>
           {!echt && <TestmodusBalk />}
+          {sp.fout === "geen-klant" && <Melding toon="rood">Kies eerst een klant — er is geen factuur aangemaakt.</Melding>}
           <Werkweek pad="verkoop" week={sp.week} echt={echt} rijen={regels} />
         </>}
       />

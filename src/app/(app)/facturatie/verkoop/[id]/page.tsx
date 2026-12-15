@@ -71,6 +71,7 @@ export default async function VerkoopfactuurPage({
     opgeslagen?: string;
     declaraties?: string;
     herinnering?: string;
+    nieuw?: string;
   }>;
 }) {
   const { id } = await params;
@@ -136,6 +137,13 @@ export default async function VerkoopfactuurPage({
       {sp.opgeslagen === "1" && (
         <p className="flex items-start gap-2 rounded-sm border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> De factuur is opgeslagen.
+        </p>
+      )}
+      {sp.nieuw === "1" && (
+        <p className="flex items-start gap-2 rounded-sm border border-amber-200 bg-amber-50 px-3 py-2 text-[13px] text-amber-900">
+          <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" /> Leeg concept met nummer{" "}
+          <strong>{invoice.number}</strong>. Vul de regels, datums en btw hieronder in en sla op — er
+          gaat niets naar de klant tot je hem verstuurt.
         </p>
       )}
       {sp.fout === "vergrendeld" && (
