@@ -1,3 +1,6 @@
+import { plaatsingen } from "./plaatsingen";
+import { jaarstand } from "@/lib/evaluatiejaar";
+import { Jaarlijst } from "./Jaarlijst";
 import Link from "next/link";
 import { CheckCircle2 } from "lucide-react";
 import { db } from "@/lib/db";
@@ -25,17 +28,28 @@ export async function EvaluatiesList({
 }) {
   const bewaard = sp.opgeslagen?.trim() || null;
 
+  const year=sp.year && /^20\d{2}$/.test(sp.year) ? Number(sp.year) : new Date().getFullYear();
+  const opdrachten=await plaatsingen(year);
   const evals = await db.evaluation.findMany({
     where: { type },
     orderBy: [{ year: "desc" }, { quarter: "desc" }, { evaluationDate: "desc" }],
     select: {
-      id: true, year: true, quarter: true, status: true, clientName: true, functionTitle: true,
+      type:true,consultantId:true,answersJson:true,id: true, year: true, quarter: true, status: true, clientName: true, functionTitle: true,
       workLocation: true, periodText: true, evaluatorName: true, evaluationDate: true,
       scoresJson: true, updatedAt: true,
       consultant: { select: { firstName: true, lastName: true } },
     },
   });
 
+  const annual=evals.filter(r=>r.year===year);
+  const rows=opdrachten.map(p=>{
+    const ev=jaarstand(p,annual,year,type);
+    const klaar=ev?.status==="DEFINITIEF";
+    return {id:p.id,naam:p.naam,functie:p.functionTitle,klant:p.clientName,periode:p.periodText,
+      status: klaar ? "Definitief" : ev ? "Concept" : "Open",
+      href:ev ? `/evaluaties/${ev.id}${klaar ? "" : "/bewerken"}` : `/evaluaties/nieuw?type=${type}&year=${year}&placementId=${p.id}`};
+  }).sort((a,b)=>Number(a.status==="Definitief")-Number(b.status==="Definitief") || a.naam.localeCompare(b.naam,"nl"));
+  const los=annual.filter(r=>!parseJsonMap(r.answersJson)._placementId).length;
   const rijen: EvaluatieRij[] = evals.map((e) => ({
     id: e.id,
     naam: `${e.consultant.firstName} ${e.consultant.lastName}`.trim(),
@@ -68,15 +82,19 @@ export async function EvaluatiesList({
           </Link>
         </p>
       )}
+      <Jaarlijst key={year} rows={rows} year={year} title={title} type={type} los={los}/>
+      <details open={!!sp.quarter || los>0}>
+      <summary className="cursor-pointer border-y border-ink-200 bg-ink-50 px-6 py-4 text-sm font-semibold">Archief · alle formulieren, kwartalen en sjablonen</summary>
       <EvaluatiesTable
         rijen={rijen}
         titel={title}
         omschrijving={description}
         nieuwHref={`/evaluaties/nieuw?type=${type}`}
         sjabloonHref={`/evaluaties/sjabloon/${type.toLowerCase()}`}
-        beginJaar={sp.year?.trim() ?? ""}
+        beginJaar={String(year)}
         beginKwartaal={sp.quarter?.trim() ?? ""}
       />
+      </details>
     </div>
   );
 }

@@ -1,16 +1,13 @@
 "use client";
 
-import { useActionState, useRef, useState } from "react";
+import { useState } from "react";
 import Link from "next/link";
-import { UserRound, Building2, ClipboardList, Sparkles, Eraser, Check } from "lucide-react";
+import { UserRound, ClipboardList, Eraser, Check } from "lucide-react";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
-import { PersonCombobox } from "@/components/ui/person-combobox";
 import { TextAutocomplete } from "@/components/ui/text-autocomplete";
-import { SubmitButton } from "@/components/ui/submit-button";
-import { StatusBadge } from "@/components/ui/badge";
+
 import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { emptyFormState, type FormState } from "@/lib/form";
 import { SCORE_CHECKED } from "@/lib/evaluaties";
 import { EVALUATION_STATUSES, EVAL_SCORES, QUARTERS } from "@/lib/domain";
 import { EVAL_FORM_LIST, getFormDef, type HeaderKey } from "@/lib/evaluation-forms";
@@ -126,37 +123,32 @@ function BoolRow({ name, label, value }: { name: string; label: string; value: s
 }
 
 /** Wat we automatisch kunnen overnemen uit de lopende plaatsing van een persoon. */
-export type EvalPrefill = Partial<Record<HeaderKey, string>>;
+import type { Opdracht } from "./plaatsingen";
 
-export function EvaluationForm({
-  action,
-  consultants,
-  suggestions,
-  prefills,
-  evaluation,
-  defaults,
-  cancelHref,
-}: {
-  action: (prev: FormState, formData: FormData) => Promise<FormState>;
-  consultants: { id: string; name: string }[];
-  suggestions: Record<string, string[]>;
-  /** Per medewerker de gegevens van hun actieve plaatsing (klant, functie, locatie). */
-  prefills?: Record<string, EvalPrefill>;
-  evaluation?: EvaluationFormData;
-  /** `consultantId`/`prefill` komen uit een plaatsing (?placementId=…): persoon en
-   *  kopgegevens staan dan al klaar, maar blijven gewoon aanpasbaar. */
-  defaults: {
-    year: number;
-    quarter: number;
-    type?: string;
-    consultantId?: string;
-    prefill?: EvalPrefill;
-  };
-  cancelHref: string;
+export function EvaluationForm({ opties, version, suggestions, evaluation:e, defaults, cancelHref }: {
+  opties: Opdracht[]; version?:string; suggestions:Record<string,string[]>; evaluation?:EvaluationFormData;
+  defaults:{year:number;quarter:number;type?:string;placementId?:string};cancelHref:string;
 }) {
-  const [state, formAction] = useActionState(action, emptyFormState);
-  const e = evaluation;
-  const fe = state.fieldErrors ?? {};
+  const [error,setError]=useState("");
+  const [busy,setBusy]=useState(false);
+  const [id,choose]=useState(e?.answers._placementId ?? defaults.placementId ?? "");
+  const selected=opties.find(p=>p.id===id);
+  const headerVal=(k:HeaderKey)=>e ? e[k] : selected?.[k] ?? "";
+  async function save(event:React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!selected || busy) return;
+    const body=new FormData(event.currentTarget);
+    body.set("placementId",selected.id);
+    body.set("version",version ?? "");
+    setBusy(true);setError("");
+    try {
+      const res=await fetch("/api/evaluatie-opslaan",{method:"POST",body,redirect:"error"});
+      const result=await res.json();
+      if (res.ok && result.href) {window.location.assign(result.href);return;}
+      setError(result.error || "Opslaan mislukt.");
+    } catch {setError("Geen bevestiging ontvangen. Controleer het jaaroverzicht voordat je opnieuw opslaat.");}
+    setBusy(false);
+  }
   const [type, setType] = useState(e?.type ?? defaults.type ?? "VCU");
   const def = getFormDef(type);
   // Het soort formulier ligt vast: er zijn twee aparte pagina's (VG-evaluatie en
@@ -165,39 +157,11 @@ export function EvaluationForm({
   const lockType = Boolean(e?.type ?? defaults.type);
   const [status, setStatus] = useState(e?.status ?? "CONCEPT");
   const answers = e?.answers ?? {};
-  const formRef = useRef<HTMLFormElement>(null);
+
 
   // Scores in state, zodat de voortgang en het gemiddelde live meelopen.
   const [scoreMap, setScoreMap] = useState<Record<string, number>>(e?.scores ?? {});
   const setScore = (key: string, v: number) => setScoreMap((m) => ({ ...m, [key]: v }));
-
-  // Automatisch overgenomen kopgegevens (alleen als die velden nog leeg zijn).
-  const [prefill, setPrefill] = useState<EvalPrefill | null>(e ? null : defaults.prefill ?? null);
-  const [prefillFrom, setPrefillFrom] = useState<string>("");
-  const headerVal = (k: HeaderKey) => (e ? e[k] : (prefill?.[k] ?? ""));
-  // Bij bewerken staat de persoon vast; bij nieuw kan hij uit een plaatsing komen.
-  const presetConsultantId = e?.consultantId ?? defaults.consultantId;
-  const presetConsultantName = presetConsultantId
-    ? consultants.find((c) => c.id === presetConsultantId)?.name ?? ""
-    : "";
-
-  /** Neem klant/functie/locatie over uit de actieve plaatsing van deze persoon. */
-  function applyPrefill(personId: string | null) {
-    if (e || !personId) return; // bij bewerken nooit overschrijven
-    const p = prefills?.[personId];
-    if (!p) return;
-    // Alleen invullen als de gebruiker nog niets in die velden heeft gezet.
-    const form = formRef.current;
-    if (form) {
-      const filled = (Object.keys(p) as HeaderKey[]).some((k) => {
-        const el = form.elements.namedItem(k);
-        return el instanceof HTMLInputElement && el.value.trim() !== "";
-      });
-      if (filled) return;
-    }
-    setPrefill(p);
-    setPrefillFrom(personId);
-  }
 
   const allCriteria = def.scoreSections.flatMap((s) => s.criteria.map((c) => c.key));
   const doneCount = allCriteria.filter((k) => scoreMap[k] >= 1).length;
@@ -210,41 +174,26 @@ export function EvaluationForm({
   const complete = doneCount === allCriteria.length && allCriteria.length > 0;
 
   return (
-    <form ref={formRef} action={formAction} className="space-y-8">
+    <form onSubmit={save} data-no-persist className="grid min-w-0 grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(320px,32%)_minmax(0,1fr)]">
       {e?.id && <input type="hidden" name="id" value={e.id} />}
-      {state.error && (
-        <p className="rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{state.error}</p>
-      )}
-
-      {/* Medewerker, type (template), periode */}
-      <section className="space-y-4">
-        <SectionTitle icon={<UserRound className="h-4 w-4" />}>
-          Medewerker & formulier
-        </SectionTitle>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field
-            label="Medewerker"
-            required
-            error={fe.consultantId}
-            hint="Typ een naam — bestaat die nog niet, kies dan ‘toevoegen als nieuwe persoon’."
-          >
-            <PersonCombobox
-              name="consultantId"
-              createName="newConsultantName"
-              people={consultants}
-              defaultId={presetConsultantId}
-              defaultName={presetConsultantName}
-              required
-              placeholder="Typ of kies een medewerker…"
-              onSelect={(p) => applyPrefill(p?.id ?? null)}
-            />
+      <aside className="min-w-0 space-y-5 rounded-2xl border border-ink-200 bg-ink-50/60 p-4 sm:p-5">
+        <SectionTitle icon={<UserRound className="h-4 w-4" />}>Plaatsing · {defaults.year}</SectionTitle>
+        <div className="grid min-w-0 grid-cols-1 gap-4">
+          <Field label="Medewerker en opdracht" required>
+            <Select className="min-w-0 max-w-full" name="opdracht" defaultValue={selected?.id ?? ""} disabled={!!e?.answers._placementId} onValueChange={choose}>
+              <option value="">Kies een plaatsing…</option>
+              {opties.map(p=><option key={p.id} value={p.id}>{`${p.naam} · ${p.clientName} · ${p.functionTitle} · ${p.periodText}`}</option>)}
+            </Select>
           </Field>
+          {selected ? <div className="break-words rounded-xl border border-ink-200 bg-white p-3 text-sm">
+            <strong>{selected.naam}</strong><p>{selected.clientName} · {selected.functionTitle}</p><p className="text-xs text-ink-600">{selected.periodText}</p>
+          </div> : <p className="text-sm text-ink-600">{opties.length ? "Selecteer de juiste opdracht om op te slaan." : "Geen passende plaatsing in dit jaar. Controleer de periode en medewerker."}</p>}
           <Field label="Soort formulier" required>
             {lockType ? (
               <>
                 <input type="hidden" name="type" value={type} />
                 <div
-                  className="flex h-10 items-center rounded-lg border border-ink-200 bg-ink-50 px-3 text-sm text-ink-600"
+                  className="flex min-h-10 items-center rounded-lg border border-ink-200 bg-ink-50 px-3 text-sm text-ink-600"
                   aria-readonly
                   title="Het soort formulier ligt vast — kies vanuit de VG-evaluatie- of Evaluatie inlener-pagina."
                 >
@@ -262,9 +211,9 @@ export function EvaluationForm({
             )}
           </Field>
         </div>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <Field label="Status">
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <Select
                 name="status"
                 defaultValue={e?.status ?? "CONCEPT"}
@@ -277,11 +226,11 @@ export function EvaluationForm({
                   </option>
                 ))}
               </Select>
-              <StatusBadge options={EVALUATION_STATUSES} value={status} />
+
             </div>
           </Field>
           <Field label="Jaar">
-            <Input type="number" name="year" min={2000} max={2100} defaultValue={e?.year ?? defaults.year} />
+            <Input type="number" name="year" readOnly min={2000} max={2100} defaultValue={e?.year ?? defaults.year} />
           </Field>
           <Field label="Kwartaal">
             <Select name="quarter" defaultValue={String(e?.quarter ?? defaults.quarter)}>
@@ -296,24 +245,9 @@ export function EvaluationForm({
             <Input type="date" name="evaluationDate" defaultValue={e?.evaluationDate} />
           </Field>
         </div>
-      </section>
-
-      {/* Everything below depends on the chosen template — re-mount on switch. */}
-      <div key={type} className="space-y-8">
-        {/* Inlener / uitzending header */}
-        <section className="space-y-4">
-          <SectionTitle icon={<Building2 className="h-4 w-4" />}>
-            {def.subtitle}
-          </SectionTitle>
-          {prefill && (
-            <p className="flex items-center gap-2 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
-              <Sparkles className="h-3.5 w-3.5 shrink-0" />
-              Klant, functie en werklocatie zijn overgenomen uit de lopende plaatsing — pas ze
-              gerust aan.
-            </p>
-          )}
-          {/* key: bij een nieuwe medewerker opnieuw opbouwen met de overgenomen waarden */}
-          <div key={prefillFrom} className="grid gap-4 sm:grid-cols-2">
+        <details className="border-t border-ink-200 pt-4" open={!selected}>
+          <summary className="cursor-pointer text-sm font-semibold">Opdrachtgegevens controleren</summary>
+          <div key={id} className="mt-4 grid gap-3">
             {def.headerFields.map((h) => (
               <Field key={h.key} label={h.label}>
                 <TextAutocomplete
@@ -324,8 +258,12 @@ export function EvaluationForm({
               </Field>
             ))}
           </div>
-        </section>
-
+        </details>
+      </aside>
+      <div key={type} className="min-w-0 space-y-6 rounded-2xl border border-ink-200 p-4 sm:p-6">
+        <div><h2 className="font-semibold">{def.subtitle}</h2>
+          <progress aria-label="Voortgang beoordeling" className="mt-3 h-2 w-full accent-brand-600" value={doneCount} max={allCriteria.length || 1}/>
+        </div>
         {/* Score sections */}
         {def.scoreSections.map((sec) => {
           const keys = sec.criteria.map((c) => c.key);
@@ -427,7 +365,7 @@ export function EvaluationForm({
       </div>
 
       {/* Vaste balk onderaan: voortgang + opslaan altijd in beeld */}
-      <div className="sticky bottom-0 -mx-5 flex flex-col-reverse gap-3 border-t border-ink-200 bg-white/95 px-5 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
+      <div className="sticky bottom-0 z-10 col-span-full flex flex-col-reverse gap-3 border-t border-ink-200 bg-white/95 px-5 py-3 backdrop-blur sm:flex-row sm:items-center sm:justify-between">
         <div className="flex items-center gap-3 text-sm">
           <span
             className={cn(
@@ -454,7 +392,8 @@ export function EvaluationForm({
           >
             Annuleren
           </Link>
-          <SubmitButton className="w-full sm:w-auto">Evaluatie opslaan</SubmitButton>
+          {error && <span role="alert" className="max-w-sm text-sm text-red-700">{error}</span>}
+          <button type="submit" disabled={busy || !selected} className={buttonVariants({ className: "w-full sm:w-auto" })}>{busy ? "Opslaan…" : status==="CONCEPT" ? "Concept bewaren" : "Definitief opslaan"}</button>
         </div>
       </div>
     </form>

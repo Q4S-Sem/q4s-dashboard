@@ -1,3 +1,5 @@
+import { currentUser } from "@/lib/session";
+import { canAccessPath } from "@/components/nav";
 import Link from "next/link";
 import { BackLink } from "@/components/back-link";
 import { notFound } from "next/navigation";
@@ -8,7 +10,7 @@ import { getEvalSuggestions } from "@/lib/evaluation-suggestions";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent } from "@/components/ui/card";
 import { EvaluationForm } from "../../EvaluationForm";
-import { updateEvaluation } from "../../actions";
+import { plaatsingen } from "../../plaatsingen";
 
 export const metadata = { title: "Evaluatie bewerken" };
 
@@ -26,17 +28,10 @@ export default async function EvaluatieBewerkenPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [ev, consultants, suggestions] = await Promise.all([
-    db.evaluation.findUnique({ where: { id } }),
-    db.consultant.findMany({
-      where: { active: true },
-      orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
-      select: { id: true, firstName: true, lastName: true },
-    }),
-    getEvalSuggestions(),
-  ]);
-  if (!ev) notFound();
-
+  const ev=await db.evaluation.findUnique({where:{id}});
+  const user=await currentUser();
+  if (!ev || !user || !canAccessPath(ev.type==="VCU" ? "/evaluaties/vcu" : "/evaluaties/inlener",user)) notFound();
+  const [opties,suggestions]=await Promise.all([plaatsingen(ev.year,ev.consultantId),getEvalSuggestions()]);
   const rawScores = parseJsonMap(ev.scoresJson);
   const scores: Record<string, number> = {};
   for (const [k, v] of Object.entries(rawScores)) {
@@ -53,14 +48,7 @@ export default async function EvaluatieBewerkenPage({
         Terug naar evaluatie
       </BackLink>
       <PageHeader title="Evaluatie bewerken" />
-      <Card>
-        <CardContent>
-          <EvaluationForm
-            action={updateEvaluation}
-            consultants={consultants.map((c) => ({
-              id: c.id,
-              name: `${c.firstName} ${c.lastName}`,
-            }))}
+      <EvaluationForm opties={opties} version={ev.updatedAt.toISOString()}
             suggestions={suggestions}
             defaults={{ year: ev.year, quarter: ev.quarter }}
             cancelHref={`/evaluaties/${id}`}
@@ -84,8 +72,7 @@ export default async function EvaluatieBewerkenPage({
               answers,
             }}
           />
-        </CardContent>
-      </Card>
+
     </div>
   );
 }
