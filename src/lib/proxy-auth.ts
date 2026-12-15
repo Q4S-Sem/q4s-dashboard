@@ -21,7 +21,7 @@ export function isOpenbaar(pad: string): boolean {
  * als het live dashboard en mag tot de overstap niets wijzigen: alles behalve
  * lezen en inloggen gaat eruit (zie ALLEEN_LEZEN in src/proxy.ts).
  *
- * EIGENAAR AKKOORD 2026-12-13 — één uitzondering: POST
+ * EIGENAAR AKKOORD 2026-12-13 — CV-proef: POST
  * /api/cv-opmaak/uitlezen. Die route leest een geüpload CV in het geheugen uit
  * en geeft het JSON terug; hij schrijft niets in de database en niets in de
  * objectopslag (zie src/lib/cv-proef.ts). Exact dat pad en exact POST: al het
@@ -30,6 +30,13 @@ export function isOpenbaar(pad: string): boolean {
 export function v2BlokkeertSchrijven(methode: string, pad: string): boolean {
   if (methode === "GET" || methode === "HEAD") return false;
   if (pad === "/login") return false;
+  // Eigenaar akkoord 2026-12-13: uitsluitend bestaande portaallink en kluiswachtwoord.
+  if (methode === "POST" && pad === "/api/portaal-bewerken") return false;
+  // Eigenaar akkoord 2026-12-14: eigen aandeel en vrije plaatsingen koppelen; beheerder mag meekijken.
+  if (methode === "POST" && pad === "/api/recruiter-aandeel") return false;
+  if (methode === "POST" && pad === "/api/evaluatie-opslaan") return false;
+  if (methode === "POST" && pad === "/api/assistent") return false;
+  if (methode === "POST" && pad === "/api/audit/jaarmap") return false;
   return !isProefUitlezenVerzoek(methode, pad);
 }
 

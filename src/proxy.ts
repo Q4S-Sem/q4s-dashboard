@@ -13,10 +13,13 @@ import { db } from "@/lib/db";
  *     de gebruiker nog actief is; lezen leunt op de cookie + de layout.
  */
 // v2 = het nieuwe dashboard naast het live dashboard, op dezelfde database.
-// Tot de bewuste overstap mag v2 NIETS wijzigen: alleen lezen + inloggen.
+// Alleen lezen + inloggen, behalve de onderstaande expliciete uitzonderingen.
+// Eigenaar akkoord 2026-12-14: POST /api/assistent (alleen lezen en concepten, zonder verbruikslog).
+// Eigenaar akkoord 2026-12-14: POST /api/recruiter-aandeel (eigen aandeel of vrije plaatsing koppelen, beheerder mag wisselen).
 // Pas weghalen als v2 het live dashboard vervangt.
 //
-// Eén uitzondering (eigenaar akkoord 2026-12-13): POST /api/cv-opmaak/uitlezen —
+// Eigenaar akkoord 2026-12-13: POST /api/portaal-bewerken (beheerder, alleen url/passwordEnc).
+// Eigenaar akkoord 2026-12-13: POST /api/cv-opmaak/uitlezen —
 // een CV uitlezen in het geheugen voor de proefmodus van "CV opmaak". Die route
 // schrijft niets in de database en niets in de objectopslag; zie
 // v2BlokkeertSchrijven() in src/lib/proxy-auth.ts voor de precieze grens.

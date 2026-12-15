@@ -60,7 +60,7 @@ export type SessionUser = {
 };
 
 /** Parse een JSON-array uit de database; kapotte/lege waarde → lege lijst. */
-function parseHrefList(raw: string | null | undefined): string[] {
+export function parseHrefList(raw: string | null | undefined): string[] {
   if (!raw) return [];
   try {
     const v: unknown = JSON.parse(raw);

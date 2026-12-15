@@ -9,8 +9,12 @@ test("openbare pagina's vs dashboard", () => {
   for (const p of ["/", "/facturatie/verkoop/1/pdf", "/vacatures", "/vakproefjes", "/loginx", "/socials/cv-generator/1/pdf"]) assert.ok(!isOpenbaar(p), p);
 });
 
-test("v2 blijft alleen-lezen, op één uitzondering na (eigenaar akkoord 2026-12-13)", () => {
-  // Deze ene POST mag erdoor: het CV wordt in het geheugen uitgelezen en nergens bewaard.
+test("v2 blijft alleen-lezen, op expliciet toegestane uitzonderingen na", () => {
+  assert.equal(v2BlokkeertSchrijven("POST", "/api/recruiter-aandeel"), false);
+  assert.equal(v2BlokkeertSchrijven("PUT", "/api/recruiter-aandeel"), true);
+  assert.equal(v2BlokkeertSchrijven("POST", "/api/recruiter-aandeel/extra"), true);
+  assert.equal(v2BlokkeertSchrijven("POST", "/api/portaal-bewerken"), false);
+  // Deze POST mag erdoor: het CV wordt in het geheugen uitgelezen en nergens bewaard.
   assert.equal(v2BlokkeertSchrijven("POST", CV_PROEF_UITLEZEN_PAD), false);
   // Lezen en inloggen konden al.
   assert.equal(v2BlokkeertSchrijven("GET", "/kandidaten"), false);
@@ -19,6 +23,10 @@ test("v2 blijft alleen-lezen, op één uitzondering na (eigenaar akkoord 2026-12
   // Al het andere schrijven geeft nog steeds 403: server actions, andere API's,
   // een pad onder of naast de uitzondering, en een andere methode erop.
   for (const [m, p] of [
+    ["POST", "/api/portaal-bewerken/"],
+    ["POST", "/gebruikers/wachtwoorden"],
+    ["PUT", "/api/portaal-bewerken"],
+    ["DELETE", "/api/portaal-bewerken"],
     ["POST", "/kandidaten/nieuw"],
     ["POST", "/cv-opmaak"],
     ["POST", "/cv-opmaak/1"],
@@ -45,4 +53,9 @@ test("sessie-cookie: alleen een geldige handtekening telt", () => {
   assert.equal(userIdUitCookie(`user1.${sig}`, "ander"), null);
   assert.equal(userIdUitCookie(undefined, "geheim"), null);
   assert.equal(userIdUitCookie(`user1.${sig}`, null), null);
+});
+test("chat opens only its own POST endpoint",()=>{
+  assert.equal(v2BlokkeertSchrijven("POST","/api/assistent"),false);
+  assert.equal(v2BlokkeertSchrijven("POST","/api/assistent/extra"),true);
+  assert.equal(v2BlokkeertSchrijven("PUT","/api/assistent"),true);
 });
