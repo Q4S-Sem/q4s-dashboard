@@ -242,6 +242,29 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
+/* Style the browser picker itself, including selects inside modal dialogs. */
+@supports (appearance: base-select) and selector(::picker(select)) {
+  select:not([multiple]):not([size]),
+  select:not([multiple]):not([size])::picker(select) {
+    appearance: base-select;
+  }
+  select::picker(select) {
+    margin-block: 4px;
+    padding: 4px;
+    border: 1px solid var(--color-ink-200);
+    border-radius: var(--radius-xl);
+    background: white;
+    color: var(--color-ink-900);
+    box-shadow: 0 8px 24px rgb(24 24 27 / 12%);
+  }
+  select:not([multiple]):not([size]) option {
+    padding: 7px 10px;
+    border-radius: var(--radius-md);
+  }
+  select option:checked { background: var(--color-brand-50); }
+  select option:is(:hover, :focus-visible) { background: var(--color-ink-100); }
+}
+
 /* Selectie in merkkleur */
 ::selection {
   background: var(--color-brand-100);

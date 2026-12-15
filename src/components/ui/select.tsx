@@ -267,7 +267,7 @@ export function Select({
         bottom: pos.bottom,
         maxHeight: MENU_MAX_H,
       }}
-      className="z-[130] flex flex-col overflow-hidden rounded-md border border-ink-200 bg-white shadow-lg"
+      className="z-[130] flex flex-col overflow-hidden rounded-xl border border-ink-200 bg-white shadow-lg"
     >
       {searchable && (
         <div className="flex items-center gap-2 border-b border-ink-100 px-2.5 py-2">
