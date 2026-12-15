@@ -12,6 +12,7 @@ import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
 import { EMPLOYEE_DEPARTMENTS, EMPLOYEE_EMPLOYMENT_TYPES, labelFor } from "@/lib/domain";
 import { formatCurrency, formatDate, round2 } from "@/lib/utils";
 import { deleteEmployee } from "../../actions";
+import { currentUser } from "@/lib/session";
 import { getEmployee, getNotesCount, getRecruiterPlacements } from "./data";
 
 export const dynamic = "force-dynamic";
@@ -38,10 +39,11 @@ export default async function MedewerkerDossierLayout({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
+  const admin = (await currentUser())?.role === "ADMIN";
   const [m, notes, geplaatst] = await Promise.all([
     getEmployee(id),
     getNotesCount(id),
-    getRecruiterPlacements(id),
+    admin ? getRecruiterPlacements(id) : [],
   ]);
   if (!m) notFound();
 
@@ -131,7 +133,7 @@ export default async function MedewerkerDossierLayout({
                   { seg: "uren", label: "Uren & verlof", icon: <Clock className="h-4 w-4" />, count: m.worklogs.length + m.leaves.length },
                   { seg: "beloning", label: "Beloning", icon: <Wallet className="h-4 w-4" />, count: m.payslips.length + m.bonuses.length },
                   // Alleen recruiters (of wie al iemand heeft weggezet) krijgen het mapje Bonus.
-                  ...(m.department === "RECRUITMENT" || geplaatst.length > 0
+                  ...(admin && (m.department === "RECRUITMENT" || geplaatst.length > 0)
                     ? [{ seg: "bonus", label: "Bonus", icon: <Trophy className="h-4 w-4" />, count: geplaatst.length }]
                     : []),
                   { seg: "documenten", label: "Documenten", icon: <FileText className="h-4 w-4" />, count: m.documents.length },

@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { beheerder } from "@/app/(app)/gebruikers/toegang";
 import Link from "next/link";
 import { Plus, Trash2 } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -30,6 +31,7 @@ export default async function MedewerkerBonusPage({ params }: { params: Promise<
   const m = await getEmployee(id);
   if (!m) notFound();
 
+  await beheerder();
   const [mijn, vrij] = await Promise.all([
     getRecruiterPlacements(id),
     // Nog niet aan een recruiter gekoppeld → aan te klikken.

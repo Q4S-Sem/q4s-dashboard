@@ -216,8 +216,8 @@ export function trechter(invoer: OverzichtInvoer, nu: Date): TrechterTegel[] {
       id: "geplaatst",
       label: "Geplaatst deze maand",
       aantal: geplaatst,
-      hint: "naar plaatsing + contract",
-      href: "/plaatsingen?weergave=actief",
+      hint: "bekijk mijn plaatsingen",
+      href: "/recruitment/geplaatst",
     },
   ];
 }

@@ -145,7 +145,7 @@ test("de trechter telt zes stappen in één richting", () => {
   // Elke tegel gaat naar de plek waar dat werk gebeurt.
   assert.deepEqual(
     tegels.map((t) => t.href),
-    ["/kandidaten", "/kandidaten", "/kandidaten/alle?map=goed", "/online/vacatures", "/crm", "/plaatsingen?weergave=actief"],
+    ["/kandidaten", "/kandidaten", "/kandidaten/alle?map=goed", "/online/vacatures", "/crm", "/recruitment/geplaatst"],
   );
 });
 
