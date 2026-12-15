@@ -52,7 +52,7 @@ const Vinkje = ({ aan }: { aan: boolean }) => (
 
 // --- 1. Binnen --------------------------------------------------------------
 
-export function LijstBinnen({ rijen, echt }: { rijen: InleverRij[]; echt: boolean }) {
+export function LijstBinnen({ rijen, weekKey, echt }: { rijen: InleverRij[]; weekKey: string; echt: boolean }) {
   const mist = rijen.filter((r) => !r.timesheetOntvangen || (!r.factuurNvt && !r.factuurOntvangen));
   if (mist.length === 0)
     return <EmptyState icon={<AppIcon name="tray" size={28} />} title="Alles is binnen" description="Van iedereen zijn de urenstaat en (waar nodig) de factuur ontvangen." />;
@@ -87,9 +87,14 @@ export function LijstBinnen({ rijen, echt }: { rijen: InleverRij[]; echt: boolea
                 </Actie>
               </ActieCel>
               <ActieCel>
-                <NogNiet title="Herinneringen gaan automatisch op woensdag 08:00; handmatig versturen komt bij livegang.">
+                {/* Nooit zelf mailen: dit opent het CONCEPT, dat de mens naleest
+                    en vanuit zijn eigen mailclient verstuurt. */}
+                <Actie
+                  href={echt && r.consultantId ? `/facturatie/herinnering?persoon=${r.consultantId}&week=${weekKey}&bron=echt` : null}
+                  title={`Herinnering voor ${r.naam} klaarzetten — je verstuurt hem zelf`}
+                >
                   <BellRing className="h-3.5 w-3.5" /> Herinneren
-                </NogNiet>
+                </Actie>
               </ActieCel>
             </TR>
           ))}

@@ -425,6 +425,8 @@ export type InleverRij = {
   isZZP: boolean;
   /** Het dossier van deze week; null = Testmodus of geen plaatsing. */
   href: string | null;
+  /** Wie er herinnerd moet worden; null = Testmodus (de knop blijft dan dood). */
+  consultantId: string | null;
 };
 
 /**

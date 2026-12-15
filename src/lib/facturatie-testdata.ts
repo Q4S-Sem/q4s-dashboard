@@ -291,6 +291,7 @@ export const TEST_INLEVER_ROWS: InleverRij[] = [
     factuurNvt: false,
     isZZP: true,
     href: null,
+    consultantId: null,
   },
   {
     key: "test-plaatsing-2",
@@ -304,6 +305,7 @@ export const TEST_INLEVER_ROWS: InleverRij[] = [
     factuurNvt: false,
     isZZP: true,
     href: null,
+    consultantId: null,
   },
   {
     key: "test-plaatsing-3",
@@ -317,6 +319,7 @@ export const TEST_INLEVER_ROWS: InleverRij[] = [
     factuurNvt: false,
     isZZP: true,
     href: null,
+    consultantId: null,
   },
   {
     key: "test-plaatsing-6",
@@ -330,6 +333,7 @@ export const TEST_INLEVER_ROWS: InleverRij[] = [
     factuurNvt: false,
     isZZP: true,
     href: null,
+    consultantId: null,
   },
   {
     key: "test-plaatsing-9",
@@ -343,6 +347,7 @@ export const TEST_INLEVER_ROWS: InleverRij[] = [
     factuurNvt: true,
     isZZP: false,
     href: null,
+    consultantId: null,
   },
 ];
 

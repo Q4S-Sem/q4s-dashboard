@@ -76,6 +76,7 @@ async function echteInleverRijen(rows: WeekRow[], monday: Date): Promise<Inlever
         factuurNvt: r.factuurNvt,
         isZZP: r.isZZP,
         href: r.href,
+        consultantId: r.consultantId,
       },
     ];
   });
@@ -204,7 +205,7 @@ export default async function DezeWeekPage({
         })}
       </nav>
 
-      {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} echt={echt} />}
+      {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} weekKey={week.key} echt={echt} />}
       {gekozen === "uitzonderingen" && <LijstControleren rijen={controle} weekKey={week.key} echt={echt} opgepakt={echt ? {} : TEST_OPGEPAKT} />}
       {gekozen === "versturen" && <LijstVersturen concepten={concepten} standen={standen} echt={echt} />}
       {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} />}
