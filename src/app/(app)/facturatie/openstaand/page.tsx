@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import * as React from "react";
 import { AlertTriangle, ArrowDownToLine, BellRing, Landmark, Phone, Upload, Wallet } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -137,7 +138,7 @@ export default async function OpenstaandPage({
   searchParams: Promise<{ bron?: string }>;
 }) {
   const sp = await searchParams;
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
   const now = new Date();
 
   let teOntvangen: OpenRegel[];

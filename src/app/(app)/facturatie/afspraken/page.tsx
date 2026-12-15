@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import { Settings } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
@@ -55,7 +56,7 @@ export default async function AfsprakenPage({
   searchParams: Promise<{ bron?: string }>;
 }) {
   const sp = await searchParams;
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
 
   const personen = echt ? await echtePersonen() : testAfspraakPersonen();
   // Weggeklikte voorstellen blijven weg tot er een nieuwe correctie bij komt.

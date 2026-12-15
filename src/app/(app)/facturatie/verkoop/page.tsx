@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import { Werkweek } from "../Werkweek";
 import { werkweken } from "@/lib/weekcijfers";
 import { Plus } from "lucide-react";
@@ -29,7 +30,7 @@ export default async function VerkoopPage({
   searchParams: Promise<{ bron?: string; week?: string; fout?: string }>;
 }) {
   const sp = await searchParams;
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
   const now = new Date();
 
   const [inkoop, verkoop, klanten] = echt

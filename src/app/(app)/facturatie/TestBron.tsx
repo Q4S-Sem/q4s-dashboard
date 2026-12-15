@@ -1,3 +1,4 @@
+import { productie } from "@/lib/livegang";
 import * as React from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCircle2 } from "lucide-react";
@@ -40,6 +41,7 @@ export function BronSchakelaar({
   /** Parameters die bij het omschakelen moeten blijven staan (week, selectie…). */
   extra?: Record<string, string | undefined>;
 }) {
+  if (productie(process.env.VERCEL_ENV)) return null;
   return (
     <div className={SEGMENT_GROEP}>
       <Link href={bronHref(basePath, false, extra)} scroll={false} className={segmentVariants(!echt)}>

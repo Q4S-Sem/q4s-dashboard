@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
@@ -114,7 +115,7 @@ export default async function AfspraakDossierPage({
 }) {
   const { placementId } = await params;
   const sp = await searchParams;
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
 
   const test = TEST_AFSPRAKEN.find((k) => k.placementId === placementId);
   const dossier: AfspraakDossier | null = echt

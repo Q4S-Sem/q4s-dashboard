@@ -1,8 +1,10 @@
+import { productie } from "@/lib/livegang";
+import { canAccessPath } from "@/components/nav";
+import { userById } from "@/lib/session";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import { isAuthRequired, sessionSigningSecret } from "@/lib/auth-policy";
 import { isOpenbaar, userIdUitCookie, v2BlokkeertSchrijven } from "@/lib/proxy-auth";
-import { db } from "@/lib/db";
 
 /**
  * Proxy (voorheen middleware):
@@ -12,18 +14,8 @@ import { db } from "@/lib/db";
  *     PDF-/download-routes onder (app). Schrijfacties (POST) checken daarbij of
  *     de gebruiker nog actief is; lezen leunt op de cookie + de layout.
  */
-// v2 = het nieuwe dashboard naast het live dashboard, op dezelfde database.
-// Alleen lezen + inloggen, behalve de onderstaande expliciete uitzonderingen.
-// Eigenaar akkoord 2026-12-14: POST /api/assistent (alleen lezen en concepten, zonder verbruikslog).
-// Eigenaar akkoord 2026-12-14: POST /api/recruiter-aandeel (eigen aandeel of vrije plaatsing koppelen, beheerder mag wisselen).
-// Pas weghalen als v2 het live dashboard vervangt.
-//
-// Eigenaar akkoord 2026-12-13: POST /api/portaal-bewerken (beheerder, alleen url/passwordEnc).
-// Eigenaar akkoord 2026-12-13: POST /api/cv-opmaak/uitlezen —
-// een CV uitlezen in het geheugen voor de proefmodus van "CV opmaak". Die route
-// schrijft niets in de database en niets in de objectopslag; zie
-// v2BlokkeertSchrijven() in src/lib/proxy-auth.ts voor de precieze grens.
-const ALLEEN_LEZEN = true;
+// Production uses the existing authenticated actions. Local and preview stay protected.
+const ALLEEN_LEZEN = !productie(process.env.VERCEL_ENV);
 
 export async function proxy(request: NextRequest) {
   const pad = request.nextUrl.pathname;
@@ -34,26 +26,19 @@ export async function proxy(request: NextRequest) {
   if (pad.startsWith("/api")) return NextResponse.next();
   if (isAuthRequired() && !isOpenbaar(pad)) {
     const userId = userIdUitCookie(request.cookies.get("q4s_session")?.value, sessionSigningSecret());
-    const actief = userId && (lezen || (await nogActief(userId)));
-    if (!actief) {
+    if (!userId) {
       if (!lezen) return new NextResponse("Niet ingelogd", { status: 401, headers: { "Cache-Control": "no-store" } });
       return NextResponse.redirect(new URL("/login", request.url));
+    }
+    if (!lezen) {
+      const user = await userById(userId);
+      if (!user || !canAccessPath(pad,user)) return new NextResponse("Geen toegang", {status:403});
     }
   }
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set("x-pathname", pad);
   return NextResponse.next({ request: { headers: requestHeaders } });
-}
-
-/** Gedeactiveerde gebruiker mag niets meer wijzigen. Kan de database even niet,
- *  dan niet het hele dashboard blokkeren: de cookie is al geldig ondertekend. */
-async function nogActief(userId: string): Promise<boolean> {
-  try {
-    return Boolean((await db.appUser.findUnique({ where: { id: userId }, select: { active: true } }))?.active);
-  } catch {
-    return true;
-  }
 }
 
 export const config = {

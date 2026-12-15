@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import * as React from "react";
 import Link from "next/link";
 import { Upload } from "lucide-react";
@@ -89,7 +90,7 @@ export default async function DezeWeekPage({
   searchParams: Promise<Record<string, string | undefined>>;
 }) {
   const sp = await searchParams;
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
   const now = new Date();
   // Het sleepvlak staat dicht tot je op Uploaden klikt (en alleen bij echte gegevens).
   const toonUpload = echt && sp.upload === "1";

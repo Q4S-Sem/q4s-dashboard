@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import { Werkweek } from "../Werkweek";
 import { werkweken } from "@/lib/weekcijfers";
 import { Upload } from "lucide-react";
@@ -36,7 +37,7 @@ export default async function BonnetjesPage({
   }>;
 }) {
   const sp = await searchParams;
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
 
   const [bonnen, personen]: [Rij[], { id: string; naam: string }[]] = echt
     ? await Promise.all([

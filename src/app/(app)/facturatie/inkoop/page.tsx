@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import { Werkweek } from "../Werkweek";
 import { werkweken } from "@/lib/weekcijfers";
 import { Upload } from "lucide-react";
@@ -28,7 +29,7 @@ export default async function InkoopPage({
   searchParams: Promise<{ bron?: string; week?: string; upload?: string; bank?: string }>;
 }) {
   const sp = await searchParams;
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
   const now = new Date();
   // Sleepvlak en bankafschrift staan dicht tot je ze opent (en alleen bij echt).
   const toonUpload = echt && sp.upload === "1";

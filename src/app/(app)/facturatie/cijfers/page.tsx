@@ -1,3 +1,4 @@
+import { echteFacturatie } from "@/lib/livegang";
 import { Weekrapport } from "./Weekrapport";
 import Link from "next/link";
 import { AlertTriangle, ArrowDownToLine, Download, FileSpreadsheet, TrendingUp, Wallet } from "lucide-react";
@@ -51,7 +52,7 @@ export default async function CijfersPage({
 }) {
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab : "overzicht";
-  const echt = sp.bron === "echt";
+  const echt = echteFacturatie(sp.bron);
   // De kerncijfers gaan over dit jaar; de export volgt hetzelfde jaar.
   const jaar = new Date().getFullYear();
 
