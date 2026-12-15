@@ -1,6 +1,6 @@
 import { Weekrapport } from "./Weekrapport";
 import Link from "next/link";
-import { AlertTriangle, ArrowDownToLine, FileSpreadsheet, TrendingUp, Wallet } from "lucide-react";
+import { AlertTriangle, ArrowDownToLine, Download, FileSpreadsheet, TrendingUp, Wallet } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { StatCard } from "@/components/ui/stat-card";
 import { PageHeader } from "@/components/ui/page-header";
@@ -8,7 +8,9 @@ import { SEGMENT_GROEP, segmentVariants } from "@/components/ui/button";
 import { invoicingOverview } from "@/lib/facturatie";
 import { formatCurrency, formatPercent } from "@/lib/utils";
 import { DashboardChart } from "../../dashboard/DashboardChart";
-import { BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
+import { SubmitButton } from "@/components/ui/submit-button";
+import { Actie, BronSchakelaar, Melding, NogNiet, TestmodusBalk } from "../TestBron";
+import { exportNaarOneDrive } from "./actions";
 import RapportagePage from "../rapportage/page";
 import KostenPage from "../kosten/page";
 
@@ -50,6 +52,8 @@ export default async function CijfersPage({
   const sp = await searchParams;
   const tab = TABS.some(([k]) => k === sp.tab) ? sp.tab : "overzicht";
   const echt = sp.bron === "echt";
+  // De kerncijfers gaan over dit jaar; de export volgt hetzelfde jaar.
+  const jaar = new Date().getFullYear();
 
   const tabs = (
     <div className={SEGMENT_GROEP}>
@@ -96,15 +100,43 @@ export default async function CijfersPage({
         description="Omzet, marge en wat er openstaat — dit jaar, per maand."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <NogNiet title="Excel-export naar OneDrive komt bij livegang (v2 schrijft niets weg).">
-              <FileSpreadsheet className="h-3.5 w-3.5" /> Excel naar OneDrive
-            </NogNiet>
+            {/* De download werkt altijd; de cloudmap alleen als er een cloud gekoppeld is. */}
+            <Actie
+              href={echt ? `/api/facturatie/excel?jaar=${jaar}` : null}
+              title="Download het factuuroverzicht als Excel"
+            >
+              <Download className="h-3.5 w-3.5" /> Excel downloaden
+            </Actie>
+            {echt ? (
+              <form action={exportNaarOneDrive}>
+                <input type="hidden" name="jaar" value={jaar} />
+                <SubmitButton variant="outline" size="sm" pendingLabel="Wegschrijven…">
+                  <FileSpreadsheet className="h-3.5 w-3.5" /> Excel naar OneDrive
+                </SubmitButton>
+              </form>
+            ) : (
+              <NogNiet title="In Testmodus wordt er niets weggeschreven — schakel naar Echte gegevens.">
+                <FileSpreadsheet className="h-3.5 w-3.5" /> Excel naar OneDrive
+              </NogNiet>
+            )}
             <BronSchakelaar basePath="/facturatie/cijfers" echt={echt} extra={{ tab: sp.tab }} />
           </div>
         }
       />
       {tabs}
       {!echt && <TestmodusBalk />}
+      {sp.geexporteerd && (
+        <Melding toon="groen">
+          <strong>{sp.geexporteerd}</strong> staat in de cloudmap onder facturatie/{jaar}. Is er geen
+          cloud gekoppeld, dan is hij alleen genoteerd — kijk bij Gegevens › Cloud.
+        </Melding>
+      )}
+      {sp.fout === "geen-rechten" && (
+        <Melding toon="rood">Alleen een beheerder kan dit overzicht exporteren (er staan tarieven en marges in).</Melding>
+      )}
+      {sp.fout === "export" && (
+        <Melding toon="rood">Het Excel-bestand kon niet gemaakt worden. Er is niets weggeschreven.</Melding>
+      )}
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Omzet dit jaar" value={formatCurrency(c.omzet)} sub="excl. btw" icon={<TrendingUp />} accent="brand" />

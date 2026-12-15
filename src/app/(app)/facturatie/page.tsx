@@ -24,7 +24,8 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { ymd } from "@/lib/week-nav";
 import { Weekcontrole } from "./Weekcontrole";
 import { WeekStrip } from "./WeekStrip";
-import { BronSchakelaar, NogNiet, TestmodusBalk, bronHref } from "./TestBron";
+import { Actie, BronSchakelaar, TestmodusBalk, bronHref } from "./TestBron";
+import { UploadPaneel } from "./UploadPaneel";
 import { conceptFacturen } from "./concepten";
 import { LijstBetalen, LijstBinnen, LijstControleren, LijstVersturen } from "./DezeWeekLijsten";
 
@@ -90,6 +91,8 @@ export default async function DezeWeekPage({
   const sp = await searchParams;
   const echt = sp.bron === "echt";
   const now = new Date();
+  // Het sleepvlak staat dicht tot je op Uploaden klikt (en alleen bij echte gegevens).
+  const toonUpload = echt && sp.upload === "1";
 
   const overzicht = echt ? await getWeekOverview(sp.week, now) : null;
   const week = overzicht?.week ?? resolveWeek(sp.week || TEST_WEEK, now);
@@ -157,16 +160,25 @@ export default async function DezeWeekPage({
         description={`Week ${week.isoWeek} · ${week.bereik} · Controleer de uren en facturen per plaatsing.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {/* v2 is alleen-lezen (ALLEEN_LEZEN): uploaden schrijft, dus pas bij livegang. */}
-            <NogNiet title="Uploaden kan bij livegang; v2 slaat niets op.">
+            {/* Klappt het sleepvlak open; het uitlezen zelf doet UploadPaneel. */}
+            <Actie
+              href={echt ? bronHref("/facturatie", echt, { week: sp.week, stap: sp.stap, upload: toonUpload ? undefined : "1" }) : null}
+              title={
+                echt
+                  ? "Urenstaten en ZZP-facturen erbij slepen; ze worden uitgelezen en aan de juiste persoon gekoppeld"
+                  : "In Testmodus wordt er niets opgeslagen — schakel naar Echte gegevens."
+              }
+            >
               <Upload className="h-3.5 w-3.5" /> Uploaden
-            </NogNiet>
-            <BronSchakelaar basePath="/facturatie" echt={echt} extra={{ week: sp.week, stap: sp.stap }} />
+            </Actie>
+            <BronSchakelaar basePath="/facturatie" echt={echt} extra={{ week: sp.week, stap: sp.stap, upload: sp.upload }} />
           </div>
         }
       />
 
       {!echt && <TestmodusBalk>Dezelfde voorbeelddossiers worden in iedere week getoond.</TestmodusBalk>}
+
+      {toonUpload && <UploadPaneel week={week.key} />}
 
       <WeekStrip huidig={week.key} vandaag={ymd(now)} basePath="/facturatie" extra={{ bron: echt ? "echt" : undefined, stap: sp.stap }} />
 
