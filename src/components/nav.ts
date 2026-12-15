@@ -1,3 +1,4 @@
+import { analyses, onderwerpen } from "@/lib/analyse";
 import {
   AlertTriangle,
   Handshake,
@@ -10,7 +11,7 @@ import {
   Briefcase,
   CalendarClock,
   Receipt,
-  Settings,
+  Settings, Bell, UserRound, Cable,
   Globe,
   FileText,
   FileUser,
@@ -66,7 +67,7 @@ export type NavItem = {
    *  je alleen vanuit een ander scherm opent. */
   hidden?: boolean;
   /** Wijst naar een pagina van een ÁNDERE werkplek — de laatste stap van een
-   *  flow die daar woont (Recruitment → "Geplaatst" = Gegevens → Plaatsingen).
+   *  flow die daar woont.
    *  Staat wel in het menu, maar doet niet mee aan de werkplek-bepaling en niet
    *  aan de rechten: die horen bij de werkplek die de pagina bezit. */
   elders?: boolean;
@@ -93,6 +94,8 @@ export const DASHBOARD_APP = {
   icon: ChartNoAxesCombined,
 };
 
+const analyseIconen={facturatie:Receipt,rapportage:BarChart3,plaatsingen:Briefcase,uren:CalendarClock,recruitment:Sparkles,crm:Target,online:Globe,cv:FileUser,contracten:FileSignature,medewerkers:Users,agenda:CalendarDays,evaluaties:ClipboardCheck,data:Database,audits:ShieldCheck,ai:Wand2};
+
 const HUB_LIST: NavHub[] = [
   {
     label: "Analytics",
@@ -101,11 +104,7 @@ const HUB_LIST: NavHub[] = [
     illustration: "rapport",
     items: [
       { href: "/dashboard", label: "Overzicht", icon: LayoutDashboard, exact: true },
-      // Geen "Facturatie"-tegel meer: die cijfers staan nu compleet onder
-      // Facturatie → Rapportage, zodat er maar één plek is om naar te kijken.
-      { href: "/dashboard/recruitment", label: "Recruitment", icon: Sparkles },
-      { href: "/dashboard/plaatsingen", label: "Plaatsingen & marges", icon: Briefcase },
-      { href: "/dashboard/rapportage", label: "Rapportage", icon: BarChart3 },
+      ...onderwerpen.map(id=>({href:`/dashboard/${id}`,label:analyses[id].titel,icon:analyseIconen[id]})),
     ],
   },
   {
@@ -196,8 +195,7 @@ const HUB_LIST: NavHub[] = [
       { href: "/kandidaten", label: "Beoordelen", icon: ClipboardCheck, exact: true, badge: "beoordelen" },
       { href: "/kandidaten/alle", label: "Talentpool", icon: Users },
       { href: "/crm", label: "Pipeline", icon: Kanban, exact: true },
-      // De laatste stap woont bij Gegevens → Plaatsingen (vandaar `elders`).
-      { href: "/plaatsingen?weergave=actief", label: "Geplaatst", icon: Briefcase, elders: true },
+      { href: "/recruitment/geplaatst", label: "Geplaatst", icon: Briefcase },
       // De vacatures zelf staan niet meer hier maar in de werkplek Online
       // (vacature → tekst → website → social). Recruitment houdt de kandidaten.
       // Niet meer in het menu (route blijft bereikbaar):
@@ -276,6 +274,7 @@ const HUB_LIST: NavHub[] = [
     icon: ShieldCheck,
     illustration: "audit",
     items: [
+      { href: "/audits", label: "Overzicht", icon: LayoutDashboard, exact: true },
       { href: "/audits/iso-9001", label: "ISO 9001", icon: Award },
       { href: "/audits/nen-4400", label: "NEN 4400-1", icon: ClipboardCheck },
       { href: "/audits/nen-4400/facturen", label: "Facturen-steekproef", icon: Receipt, hidden: true },
@@ -288,11 +287,17 @@ const HUB_LIST: NavHub[] = [
     icon: Settings,
     illustration: "gear",
     items: [
-      { href: "/gebruikers", label: "Gebruikers", icon: UserCog, exact: true, section: "Toegang" },
-      { href: "/gebruikers/wachtwoorden", label: "Wachtwoorden", icon: Lock, section: "Toegang" },
-      { href: "/gebruikers/handtekening", label: "E-mailhandtekening", icon: Mail, section: "E-mail" },
-      { href: "/gebruikers/api-sleutels", label: "API-sleutels", icon: KeyRound, section: "AI" },
-      { href: "/gebruikers/tokenverbruik", label: "Tokenverbruik", icon: BarChart3, section: "AI" },
+      { href: "/gebruikers/profiel", label: "Mijn profiel", icon: UserRound, section: "Persoonlijk" },
+      { href: "/gebruikers/beveiliging", label: "Beveiliging", icon: ShieldCheck, section: "Persoonlijk" },
+      { href: "/gebruikers/meldingen", label: "Meldingen", icon: Bell, section: "Persoonlijk" },
+      { href: "/gebruikers/handtekening", label: "E-mailhandtekening", icon: Mail, section: "Persoonlijk" },
+      { href: "/gebruikers", label: "Gebruikers", icon: Users, exact: true, section: "Team & toegang" },
+      { href: "/gebruikers/rechten", label: "Toegangsrechten", icon: UserCog, section: "Team & toegang" },
+      { href: "/gebruikers/wachtwoorden", label: "Portaalwachtwoorden", icon: Lock, section: "Team & toegang" },
+      { href: "/gebruikers/bedrijf", label: "Bedrijfsgegevens", icon: Building2, section: "Organisatie" },
+      { href: "/gebruikers/koppelingen", label: "Koppelingen", icon: Cable, section: "Organisatie" },
+      { href: "/gebruikers/api-sleutels", label: "API-sleutels", icon: KeyRound, section: "AI & verbruik" },
+      { href: "/gebruikers/tokenverbruik", label: "AI-verbruik", icon: BarChart3, section: "AI & verbruik" },
     ],
   },
 ];
@@ -392,6 +397,8 @@ export function isFullAccess(access: UserAccess | null | undefined): boolean {
 /** Mag deze gebruiker deze hub (werkplek) zien? */
 export function canSeeHub(hub: NavHub, access: UserAccess | null | undefined): boolean {
   if (isFullAccess(access)) return true;
+  if (hub.href === "/audits") return false;
+  if (hub.href === "/gebruikers") return true;
   return migrateAccessHrefs(access!.allowedHubs).includes(hub.href);
 }
 
@@ -403,6 +410,8 @@ export function canSeeHub(hub: NavHub, access: UserAccess | null | undefined): b
  */
 export function visibleItems(hub: NavHub, access: UserAccess | null | undefined): NavItem[] {
   if (isFullAccess(access)) return hub.items;
+  if (hub.href === "/dashboard") return hub.items.filter(i=>canAccessPath(i.href,access));
+  if (hub.href === "/gebruikers") return hub.items.filter(i => i.section === "Persoonlijk");
   const explicit = expliciet(hub, access!);
   if (explicit.length === 0) return hub.items;
   // Een `elders`-item blijft staan: het hoort bij de flow van deze werkplek, en
@@ -437,8 +446,20 @@ export function canAccessPath(pathname: string, access: UserAccess | null | unde
   if (isFullAccess(access)) return true;
   const hub = hubForPath(pathname);
   if (!hub) return true; // geen hub → buiten het model (home, login, account)
+  if (hub.href === "/gebruikers") {
+    return pathname === hub.href || pathname === "/gebruikers/wachtwoord" || visibleItems(hub, access).some(i => i.href === pathname);
+  }
   if (!canSeeHub(hub, access)) return false;
 
+  if (hub.href === "/dashboard" && pathname!=="/dashboard") {
+    const id=onderwerpen.find(k=>pathname===`/dashboard/${k}`);
+    if(!id || id==="ai" || id==="audits" || !analyses[id].bronnen.every(p=>canAccessPath(p,access))) return false;
+  }
+
+  // Shared evaluation screens also verify the actual form type on the server.
+  if (hub.href === "/evaluaties" && /^\/evaluaties\/(nieuw|[^/]+\/bewerken)$/.test(pathname)) {
+    return canAccessPath("/evaluaties/vcu",access) || canAccessPath("/evaluaties/inlener",access);
+  }
   const hubPageHrefs = eigenHrefs(hub);
   const explicit = expliciet(hub, access!);
   if (explicit.length === 0) return true; // hele hub toegestaan
@@ -528,7 +549,7 @@ export type NavTreeItem = { href: string; label: string; section?: string };
 export type NavTreeHub = { href: string; label: string; items: NavTreeItem[] };
 
 export function navTree(): NavTreeHub[] {
-  return HUBS.map((h) => ({
+  return HUBS.filter(h => h.href !== "/gebruikers").map((h) => ({
     href: h.href,
     label: h.label,
     items: h.items

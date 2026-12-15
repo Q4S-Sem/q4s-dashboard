@@ -2,6 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { HUBS, canAccessPath, hubForPath, migrateAccessHrefs, navTree, visibleItems } from "../src/components/nav";
 
+test("personal settings always available, management denied even with legacy grants", () => {
+  const hub = hubForPath("/gebruikers")!;
+  const personal = ["profiel", "beveiliging", "meldingen", "handtekening"].map(p => `/gebruikers/${p}`);
+  for (const grants of [[], ["/gebruikers", "/gebruikers/api-sleutels"]]) {
+    const employee = { role: "GEBRUIKER", allowedHubs: grants, allowedPages: grants };
+    assert.deepEqual(visibleItems(hub, employee).map(i => i.href), personal);
+    for (const href of personal) assert.ok(canAccessPath(href, employee));
+    for (const path of ["api-sleutels", "wachtwoorden", "tokenverbruik", "nieuw", "abc/bewerken", "rechten", "bedrijf", "koppelingen"]) {
+      assert.equal(canAccessPath(`/gebruikers/${path}`, employee), false);
+    }
+  }
+  assert.equal(visibleItems(hub, {role:"ADMIN",allowedHubs:[],allowedPages:[]}).length, 11);
+});
+
 const user = (pages: string[]) => ({ role: "GEBRUIKER", allowedHubs: ["/facturatie"], allowedPages: pages });
 
 test("root-item van een hub geeft geen toegang tot zusterpagina's", () => {
@@ -123,29 +137,15 @@ test("bewaarde rechten op het spoor vast verhuizen naar het scherm waar dat werk
   assert.equal(canAccessPath("/kandidaten/alle", u), false);
 });
 
-test("Geplaatst wijst naar Plaatsingen zonder die pagina van Gegevens af te pakken", () => {
-  const geplaatst = recruitment().items.find((it) => it.label === "Geplaatst")!;
-  assert.equal(geplaatst.elders, true);
-  assert.ok(geplaatst.href.startsWith("/plaatsingen"));
-  // De pagina blijft van Gegevens: daar staat hij in het menu en daar vink je hem aan.
+test("Geplaatst is een eigen Recruitment-pagina met eigen rechten", () => {
+  const path = "/recruitment/geplaatst";
+  assert.equal(recruitment().items.find(i => i.label === "Geplaatst")?.href, path);
+  assert.equal(hubForPath(path)?.label, "Recruitment");
   assert.equal(hubForPath("/plaatsingen")?.label, "Gegevens");
-  assert.equal(hubForPath("/plaatsingen/abc")?.label, "Gegevens");
-  const inKiezer = navTree()
-    .find((h) => h.href === "/recruitment")!
-    .items.map((it) => it.href);
-  assert.deepEqual(inKiezer.filter((h) => h.startsWith("/plaatsingen")), []);
-  // Eén los recht binnen Recruitment knijpt het menu dicht, maar het
-  // doorsteekje naar de laatste stap blijft staan.
-  const u = { role: "GEBRUIKER", allowedHubs: ["/recruitment"], allowedPages: ["/kandidaten"] };
-  assert.deepEqual(
-    visibleItems(recruitment(), u).map((it) => it.label),
-    ["Beoordelen", "Geplaatst"],
-  );
-  // Andersom knijpt een recht op Plaatsingen (een pagina van Gegevens) deze
-  // werkplek niet dicht: er is binnen Recruitment niets los aangevinkt.
-  const alleen = { role: "GEBRUIKER", allowedHubs: ["/recruitment"], allowedPages: ["/plaatsingen"] };
-  assert.equal(canAccessPath("/crm", alleen), true);
-  assert.equal(visibleItems(recruitment(), alleen).length, recruitment().items.length);
+  const u = { role:"GEBRUIKER", allowedHubs:["/recruitment"], allowedPages:["/kandidaten"] };
+  assert.equal(canAccessPath(path, u), false);
+  assert.equal(canAccessPath(path, {...u, allowedPages:[path]}), true);
+  assert.ok(navTree().find(h=>h.href==="/recruitment")?.items.some(i=>i.href===path));
 });
 
 test("de vacature-pagina's horen bij Online, de rest van CRM bij Recruitment", () => {
@@ -188,4 +188,11 @@ test("CV opmaak is één pagina; de oude twee rechten verhuizen mee", () => {
   // Eén menu-item: de twee oude pagina's zijn er niet meer om los aan te vinken.
   const cv = navTree().find((h) => h.href === "/cv-opmaak");
   assert.deepEqual(cv?.items.map((i) => i.href), ["/cv-opmaak"]);
+});
+test("evaluation editor requires hub access, sibling list stays restricted",()=>{
+  const u={role:"GEBRUIKER",allowedHubs:["/evaluaties"],allowedPages:["/evaluaties/vcu"]};
+  assert.equal(canAccessPath("/evaluaties/nieuw",u),true);
+  assert.equal(canAccessPath("/evaluaties/demo/bewerken",u),true);
+  assert.equal(canAccessPath("/evaluaties/inlener",u),false);
+  assert.equal(canAccessPath("/evaluaties/nieuw",{...u,allowedHubs:[],allowedPages:[]}),false);
 });
