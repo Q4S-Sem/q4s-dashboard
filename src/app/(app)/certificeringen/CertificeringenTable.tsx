@@ -10,7 +10,7 @@ import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
 import { Initiaal, Pil, Weergaven } from "@/components/ui/lijst";
 import { ZijPaneel } from "@/components/ui/zij-paneel";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { Actie } from "@/app/(app)/facturatie/TestBron";
 import { sinds } from "@/lib/lijst";
 import {
   WEERGAVEN, inWeergave, vervalPil, vervalKolom, vervalRang, telling, soorten, zoekTekst, totalen,
@@ -34,8 +34,8 @@ function waarde(r: CertMapRij, k: Sleutel, nu: Date): string | number {
 /**
  * Certificeringenlijst v2: één rij per persoon (de oude "map"), met weergaven
  * voor wat bijna of al verlopen is, zoeken, sorteren, klik = snel-paneel met
- * alle certificaten en dubbelklik = de map zelf. Certificaten toevoegen loopt
- * via een POST en is in v2 dood (`NogNiet`).
+ * alle certificaten en dubbelklik = de map zelf. "Certificaat" volgt de gekozen
+ * rij: een certificaat hoort bij één persoon, dus zonder keuze blijft hij uit.
  */
 export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij[]; nu: string }) {
   const router = useRouter();
@@ -93,9 +93,19 @@ export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij
           </p>
         </div>
         <div className="ml-auto flex gap-2">
-          <NogNiet title="Certificaten toevoegen komt bij de livegang (v2 is alleen-lezen).">
+          {/* Een certificaat hoort bij één persoon: de knop volgt de gekozen rij.
+              Eigen medewerkers hebben hun diploma's in het personeelsdossier, dus
+              daar gaat de knop naar de documentenmap in plaats van het formulier. */}
+          <Actie
+            href={peek ? (peek.eigen ? peek.href : `${peek.href}#certificaat-toevoegen`) : null}
+            title={
+              peek
+                ? `Certificaat toevoegen bij ${peek.naam}`
+                : "Kies eerst een medewerker in de lijst — een certificaat hoort bij één persoon."
+            }
+          >
             <Plus className="h-4 w-4" /> Certificaat
-          </NogNiet>
+          </Actie>
         </div>
       </div>
 

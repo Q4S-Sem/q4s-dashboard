@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  ArrowLeft, Award, Hash, Building2, CalendarDays, FileText, BellRing, User, Wrench, Upload, X,
+  ArrowLeft, Award, Hash, Building2, CalendarDays, FileText, BellRing, User, Wrench, X,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { formatDate } from "@/lib/utils";
@@ -11,9 +11,9 @@ import { Field, Input, Textarea } from "@/components/ui/field";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { buttonVariants } from "@/components/ui/button";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import { vervalPil } from "@/lib/certificeringen-lijst";
-import { updateCertificate, deleteCertificateFile } from "../../actions";
+import { CertFileButton } from "../../CertFileButton";
+import { updateCertificate, deleteCertificateFile, uploadCertificateFile } from "../../actions";
 
 export const metadata = { title: "Certificaat bewerken" };
 export const dynamic = "force-dynamic";
@@ -188,9 +188,12 @@ export default async function CertificaatPage({
             ) : (
               <>
                 <p className="mb-2 text-[12.5px] text-ink-500">Er hangt nog geen scan of PDF aan dit certificaat.</p>
-                <NogNiet volledig variant="ghost" title="Uploaden komt bij de livegang (v2 is alleen-lezen).">
-                  <Upload className="h-4 w-4" /> Bestand uploaden
-                </NogNiet>
+                <CertFileButton
+                  certId={cert.id}
+                  action={uploadCertificateFile}
+                  label="Bestand uploaden"
+                  className={buttonVariants({ variant: "ghost", size: "sm", className: "w-full sm:w-auto" })}
+                />
               </>
             )}
           </section>

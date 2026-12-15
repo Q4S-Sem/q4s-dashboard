@@ -2,23 +2,29 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft, Plus, Mail, MailWarning, CheckCircle2, AlertTriangle, Award, FileText, X, Pencil,
-  MoreHorizontal, Phone, Upload, BellRing, CalendarDays, Timer, MapPin, Wrench, ShieldCheck, Clock,
+  MoreHorizontal, Phone, BellRing, CalendarDays, Timer, MapPin, Wrench, ShieldCheck, Clock, Sparkles,
 } from "lucide-react";
 import { db } from "@/lib/db";
 import { cn, formatDate } from "@/lib/utils";
 import { consultantEmail } from "@/lib/consultant-email";
+import { getCompanySettings } from "@/lib/settings";
+import { isVisionConfigured } from "@/lib/ai";
 import { DISCIPLINES, EMPLOYMENT_TYPES, labelFor } from "@/lib/domain";
 import { Initiaal, Pil, Eigenschap, Kpi, KpiStrook, Sectie, SECTIE_TABEL, SECTIE_TH, SECTIE_TD } from "@/components/ui/lijst";
 import { buttonVariants, BEWERK_ICOON } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import {
   vervalPil, statusVan, telling, eerstvolgende, type CertMapRij,
 } from "@/lib/certificeringen-lijst";
 import { getActivities } from "@/lib/activities";
 import { ActivityFeed } from "@/components/activity/ActivityFeed";
-import { sendCertificateReminder, deleteCertificate, deleteCertificateFile } from "../actions";
+import { CertAddForm } from "../CertAddForm";
+import { CertFileButton } from "../CertFileButton";
+import {
+  sendCertificateReminder, deleteCertificate, deleteCertificateFile,
+  addCertificate, uploadCertificateFile, toggleAiExtract,
+} from "../actions";
 
 export const metadata = { title: "Certificaten — medewerker" };
 export const dynamic = "force-dynamic";
@@ -32,8 +38,9 @@ const max = (...d: (Date | null | undefined)[]) =>
 /**
  * De certificatenmap van één gedetacheerde persoon, in dossier-stijl: kop met
  * acties, KPI-strook, de certificatentabel en rechts een rail met de
- * persoonsgegevens en de documentstatus. Certificaten toevoegen/uploaden loopt
- * via een POST en is in v2 dood (`NogNiet`).
+ * persoonsgegevens en de documentstatus. De knoppen "Certificaat" (kop) en
+ * "Certificaat toevoegen" (rail) springen naar het toevoegformulier onderaan;
+ * uploaden gaat per rij rechtstreeks via `uploadCertificateFile`.
  */
 export default async function MedewerkerCertificatenPage({
   params,
@@ -52,10 +59,13 @@ export default async function MedewerkerCertificatenPage({
   });
   if (!c) notFound();
 
-  const [activities, { email, bron: emailBron }] = await Promise.all([
+  const [activities, { email, bron: emailBron }, settings] = await Promise.all([
     getActivities("consultant", c.id),
     consultantEmail(c.id),
+    getCompanySettings(),
   ]);
+  const aiConfigured = isVisionConfigured();
+  const aiEnabled = settings.aiAutoExtract;
 
   const naam = `${c.firstName} ${c.lastName}`.trim();
   const map: CertMapRij = {
@@ -139,9 +149,13 @@ export default async function MedewerkerCertificatenPage({
                     <Mail className="h-4 w-4" /> Mailen
                   </a>
                 )}
-                <NogNiet title="Certificaten toevoegen komt bij de livegang (v2 is alleen-lezen).">
+                <a
+                  href="#certificaat-toevoegen"
+                  title="Naar het toevoegformulier onderaan deze map"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
                   <Plus className="h-4 w-4" /> Certificaat
-                </NogNiet>
+                </a>
                 <details className="relative">
                   <summary
                     aria-label="Meer acties"
@@ -256,9 +270,13 @@ export default async function MedewerkerCertificatenPage({
                                   </ConfirmSubmit>
                                 </span>
                               ) : (
-                                <NogNiet variant="ghost" title="Uploaden komt bij de livegang (v2 is alleen-lezen).">
-                                  <Upload className="h-4 w-4" /> Uploaden
-                                </NogNiet>
+                                <CertFileButton
+                                  certId={ct.id}
+                                  action={uploadCertificateFile}
+                                  label="Uploaden"
+                                  title="Scan of PDF bij dit certificaat uploaden"
+                                  className={buttonVariants({ variant: "ghost", size: "sm" })}
+                                />
                               )}
                             </td>
                             <td className={cn(SECTIE_TD, "text-right text-ink-500 tabular-nums")}>
@@ -303,6 +321,59 @@ export default async function MedewerkerCertificatenPage({
                 </div>
               )}
             </Sectie>
+
+            {/* Toevoegen staat onderaan in de brede kolom: het formulier heeft de
+                breedte nodig die de rail niet heeft. De knoppen in de kop en in
+                de rail springen hierheen. */}
+            <section id="certificaat-toevoegen" className="scroll-mt-6">
+              <h3 className="mb-2.5 flex flex-wrap items-center gap-2 text-[14px] font-bold text-ink-900">
+                Certificaat toevoegen
+                <form action={toggleAiExtract} className="ml-auto">
+                  <input type="hidden" name="back" value={`/certificeringen/${c.id}`} />
+                  <button
+                    type="submit"
+                    title={
+                      aiConfigured
+                        ? "Automatisch uitlezen aan/uit zetten"
+                        : "Automatisch uitlezen aan/uit (vereist ook GEMINI_API_KEY of ANTHROPIC_API_KEY)"
+                    }
+                    className={cn(
+                      "inline-flex cursor-pointer items-center gap-2.5 rounded-md border px-3 py-1.5 transition-colors",
+                      aiEnabled
+                        ? "border-brand-200 bg-brand-50 hover:bg-brand-100"
+                        : "border-ink-200 bg-white hover:bg-ink-50",
+                    )}
+                  >
+                    <Sparkles className={cn("h-4 w-4 shrink-0", aiEnabled ? "text-brand-600" : "text-ink-400")} />
+                    <span className={cn("text-[13px] font-semibold", aiEnabled ? "text-brand-800" : "text-ink-500")}>
+                      AI uitlezen
+                    </span>
+                    <span
+                      className={cn(
+                        "relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors",
+                        aiEnabled ? "bg-brand-600" : "bg-ink-300",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-4 w-4 rounded-full bg-white shadow-sm transition-transform",
+                          aiEnabled ? "translate-x-[18px]" : "translate-x-0.5",
+                        )}
+                      />
+                    </span>
+                    <span className="sr-only">{aiEnabled ? "aan" : "uit"}</span>
+                  </button>
+                </form>
+              </h3>
+              <div className="rounded-[10px] border border-ink-200 p-4">
+                <CertAddForm
+                  consultantId={c.id}
+                  addAction={addCertificate}
+                  aiConfigured={aiConfigured}
+                  aiEnabled={aiEnabled}
+                />
+              </div>
+            </section>
 
             <ActivityFeed
               entityType="consultant"
@@ -365,11 +436,16 @@ export default async function MedewerkerCertificatenPage({
           <section>
             <h2 className={RAILKOP}>Toevoegen</h2>
             <p className="mb-2 text-[12.5px] text-ink-500">
-              Certificaten uploaden en automatisch laten uitlezen komt bij de livegang terug.
+              {aiConfigured && aiEnabled
+                ? "Kies een scan of PDF; de velden worden automatisch ingevuld en zijn daarna nog aan te passen."
+                : "Vul de velden in het formulier onderaan in; een scan of PDF mag er meteen bij."}
             </p>
-            <NogNiet volledig title="Certificaten toevoegen komt bij de livegang (v2 is alleen-lezen)." variant="ghost">
+            <a
+              href="#certificaat-toevoegen"
+              className={buttonVariants({ variant: "ghost", size: "sm", className: "w-full sm:w-auto" })}
+            >
               <Plus className="h-4 w-4" /> Certificaat toevoegen
-            </NogNiet>
+            </a>
           </section>
         </aside>
       </div>
