@@ -304,6 +304,10 @@ export type OpenRegel = {
   bedrag: number;
   /** Vervaldatum; null = niet vastgelegd. */
   vervalt: Date | null;
+  /** Telefoonnummer van de klant — voor de belknop. Leeg/null = niet bekend. */
+  telefoon?: string | null;
+  /** De factuur zelf, zodat de groep naar de langst te late kan doorlinken. */
+  id?: string | null;
 };
 
 export type OpenGroep = {
@@ -314,6 +318,13 @@ export type OpenGroep = {
   teLaat: number;
   /** Wat als eerste vervalt — de volgorde waarin je ze oppakt. */
   eerste: Date | null;
+  /** Het eerste telefoonnummer dat bij deze groep bekend is; null = geen. */
+  telefoon: string | null;
+  /**
+   * De factuur die het LÁNGST te laat is: daar begin je met herinneren, en
+   * daarheen wijst de knop. Niets te laat (of geen id meegegeven) → null.
+   */
+  langstTeLaatId: string | null;
 };
 
 /**
@@ -323,12 +334,24 @@ export type OpenGroep = {
  */
 export function groepeerOpenstaand(regels: readonly OpenRegel[], now: Date): OpenGroep[] {
   const perGroep = new Map<string, OpenGroep>();
+  // Bij welke vervaldatum hoort de `langstTeLaatId` die we nu hebben.
+  const langstTeLaat = new Map<string, Date>();
   for (const r of regels) {
-    const g = perGroep.get(r.groep) ?? { naam: r.groep, aantal: 0, bedrag: 0, teLaat: 0, eerste: null };
+    const g =
+      perGroep.get(r.groep) ??
+      { naam: r.groep, aantal: 0, bedrag: 0, teLaat: 0, eerste: null, telefoon: null, langstTeLaatId: null };
     g.aantal++;
     g.bedrag = round2(g.bedrag + r.bedrag);
+    if (!g.telefoon && r.telefoon?.trim()) g.telefoon = r.telefoon.trim();
     if (r.vervalt) {
-      if (r.vervalt.getTime() < now.getTime()) g.teLaat++;
+      if (r.vervalt.getTime() < now.getTime()) {
+        g.teLaat++;
+        const huidig = langstTeLaat.get(r.groep);
+        if (r.id && (!huidig || r.vervalt.getTime() < huidig.getTime())) {
+          g.langstTeLaatId = r.id;
+          langstTeLaat.set(r.groep, r.vervalt);
+        }
+      }
       if (!g.eerste || r.vervalt.getTime() < g.eerste.getTime()) g.eerste = r.vervalt;
     }
     perGroep.set(r.groep, g);

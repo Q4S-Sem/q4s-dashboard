@@ -408,6 +408,58 @@ test("groepeerOpenstaand: een regel zonder vervaldatum staat achteraan", () => {
   assert.equal(groepen[1].eerste, null);
 });
 
+test("groepeerOpenstaand: de knop wijst naar de LANGST te late factuur", () => {
+  const now = new Date("2026-12-03T09:00:00");
+  const [g] = groepeerOpenstaand(
+    [
+      { groep: "Klant A", bedrag: 100, vervalt: new Date("2026-11-20T00:00:00"), id: "net-te-laat" },
+      { groep: "Klant A", bedrag: 100, vervalt: new Date("2026-10-01T00:00:00"), id: "langst-te-laat" },
+      // Nog niet vervallen: die hoort nooit de herinnering te worden.
+      { groep: "Klant A", bedrag: 100, vervalt: new Date("2026-12-20T00:00:00"), id: "nog-niet" },
+    ],
+    now,
+  );
+  assert.equal(g.teLaat, 2);
+  assert.equal(g.langstTeLaatId, "langst-te-laat");
+});
+
+test("groepeerOpenstaand: niets te laat → geen herinnerknop", () => {
+  const now = new Date("2026-12-03T09:00:00");
+  const [g] = groepeerOpenstaand(
+    [{ groep: "Klant B", bedrag: 100, vervalt: new Date("2026-12-20T00:00:00"), id: "f1" }],
+    now,
+  );
+  assert.equal(g.teLaat, 0);
+  assert.equal(g.langstTeLaatId, null);
+});
+
+test("groepeerOpenstaand: telefoonnummer per groep, eerste dat bekend is", () => {
+  const now = new Date("2026-12-03T09:00:00");
+  const groepen = groepeerOpenstaand(
+    [
+      { groep: "Met nummer", bedrag: 1, vervalt: null, telefoon: "  010 123 45 67 " },
+      { groep: "Met nummer", bedrag: 1, vervalt: null, telefoon: "06 99 99 99 99" },
+      { groep: "Zonder nummer", bedrag: 1, vervalt: null, telefoon: "   " },
+    ],
+    now,
+  );
+  const per = new Map(groepen.map((g) => [g.naam, g.telefoon]));
+  assert.equal(per.get("Met nummer"), "010 123 45 67");
+  assert.equal(per.get("Zonder nummer"), null);
+});
+
+test("groepeerOpenstaand: zonder id blijft de herinnerknop leeg", () => {
+  const now = new Date("2026-12-03T09:00:00");
+  // De kolom "Te betalen" geeft geen ids mee — dan is er niets om heen te linken.
+  const [g] = groepeerOpenstaand(
+    [{ groep: "ZZP C", bedrag: 100, vervalt: new Date("2026-10-01T00:00:00") }],
+    now,
+  );
+  assert.equal(g.teLaat, 1);
+  assert.equal(g.langstTeLaatId, null);
+  assert.equal(g.telefoon, null);
+});
+
 test("openstaandTotaal: de voet onder de kolom", () => {
   const now = new Date("2026-12-03T09:00:00");
   // Dezelfde bedragen als de geldtegels: "Te ontvangen" en "Te betalen" van de

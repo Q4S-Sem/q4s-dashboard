@@ -12,9 +12,10 @@ import { db } from "@/lib/db";
 import { groepeerOpenstaand, openstaandTotaal, type OpenGroep, type OpenRegel } from "@/lib/facturatie-flow";
 import { testTeBetalen, testTeOntvangen } from "@/lib/facturatie-testdata";
 import { payableReceivedInvoices } from "@/lib/betalingen";
+import { telHref } from "@/lib/contact-link";
 import { vervalLabel } from "@/lib/facturatie-lijsten";
 import { cn, formatCurrency } from "@/lib/utils";
-import { Actie, BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
+import { Actie, BronSchakelaar, TestmodusBalk } from "../TestBron";
 
 // ---------------------------------------------------------------------------
 // FACTURATIE · OPENSTAAND (proces A4).
@@ -145,11 +146,17 @@ export default async function OpenstaandPage({
     const [verkoop, payables] = await Promise.all([
       db.invoice.findMany({
         where: { status: { in: ["SENT", "OVERDUE"] } },
-        select: { total: true, dueDate: true, client: { select: { companyName: true } } },
+        select: { id: true, total: true, dueDate: true, client: { select: { companyName: true, phone: true } } },
       }),
       payableReceivedInvoices(),
     ]);
-    teOntvangen = verkoop.map((f) => ({ groep: f.client.companyName, bedrag: f.total, vervalt: f.dueDate }));
+    teOntvangen = verkoop.map((f) => ({
+      groep: f.client.companyName,
+      bedrag: f.total,
+      vervalt: f.dueDate,
+      telefoon: f.client.phone,
+      id: f.id,
+    }));
     teBetalen = payables.map((p) => ({ groep: p.consultantName, bedrag: p.total, vervalt: p.executionDate }));
   } else {
     teOntvangen = testTeOntvangen(now);
@@ -172,10 +179,18 @@ export default async function OpenstaandPage({
         description="Wie moet ons nog betalen en wie moeten wij nog betalen. Bankafschrift inlezen zet alles in één keer op betaald."
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            {/* v2 is alleen-lezen (ALLEEN_LEZEN): afboeken schrijft, dus pas bij livegang. */}
-            <NogNiet title="Bankafschrift inlezen kan bij livegang; v2 slaat niets op.">
+            {/* Het inlezen zelf staat op Inkoop: één plek voor de voorstellen én
+                de knop die de aangevinkte regels afboekt. */}
+            <Actie
+              href={echt ? "/facturatie/inkoop?bron=echt&bank=1" : null}
+              title={
+                echt
+                  ? "Een CAMT.053-afschrift inlezen op Inkoop; je ziet eerst de voorstellen en bepaalt zelf wat er op betaald gaat"
+                  : "In Testmodus wordt er niets afgeboekt — schakel naar Echte gegevens."
+              }
+            >
               <Upload className="h-3.5 w-3.5" /> Bankafschrift inlezen
-            </NogNiet>
+            </Actie>
             <BronSchakelaar basePath="/facturatie/openstaand" echt={echt} />
           </div>
         }
@@ -224,18 +239,41 @@ export default async function OpenstaandPage({
           now={now}
           leeg="Niets openstaand: alle verstuurde facturen zijn betaald."
           voet={
-            <Actie href={echt ? "/facturatie/facturen?bron=echt&soort=verkoop&status=Te%20laat" : null} title="De te late verkoopfacturen">
+            // /facturatie/facturen stuurt door naar Inkoop (next.config.ts) — dit
+            // gaat over VERKOOP, dus rechtstreeks naar die lijst.
+            <Actie href={echt ? "/facturatie/verkoop?bron=echt" : null} title="De verkoopfacturen, met de te late bovenaan">
               Te late facturen bekijken
             </Actie>
           }
           acties={(g) => [
-            <NogNiet key="bel" title="Bellen vanuit het klantdossier (Gegevens › Klanten).">
+            <Actie
+              key="bel"
+              href={echt ? telHref(g.telefoon) : null}
+              title={
+                !echt
+                  ? "In Testmodus staan er geen echte nummers — schakel naar Echte gegevens."
+                  : g.telefoon
+                    ? `${g.naam} bellen op ${g.telefoon}`
+                    : `Er staat geen telefoonnummer bij ${g.naam} — vul dat aan in het klantdossier`
+              }
+            >
               <Phone className="h-3.5 w-3.5" /> Bellen
-            </NogNiet>,
+            </Actie>,
             g.teLaat > 0 ? (
-              <NogNiet key="her" variant="primary" title="Herinnering klaarzetten komt bij livegang; v2 mailt niemand.">
+              // Naar de factuur die het lángst te laat is: daar staat de knop die
+              // de herinnering verstuurt, met bevestiging en de PDF erbij.
+              <Actie
+                key="her"
+                href={echt && g.langstTeLaatId ? `/facturatie/verkoop/${g.langstTeLaatId}` : null}
+                variant="primary"
+                title={
+                  echt
+                    ? `De langst te late factuur van ${g.naam} openen om de betalingsherinnering te versturen`
+                    : "In Testmodus wordt er niemand gemaild — schakel naar Echte gegevens."
+                }
+              >
                 <BellRing className="h-3.5 w-3.5" /> Herinnering
-              </NogNiet>
+              </Actie>
             ) : null,
           ]}
         />
