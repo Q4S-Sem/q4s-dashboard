@@ -4,12 +4,15 @@ import * as React from "react";
 import Link from "next/link";
 import { ArrowRight, Building2, Calendar, FileText, Receipt, Tag, User } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { Initiaal, Pil, Eigenschap } from "@/components/ui/lijst";
 import { Leeg, Lijst, RAILKOP, type Kolom, type PaneelInhoud } from "@/components/ui/lijst-shell";
 import { BON_WEERGAVEN, bonStatus, inBonWeergave, type BonLijstRij, type BonWeergave } from "@/lib/facturatie-lijsten";
 import { labelFor, EXPENSE_CATEGORIES } from "@/lib/domain";
 import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { NogNiet } from "../TestBron";
+import { wijsBonToe } from "./actions";
 
 // ---------------------------------------------------------------------------
 // BONNETJES (/facturatie/bonnetjes) — de declaraties die binnenkomen: van wie is
@@ -26,17 +29,24 @@ export type BonRegel = BonLijstRij & {
   afbeelding: boolean;
   /** De bestaande declaratiepagina; null = Testmodus. */
   detailHref: string | null;
+  /** Aan wie hij nu hangt; null = nog niemand (of Testmodus). */
+  consultantId: string | null;
 };
+
+/** De personen waaruit "Toewijzen" kan kiezen; leeg = Testmodus (knop blijft dood). */
+export type BonPersoon = { id: string; naam: string };
 
 const ICOON = "grid h-7 w-7 place-items-center rounded-md text-ink-500 hover:bg-ink-100 hover:text-ink-900 [&_svg]:h-[15px] [&_svg]:w-[15px]";
 
 export function BonnetjesTable({
   rijen,
+  personen,
   echt,
   acties,
   balk,
 }: {
   rijen: BonRegel[];
+  personen: BonPersoon[];
   echt: boolean;
   acties: React.ReactNode;
   balk: React.ReactNode;
@@ -158,12 +168,13 @@ export function BonnetjesTable({
       dossierHref={(r) => r.detailHref}
       leegTekst="Geen bonnetjes in deze weergave"
       voet={echt ? "dubbelklik op een rij opent de declaratie" : "Testmodus: de knoppen doen niets"}
-      paneel={paneelInhoud}
+      paneel={paneelInhoud(personen)}
     />
   );
 }
 
-function paneelInhoud(r: BonRegel): PaneelInhoud {
+/** Het paneel heeft de personenlijst nodig voor "Toewijzen"; vandaar de wikkel. */
+const paneelInhoud = (personen: BonPersoon[]) => (r: BonRegel): PaneelInhoud => {
   const st = bonStatus(r);
   return {
     titel: r.leverancier,
@@ -180,9 +191,36 @@ function paneelInhoud(r: BonRegel): PaneelInhoud {
             <FileText className="h-4 w-4" /> Bonnetje
           </span>
         )}
-        <NogNiet title="Een bon aan een persoon toewijzen kan bij livegang (v2 is alleen lezen).">
-          <User className="h-4 w-4" /> Toewijzen
-        </NogNiet>
+        {personen.length > 0 ? (
+          // De bestaande snelknop: persoon (of Q4S zelf) kiezen en toewijzen.
+          // Alles verder bewerken gaat via "Open declaratie".
+          <form action={wijsBonToe} className="flex items-center gap-1.5">
+            <input type="hidden" name="id" value={r.id} />
+            <Select
+              name="consultantId"
+              aria-label="Van wie is deze bon?"
+              defaultValue={r.voorQ4S ? "Q4S" : (r.consultantId ?? "")}
+              className="w-48"
+            >
+              <option value="" disabled>
+                — kies een persoon —
+              </option>
+              <option value="Q4S">Q4S zelf (eigen kosten)</option>
+              {personen.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.naam}
+                </option>
+              ))}
+            </Select>
+            <SubmitButton variant="outline" size="sm" pendingLabel="Bezig…">
+              <User className="h-4 w-4" /> Toewijzen
+            </SubmitButton>
+          </form>
+        ) : (
+          <NogNiet title="In Testmodus wordt er niets bewaard — schakel naar Echte gegevens.">
+            <User className="h-4 w-4" /> Toewijzen
+          </NogNiet>
+        )}
         {r.detailHref && (
           <Link href={r.detailHref} className={buttonVariants({ size: "sm", className: "ml-auto" })}>
             Open declaratie <ArrowRight className="h-4 w-4" />
@@ -236,4 +274,4 @@ function paneelInhoud(r: BonRegel): PaneelInhoud {
       </>
     ),
   };
-}
+};

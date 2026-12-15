@@ -1,6 +1,6 @@
 import * as React from "react";
 import Link from "next/link";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, CheckCircle2 } from "lucide-react";
 import { SEGMENT_GROEP, buttonVariants, segmentVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
@@ -98,6 +98,32 @@ export function Actie({
     <Link href={href} title={title} className={stijl}>
       {children}
     </Link>
+  );
+}
+
+/**
+ * Wat er net gebeurd is (of misging), in gewoon Nederlands. Elke schrijfactie
+ * van de hub komt met een `?...`-parameter terug; dit is de strip die hem toont,
+ * zodat geen enkele klik stilletjes voorbijgaat.
+ */
+export function Melding({
+  toon,
+  children,
+}: {
+  toon: "groen" | "oranje" | "rood";
+  children: React.ReactNode;
+}) {
+  const cls = {
+    groen: "border-emerald-200 bg-emerald-50 text-emerald-800",
+    oranje: "border-amber-200 bg-amber-50 text-amber-900",
+    rood: "border-red-200 bg-red-50 text-red-700",
+  }[toon];
+  const Icon = toon === "groen" ? CheckCircle2 : AlertTriangle;
+  return (
+    <p className={cn("flex items-start gap-2 rounded-sm border px-3 py-2 text-[13px]", cls)}>
+      <Icon className="mt-0.5 h-4 w-4 shrink-0" />
+      <span>{children}</span>
+    </p>
   );
 }
 

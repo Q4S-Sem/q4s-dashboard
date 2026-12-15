@@ -4,7 +4,8 @@ import type { BonLijstRij } from "@/lib/facturatie-lijsten";
 /** De laatste bonnen; meer dan dit kijkt niemand in één lijst na. */
 const MAX_RIJEN = 400;
 
-export type Rij = BonLijstRij & { mimeType: string | null };
+/** `consultantId` = aan wie hij nu hangt, zodat de kiezer op de juiste naam opent. */
+export type Rij = BonLijstRij & { mimeType: string | null; consultantId: string | null };
 
 export async function echteBonnetjes(): Promise<Rij[]> {
   const bonnen = await db.expense.findMany({
@@ -25,6 +26,7 @@ export async function echteBonnetjes(): Promise<Rij[]> {
       forQ4S: true,
       fileName: true,
       mimeType: true,
+      consultantId: true,
       consultant: {
         select: {
           firstName: true,
@@ -59,6 +61,7 @@ export async function echteBonnetjes(): Promise<Rij[]> {
       voorQ4S: b.forQ4S,
       heeftBestand: Boolean(b.fileName),
       mimeType: b.mimeType,
+      consultantId: b.consultantId,
     };
   });
 }
