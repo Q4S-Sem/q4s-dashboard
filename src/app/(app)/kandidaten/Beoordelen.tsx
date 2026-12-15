@@ -3,7 +3,7 @@
 import * as React from "react";
 import Link from "next/link";
 import {
-  ArrowUpRight, Briefcase, CircleSlash, Copy, FileText, Kanban, Mail, Search,
+  ArrowUpRight, Briefcase, CircleSlash, Copy, FileText, Kanban, Loader2, Mail, Search,
   Sparkles, ThumbsUp, Plus, Users, Globe, AlertTriangle,
 } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
@@ -12,8 +12,8 @@ import { Eigenschap, Pil, Weergaven } from "@/components/ui/lijst";
 import { PhoneButton } from "@/components/ui/phone-button";
 import { KopieerKnop } from "@/components/ui/kopieer-knop";
 import { DocumentViewer } from "@/components/document-viewer";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import { DISCIPLINES, labelFor } from "@/lib/domain";
+import { setCandidateRating } from "./actions";
 import { cn } from "@/lib/utils";
 import { sinds } from "@/lib/lijst";
 import {
@@ -29,10 +29,9 @@ import {
 // werkdagen), rechts het cv inline met de kerngegevens erboven en drie knoppen
 // op een vaste plek: goed → talentpool · twijfel · niet geschikt.
 //
-// Sneltoetsen: 1/2/3 kiezen, J/K (of ↓/↑) volgende/vorige, "/" zoeken. In v2
-// is het dashboard alleen-lezen: de drie knoppen staan er wél (zelfde plek,
-// zelfde maat) maar doen niets — zie `NogNiet`. Navigeren en lezen werkt
-// volledig, zodat de flow te zien is.
+// Sneltoetsen: 1/2/3 oordelen, J/K (of ↓/↑) volgende/vorige, "/" zoeken. Een
+// oordeel zet de rating met `setCandidateRating` en springt meteen door naar de
+// volgende: wegwerken is één beweging, niet klikken-en-terugzoeken.
 //
 // Rekenen en beslissen doet de pure laag (src/lib/beoordelen.ts): mapindeling,
 // volgorde, wachttijd, de voorzet uit de matchregels en het concept-bericht.
@@ -76,8 +75,10 @@ export function Beoordelen({
   const [map, setMap] = React.useState<BeoordeelMap>(beginMap);
   const [q, setQ] = React.useState(beginZoek);
   const [actiefId, setActiefId] = React.useState<string | null>(null);
-  /** Welk oordeel er is geprobeerd — in v2 kan dat nog niet. */
-  const [geprobeerd, setGeprobeerd] = React.useState<string | null>(null);
+  /** Welk oordeel er op dit moment wordt weggeschreven (knoppen even op slot). */
+  const [bezigMet, setBezigMet] = React.useState<string | null>(null);
+  const [fout, setFout] = React.useState<string | null>(null);
+  const [, startTransition] = React.useTransition();
   const zoekRef = React.useRef<HTMLInputElement>(null);
 
   const term = q.trim().toLowerCase();
@@ -97,9 +98,40 @@ export function Beoordelen({
       if (zichtbaar.length === 0) return;
       const volgende = Math.min(zichtbaar.length - 1, Math.max(0, index + stap));
       setActiefId(zichtbaar[volgende].id);
-      setGeprobeerd(null);
+      setFout(null);
     },
     [index, zichtbaar],
+  );
+
+  /**
+   * Het oordeel wegschrijven en doorgaan. De volgende kandidaat wordt vóór het
+   * opslaan gekozen: alle drie de oordelen halen deze kandidaat uit de map (ook
+   * "twijfel", die verhuist naar het mapje Twijfel), dus daarna is er geen "hier
+   * stond ik" meer en zou de selectie terugvallen naar bovenaan de lijst.
+   */
+  const oordeel = React.useCallback(
+    (waarde: string) => {
+      if (!actief || bezigMet) return;
+      const volgende = zichtbaar[index + 1] ?? zichtbaar[index - 1] ?? null;
+      const fd = new FormData();
+      fd.set("id", actief.id);
+      fd.set("rating", waarde);
+      setBezigMet(waarde);
+      setFout(null);
+      startTransition(async () => {
+        try {
+          await setCandidateRating(fd);
+          setActiefId(volgende?.id ?? null);
+        } catch {
+          setFout(
+            "Het oordeel is niet opgeslagen. Ververs de pagina en probeer het nog een keer — er is niets gewijzigd.",
+          );
+        } finally {
+          setBezigMet(null);
+        }
+      });
+    },
+    [actief, bezigMet, index, zichtbaar],
   );
 
   // Sneltoetsen: 1/2/3 oordelen, J/K (of ↓/↑) door de rij, "/" naar zoeken.
@@ -118,13 +150,13 @@ export function Beoordelen({
         e.preventDefault();
         ga(-1);
       } else {
-        const oordeel = OORDELEN.find((o) => o.toets === e.key);
-        if (oordeel && actief) setGeprobeerd(oordeel.waarde);
+        const gekozen = OORDELEN.find((o) => o.toets === e.key);
+        if (gekozen) oordeel(gekozen.waarde);
       }
     };
     document.addEventListener("keydown", toets);
     return () => document.removeEventListener("keydown", toets);
-  }, [ga, actief]);
+  }, [ga, oordeel]);
 
   // De gekozen rij in beeld houden als je met het toetsenbord loopt.
   React.useEffect(() => {
@@ -211,7 +243,7 @@ export function Beoordelen({
                   actief={actief?.id === r.id}
                   kies={() => {
                     setActiefId(r.id);
-                    setGeprobeerd(null);
+                    setFout(null);
                   }}
                 />
               ))}
@@ -226,7 +258,9 @@ export function Beoordelen({
               nu={nu}
               dubbel={dubbel[actief.id]}
               vacatures={vacatures}
-              geprobeerd={geprobeerd}
+              oordeel={oordeel}
+              bezigMet={bezigMet}
+              fout={fout}
               positie={`${index + 1} van ${zichtbaar.length}`}
             />
           ) : (
@@ -309,15 +343,20 @@ function Dossier({
   nu,
   dubbel,
   vacatures,
-  geprobeerd,
+  oordeel,
+  bezigMet,
+  fout,
   positie,
 }: {
   r: BeoordeelRij;
   nu: Date;
   dubbel?: Dubbel;
   vacatures: VoorzetBron[];
-  /** Welk oordeel er met 1/2/3 is geprobeerd — in v2 kan dat nog niet. */
-  geprobeerd: string | null;
+  /** Oordeel vastleggen en doorgaan naar de volgende. */
+  oordeel: (waarde: string) => void;
+  /** Welk oordeel er nu wordt weggeschreven, of null. */
+  bezigMet: string | null;
+  fout: string | null;
   positie: string;
 }) {
   const w = wachttijd(r, nu);
@@ -363,24 +402,27 @@ function Dossier({
             // Vaste cellen: alle drie de knoppen staan er altijd, in deze
             // volgorde en op dezelfde maat (`[&>*]:w-full` vult de cel).
             <div key={o.waarde} className="[&>*]:w-full">
-              <NogNiet
-                title="In v2 (alleen-lezen) kun je nog niet beoordelen. Het oordeel zelf zet je voorlopig in het huidige dashboard."
-                variant={o.waarde === "GOED" ? "primary" : "outline"}
+              <button
+                type="button"
+                onClick={() => oordeel(o.waarde)}
+                disabled={bezigMet !== null}
+                title={`${o.kort} — en door naar de volgende (toets ${o.toets})`}
+                className={buttonVariants({
+                  variant: o.waarde === "GOED" ? "primary" : "outline",
+                  size: "sm",
+                })}
               >
-                {o.icoon} {o.knop}
+                {bezigMet === o.waarde ? <Loader2 className="h-4 w-4 animate-spin" /> : o.icoon} {o.knop}
                 <kbd className="ml-1 rounded border border-current/30 px-1 font-mono text-[10px] opacity-70">
                   {o.toets}
                 </kbd>
-              </NogNiet>
+              </button>
             </div>
           ))}
         </div>
         <p className="mt-2 text-[12.5px] text-ink-500">
-          {geprobeerd ? (
-            <span className="font-semibold text-amber-700">
-              “{OORDELEN.find((o) => o.waarde === geprobeerd)?.kort}” kan nog niet: dit nieuwe dashboard is
-              alleen-lezen. Het oordeel zet je voorlopig in het huidige dashboard; J/K brengt je naar de volgende.
-            </span>
+          {fout ? (
+            <span className="font-semibold text-red-700">{fout}</span>
           ) : (
             <>
               Goed gaat naar de talentpool, twijfel blijft in de map Twijfel, niet geschikt verdwijnt uit de wachtrij.
