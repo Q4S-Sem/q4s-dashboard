@@ -18,8 +18,9 @@ import type { CvCertificate, CvEducation, CvExperience, CvLanguage } from "@/lib
  * HET A4-VEL — waar je in het CV zélf werkt.
  *
  * Dit is geen los ontwerp maar een natrekking van `src/lib/cv-pdf.ts`: dezelfde
- * maten (in pt, want ook de PDF rekent in pt), dezelfde kleuren, hetzelfde
- * lettertype (Inter, uit dezelfde bestanden die de PDF insluit), en dezelfde
+ * maten (in pt, want ook de PDF rekent in pt), dezelfde kleuren, dezelfde
+ * letters (Segoe UI, koppen in Bahnschrift 600 — zie `.cv-vel` en `.cv-kop` in
+ * globals.css en cv-fonts.ts voor dezelfde keuze aan de PDF-kant), en dezelfde
  * volgorde. Verander je daar iets, verander het hier dan mee — anders gaat de
  * belofte "wat je ziet is de PDF" stilletjes kapot.
  *
@@ -53,14 +54,24 @@ const KLEUR = {
   tint: "#f6f6f8",
 };
 
+/**
+ * De koppen staan in Bahnschrift (zie `.cv-kop` in globals.css); het gewicht
+ * staat hier, naast de maat, net als in cv-pdf.ts. 600 is de huisstijl, 700
+ * alleen voor de functietitel en de certificaatnaam (`fonts.kopZwaar`).
+ */
+const KOP = "cv-kop";
+
 /** Kapitaaltjes met spatiëring — de `textTracked()` van de PDF. */
 const kapitaal = (grootte: number, tracking: number): React.CSSProperties => ({
   fontSize: pt(grootte),
   letterSpacing: `${tracking}em`,
-  fontWeight: 700,
+  fontWeight: 600,
   lineHeight: 1,
   textTransform: "uppercase",
 });
+
+/** Letterspatiëring van de kapitaaltjes, in em — `TRACK` uit cv-pdf.ts. */
+const TRACK = 0.14;
 
 // --- bouwstenen -------------------------------------------------------------
 
@@ -218,7 +229,9 @@ function SectieKop({
 }) {
   return (
     <div className="group/sectie relative" style={{ marginBottom: pt(15) }}>
-      <div style={{ ...kapitaal(7.25, 0.15), color: KLEUR.ink }}>{titel}</div>
+      <div className={KOP} style={{ ...kapitaal(7.25, TRACK), color: KLEUR.ink }}>
+        {titel}
+      </div>
       <div style={{ height: 1, background: KLEUR.line, marginTop: pt(3.5) }} />
       <Knoppen
         groep="sectie"
@@ -243,7 +256,9 @@ function ZijKop({ titel, sectie, pas, erbij }: {
 }) {
   return (
     <div className="group/sectie relative" style={{ marginBottom: pt(4.5) }}>
-      <div style={{ ...kapitaal(6.9, 0.14), color: KLEUR.muted }}>{titel}</div>
+      <div className={KOP} style={{ ...kapitaal(6.9, TRACK), color: KLEUR.muted }}>
+        {titel}
+      </div>
       <div style={{ height: 1, background: KLEUR.hair, marginTop: pt(3) }} />
       <Knoppen
         groep="sectie"
@@ -361,7 +376,7 @@ export function CvVel({
                 waarde={c.name}
                 zet={(v) => zetCertificaat(i, "name", v)}
                 leeg="Naam van het certificaat"
-                className="min-w-0 flex-1"
+                className={cn("min-w-0 flex-1", KOP)}
                 style={{ fontSize: pt(9), fontWeight: 700, color: KLEUR.ink, lineHeight: pt(11) }}
               />
               <Tekst
@@ -410,8 +425,8 @@ export function CvVel({
                 waarde={e.role}
                 zet={(v) => zetFunctie(i, "role", v)}
                 leeg="Functietitel"
-                className="min-w-0 flex-1"
-                style={{ fontSize: pt(9.5), fontWeight: 700, color: KLEUR.ink, lineHeight: pt(11) }}
+                className={cn("min-w-0 flex-1", KOP)}
+                style={{ fontSize: pt(9.5), fontWeight: 600, color: KLEUR.ink, lineHeight: pt(11) }}
               />
               <Tekst
                 waarde={e.period}
@@ -652,11 +667,14 @@ export function CvVel({
           // eslint-disable-next-line @next/next/no-img-element
           <img src={logoSrc} alt="" className="absolute right-0 top-0" style={{ height: pt(42) }} />
         )}
-        <div style={{ ...kapitaal(7.25, 0.19), color: KLEUR.ink }}>Kandidaatprofiel</div>
+        <div className={KOP} style={{ ...kapitaal(7.25, TRACK), color: KLEUR.ink }}>
+          Kandidaatprofiel
+        </div>
         {werk.anoniem ? (
           <div
+            className={KOP}
             title="Het CV staat anoniem: op papier komt alleen de voornaam met een initiaal. Zet Anoniem uit om de naam te bewerken."
-            style={{ fontSize: pt(25), fontWeight: 700, lineHeight: 1, marginTop: pt(16) }}
+            style={{ fontSize: pt(25), fontWeight: 600, lineHeight: 1, marginTop: pt(16) }}
           >
             {naam || "Kandidaat"}
           </div>
@@ -665,15 +683,15 @@ export function CvVel({
             waarde={d.fullName}
             zet={zetVeld("fullName")}
             leeg="Naam van de kandidaat"
-            className="block"
-            style={{ fontSize: pt(25), fontWeight: 700, lineHeight: 1, marginTop: pt(16) }}
+            className={cn("block", KOP)}
+            style={{ fontSize: pt(25), fontWeight: 600, lineHeight: 1, marginTop: pt(16) }}
           />
         )}
         <Tekst
           waarde={d.headline}
           zet={zetVeld("headline")}
           leeg="Functietitel"
-          className="block"
+          className={cn("block", KOP)}
           style={{ fontSize: pt(11), fontWeight: 700, color: KLEUR.ink2, lineHeight: 1.15, marginTop: pt(5) }}
         />
         <div className="flex flex-wrap items-baseline" style={{ fontSize: pt(8.5), color: KLEUR.muted, lineHeight: 1.2, marginTop: pt(5) }}>
@@ -732,8 +750,13 @@ export function CvVel({
             title="Dit blok staat op élk Q4S-CV en is niet aan te passen (zie CV_CONTACT)."
             style={{ background: KLEUR.tint, borderLeft: `${pt(2.5)} solid ${accent}`, padding: `${pt(10)} ${pt(10)}` }}
           >
-            <div style={{ ...kapitaal(6.9, 0.14), color: KLEUR.muted }}>{doc.contactLabel}</div>
-            <div style={{ fontSize: pt(9.75), fontWeight: 700, lineHeight: pt(11), marginTop: pt(5) }}>
+            <div className={KOP} style={{ ...kapitaal(6.9, TRACK), color: KLEUR.muted }}>
+              {doc.contactLabel}
+            </div>
+            <div
+              className={KOP}
+              style={{ fontSize: pt(9.75), fontWeight: 600, lineHeight: pt(11), marginTop: pt(5) }}
+            >
               {doc.contactLines[0]?.split(" · ")[0]}
             </div>
             <div style={{ fontSize: pt(8), color: KLEUR.muted, lineHeight: pt(10.5) }}>
@@ -756,7 +779,9 @@ export function CvVel({
           {/* Komt uit het dossier van de kandidaat; hier alleen te zien. */}
           {doc.candidateLines.length > 0 && (
             <div>
-              <div style={{ ...kapitaal(6.9, 0.14), color: KLEUR.muted }}>Kandidaat</div>
+              <div className={KOP} style={{ ...kapitaal(6.9, TRACK), color: KLEUR.muted }}>
+                Kandidaat
+              </div>
               <div style={{ height: 1, background: KLEUR.hair, marginTop: pt(3) }} />
               {doc.candidateLines.map((l) => (
                 <div key={l} style={{ fontSize: pt(8.25), color: KLEUR.ink2, lineHeight: pt(11), marginTop: pt(2) }}>

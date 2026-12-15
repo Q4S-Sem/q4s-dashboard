@@ -1,4 +1,4 @@
-import { CV_ASSET_PADEN, GEEN_CV_ASSETS, type CvPdfAssets } from "./cv-assets";
+import { CV_ASSET_PADEN, GEEN_CV_ASSETS, type CvPdfAssets, type CvSnede } from "./cv-assets";
 import type { CvDoc } from "./cv-doc";
 import type { CvPdfOpties } from "./cv-pdf";
 
@@ -14,8 +14,11 @@ import type { CvPdfOpties } from "./cv-pdf";
  * Inter-bestanden, zelfde logo → zelfde document, tot op de punt.
  *
  * De drie manieren waarop het alsnog had kunnen afwijken, en wat eraan gedaan is:
- *  - lettertypen: de browser haalt exact dezelfde .ttf's op (CV_ASSET_PADEN),
- *    dus de tekstbreedtes die de indeling bepalen zijn identiek;
+ *  - lettertypen: de browser haalt exact dezelfde .ttf's op — de huisstijlfonts
+ *    via /api/cv-font/<snede> (die leest ze van de machine zelf, want ze mogen
+ *    niet in `public/` staan; zie cv-assets.ts) en anders dezelfde Inter-
+ *    bestanden als terugval. Zo zijn de tekstbreedtes die de indeling bepalen
+ *    identiek;
  *  - logo: idem, hetzelfde bijgesneden PNG;
  *  - pasfoto: via /api/kandidaat-foto/… — dezelfde bytes die de server inlaadt.
  *
@@ -36,18 +39,36 @@ async function haalBytes(url: string): Promise<Uint8Array | null> {
   }
 }
 
-/** De lettertypen en het logo uit `public/`, als bytes voor pdf-lib. */
+/**
+ * De huisstijlfonts van de machine zelf (Bahnschrift + Segoe UI), of `null`
+ * zodra er één ontbreekt. Dezelfde alles-of-niets-regel als op de server: half
+ * zou betekenen dat het scherm in het ene font rekent en de PDF in het andere.
+ */
+async function haalHuisstijlFonts(): Promise<CvPdfAssets["fonts"]> {
+  const snede = async (s: CvSnede) => haalBytes(`/api/cv-font/${s}`);
+  const [regular, semibold, bold, kop] = await Promise.all([
+    snede("regular"),
+    snede("semibold"),
+    snede("bold"),
+    snede("kop"),
+  ]);
+  return regular && semibold && bold && kop ? { regular, semibold, bold, kop } : null;
+}
+
+/** De lettertypen (huisstijl, anders Inter) en het logo, als bytes voor pdf-lib. */
 export function haalCvAssets(): Promise<CvPdfAssets> {
   assetsBelofte ??= (async () => {
     const p = CV_ASSET_PADEN.fonts;
-    const [regular, semibold, bold, logo] = await Promise.all([
+    const [huisstijl, regular, semibold, bold, logo] = await Promise.all([
+      haalHuisstijlFonts(),
       haalBytes(`/${p.regular}`),
       haalBytes(`/${p.semibold}`),
       haalBytes(`/${p.bold}`),
       haalBytes(`/${CV_ASSET_PADEN.logo}`),
     ]);
     return {
-      fonts: regular && semibold && bold ? { regular, semibold, bold } : null,
+      fonts:
+        huisstijl ?? (regular && semibold && bold ? { regular, semibold, bold, kop: null } : null),
       logo: logo ? { bytes: logo, ext: ".png" } : null,
     };
   })().catch(() => GEEN_CV_ASSETS);

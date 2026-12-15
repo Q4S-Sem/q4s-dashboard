@@ -619,10 +619,18 @@ input[type="number"] {
 /* ---------------------------------------------------------------------------
    Het A4-vel in de CV-editor (/cv-opmaak/[id]).
 
-   Inter, uit exact dezelfde bestanden die de PDF insluit (zie cv-fonts.ts).
-   Stond het vel in Manrope, dan breken de regels anders af dan op papier en is
-   "wat je ziet is de PDF" meteen een loze belofte. Kerning en ligaturen gaan
-   uit, want pdf-lib past die ook niet toe — zo lopen de regellengtes gelijk op.
+   Dezelfde letters als de PDF (zie cv-fonts.ts): lopende tekst in Segoe UI,
+   koppen in Bahnschrift 600 (.cv-kop). Stond het vel in een ander font, dan
+   breken de regels anders af dan op papier en is "wat je ziet is de PDF" meteen
+   een loze belofte. Kerning en ligaturen gaan uit, want pdf-lib past die ook
+   niet toe — zo lopen de regellengtes gelijk op.
+
+   GEEN @font-face VOOR DE HUISSTIJLFONTS. Bahnschrift en Segoe UI zijn van
+   Microsoft en deze repo is openbaar: de .ttf's staan dus niet in `public/` en
+   worden hier niet geladen, maar van het systeem gepakt (op de werkplekken van
+   Q4S is dat Windows, dus staan ze er). Inter blijft als @font-face staan en is
+   de terugval — precies dezelfde terugval die de PDF-kant maakt, zodat scherm en
+   papier ook op een machine zónder de huisstijlfonts gelijk oplopen.
    --------------------------------------------------------------------------- */
 @font-face {
   font-family: "Q4S CV";
@@ -644,12 +652,21 @@ input[type="number"] {
 }
 
 .cv-vel {
-  font-family: "Q4S CV", var(--font-sans);
+  font-family: "Segoe UI", "Q4S CV", var(--font-sans);
   font-kerning: none;
   font-variant-ligatures: none;
   font-feature-settings:
     "kern" 0,
     "liga" 0;
+}
+
+/* De koppen op het vel: naam, sectielabels, contactnaam, functietitel,
+   certificaatnaam, functietitel in de werkervaring. `font-stretch: normal` houdt
+   de smalle snedes van Bahnschrift eruit — die horen bij het beeldmerk, niet bij
+   de tekst. */
+.cv-vel .cv-kop {
+  font-family: Bahnschrift, "Segoe UI", "Q4S CV", var(--font-sans);
+  font-stretch: normal;
 }
 
 /* Tekst op het vel waar je in kunt typen. In rust onzichtbaar (het vel moet

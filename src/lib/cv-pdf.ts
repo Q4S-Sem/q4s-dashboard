@@ -1,4 +1,15 @@
-import { PDFDocument, rgb, type PDFFont, type PDFPage } from "pdf-lib";
+import {
+  PDFDocument,
+  TextRenderingMode,
+  popGraphicsState,
+  pushGraphicsState,
+  rgb,
+  setLineWidth,
+  setStrokingColor,
+  setTextRenderingMode,
+  type PDFFont,
+  type PDFPage,
+} from "pdf-lib";
 import { embedCvFonts } from "./cv-fonts";
 import { sanitizePdfText, truncateText, wrapText } from "./pdf-text";
 import { DEFAULT_ACCENT } from "./doc-style";
@@ -43,6 +54,15 @@ import type { CvDoc } from "./cv-doc";
  * 5. DE PAGINA WORDT ACTIEF GEVULD. Twee meetronden vooraf (zie onderaan)
  *    bepalen of het ritme aangehaald moet worden om een pagina te winnen, of
  *    juist opgerekt om te voorkomen dat een mager CV als een half formulier oogt.
+ *
+ * TYPOGRAFIE (eigenaar akkoord 2026-12-13, `tmp/cv-bahnschrift.html`): koppen in
+ * Bahnschrift (`fonts.kop` op gewicht 600; de functietitel en de certificaatnaam
+ * een tandje zwaarder — zie `aangezet()`), lopende tekst in Segoe UI. De letterspatiëring
+ * van de kapitaaltjes ging daarbij omlaag naar 0,14 em — Bahnschrift staat al
+ * ruim, en met de oude 0,19 vielen de labels uit elkaar. Alleen de letters zijn
+ * veranderd: maten, kleuren en indeling staan nog precies zo als in
+ * `mockups/cv-opmaak.html`. Staan de huisstijlfonts niet op de machine, dan
+ * rolt alles in Inter uit zoals voorheen (zie cv-fonts.ts).
  */
 
 // A4, gelijk aan de andere PDF's in dit project.
@@ -96,6 +116,14 @@ const JOB_GAP = 10;
 
 /** Rechterkolom voor certificaat-geldigheid ("geldig t/m 2027" past er net in). */
 const YEAR_W = 86;
+
+/**
+ * Letterspatiëring van de kapitaaltjes, in em. Eén waarde voor álle labels sinds
+ * de huisstijl (2026-12-13): Bahnschrift staat van zichzelf al ruim.
+ */
+const TRACK = 0.14;
+/** De vervolgkop op pagina 2 mag losser: hij is een oriëntatiepunt, geen kop. */
+const TRACK_KOP2 = 0.17;
 
 const TYPE = {
   label: 7.25,
@@ -172,6 +200,12 @@ export async function renderCvPdf(
   pdf.setCreator(doc.companyName);
   pdf.setSubject(doc.headline || "CV");
 
+  // Hoe zwaar de koppen worden aangezet (zie `aangezet()` hieronder). Twee
+  // waarden, net als in de mockup: de functietitel en de certificaatnaam staan
+  // een tandje zwaarder dan de rest van de koppen.
+  const KOP = fonts.kopAanzet;
+  const KOP_ZWAAR = fonts.kopZwaarAanzet;
+
   const logoImg = opties.showLogo === false ? null : await embedLogo(pdf, assets.logo);
   // Een pasfoto op een geanonimiseerd CV maakt het anonimiseren zinloos.
   const photoImg =
@@ -197,6 +231,35 @@ export async function renderCvPdf(
 
   // ---- teken-helpers (no-op in de meetronde) --------------------------------
 
+  /**
+   * Zwaarder tekenen dan in het lettertypebestand zit: de letters worden ook met
+   * een haarlijn in dezelfde kleur omrand, en worden daarmee precies zo veel
+   * dikker als die lijn breed is. Zo komen de koppen op het huisstijlgewicht
+   * zonder dat er een tweede Bahnschrift-bestand bestaat — zie `AANZET` in
+   * cv-fonts.ts voor de maat en de reden.
+   *
+   * `aanzet` 0 (de hele terugval-kant, en alle lopende tekst) tekent gewoon.
+   */
+  const aangezet = (
+    aanzet: number,
+    size: number,
+    color: ReturnType<typeof rgb>,
+    teken: () => void,
+  ) => {
+    if (!aanzet || !page) {
+      teken();
+      return;
+    }
+    page.pushOperators(
+      pushGraphicsState(),
+      setStrokingColor(color),
+      setLineWidth(size * aanzet),
+      setTextRenderingMode(TextRenderingMode.FillAndOutline),
+    );
+    teken();
+    page.pushOperators(popGraphicsState());
+  };
+
   const text = (
     s: string,
     x: number,
@@ -204,11 +267,12 @@ export async function renderCvPdf(
     size: number,
     f: PDFFont = fonts.regular,
     color = INK,
+    aanzet = 0,
   ) => {
     if (pass.dry || !page) return;
     const t = sanitizePdfText(s, uni);
     if (!t) return;
-    page.drawText(t, { x, y: yy, size, font: f, color });
+    aangezet(aanzet, size, color, () => page!.drawText(t, { x, y: yy, size, font: f, color }));
   };
 
   const textR = (
@@ -218,11 +282,13 @@ export async function renderCvPdf(
     size: number,
     f: PDFFont = fonts.regular,
     color = INK,
+    aanzet = 0,
   ) => {
     if (pass.dry || !page) return;
     const t = sanitizePdfText(s, uni);
     if (!t) return;
-    page.drawText(t, { x: xRight - f.widthOfTextAtSize(t, size), y: yy, size, font: f, color });
+    const x = xRight - f.widthOfTextAtSize(t, size);
+    aangezet(aanzet, size, color, () => page!.drawText(t, { x, y: yy, size, font: f, color }));
   };
 
   /**
@@ -238,14 +304,17 @@ export async function renderCvPdf(
     f: PDFFont,
     color: ReturnType<typeof rgb>,
     tracking: number,
+    aanzet = 0,
   ) => {
     if (pass.dry || !page) return;
     const t = sanitizePdfText(s, uni);
-    let cx = x;
-    for (const ch of t) {
-      page.drawText(ch, { x: cx, y: yy, size, font: f, color });
-      cx += f.widthOfTextAtSize(ch, size) + tracking;
-    }
+    aangezet(aanzet, size, color, () => {
+      let cx = x;
+      for (const ch of t) {
+        page!.drawText(ch, { x: cx, y: yy, size, font: f, color });
+        cx += f.widthOfTextAtSize(ch, size) + tracking;
+      }
+    });
   };
 
   const line = (x1: number, yy: number, x2: number, thickness: number, color = LINE) => {
@@ -287,15 +356,15 @@ export async function renderCvPdf(
     drawLogo(RIGHT, ty, LOGO_H);
 
     ty -= TYPE.label;
-    textTracked("KANDIDAATPROFIEL", M, ty, TYPE.label, fonts.bold, INK, TYPE.label * 0.19);
+    textTracked("KANDIDAATPROFIEL", M, ty, TYPE.label, fonts.kop, INK, TYPE.label * TRACK, KOP);
 
     ty -= 17 + TYPE.name * 0.74;
     const naamW = RIGHT - M - (LOGO_H * 1.4 + 24);
-    text(truncateText(doc.displayName, fonts.bold, TYPE.name, naamW, uni), M, ty, TYPE.name, fonts.bold, INK);
+    text(truncateText(doc.displayName, fonts.kop, TYPE.name, naamW, uni), M, ty, TYPE.name, fonts.kop, INK, KOP);
 
     if (doc.headline) {
       ty -= 5 + TYPE.headline * 0.74;
-      text(truncateText(doc.headline, fonts.bold, TYPE.headline, RIGHT - M, uni), M, ty, TYPE.headline, fonts.bold, INK2);
+      text(truncateText(doc.headline, fonts.kop, TYPE.headline, RIGHT - M, uni), M, ty, TYPE.headline, fonts.kop, INK2, KOP_ZWAAR);
     }
     if (doc.metaLine) {
       ty -= 5 + TYPE.meta * 0.74;
@@ -315,13 +384,14 @@ export async function renderCvPdf(
     drawLogo(RIGHT, H - M, LOGO2_H);
     const ty = H - M - 12;
     textTracked(
-      truncateText(`KANDIDAATPROFIEL · ${doc.displayName}`, fonts.bold, TYPE.label, 330, uni).toUpperCase(),
+      truncateText(`KANDIDAATPROFIEL · ${doc.displayName}`, fonts.kop, TYPE.label, 330, uni).toUpperCase(),
       M,
       ty,
       TYPE.label,
-      fonts.bold,
+      fonts.kop,
       MUTED,
-      TYPE.label * 0.17,
+      TYPE.label * TRACK_KOP2,
+      KOP,
     );
     line(M, H - M - 22, RIGHT, 0.6, LINE);
     return ty - 28;
@@ -360,7 +430,7 @@ export async function renderCvPdf(
    *  Geeft het anker terug waar de eerste regel vanaf telt. */
   const zijKop = (titel: string, top: number): number => {
     const ky = top - TYPE.sideKop * 0.9;
-    textTracked(titel.toUpperCase(), M, ky, TYPE.sideKop, fonts.bold, MUTED, TYPE.sideKop * 0.14);
+    textTracked(titel.toUpperCase(), M, ky, TYPE.sideKop, fonts.kop, MUTED, TYPE.sideKop * TRACK, KOP);
     line(M, ky - 4.5, RIGHTSIDE, 0.6, HAIR);
     return ky - 4.5;
   };
@@ -415,9 +485,9 @@ export async function renderCvPdf(
         rect(M, top - h, SIDE_W, h, TINT);
         rect(M, top - h, 2.5, h, BRAND);
         let ky = top - 10 - TYPE.sideKop * 0.74;
-        textTracked(doc.contactLabel.toUpperCase(), M + 10, ky, TYPE.sideKop, fonts.bold, MUTED, TYPE.sideKop * 0.14);
+        textTracked(doc.contactLabel.toUpperCase(), M + 10, ky, TYPE.sideKop, fonts.kop, MUTED, TYPE.sideKop * TRACK, KOP);
         ky -= 11;
-        text(truncateText(contactNaam(doc), fonts.bold, 9.75, SIDE_W - 18, uni), M + 10, ky, 9.75, fonts.bold, INK);
+        text(truncateText(contactNaam(doc), fonts.kop, 9.75, SIDE_W - 18, uni), M + 10, ky, 9.75, fonts.kop, INK, KOP);
         ky -= 10.5;
         text(contactRol(doc), M + 10, ky, 8, fonts.regular, MUTED);
         ky -= 4;
@@ -530,7 +600,7 @@ export async function renderCvPdf(
     // bijlage. Eén regel erboven zegt waar je bent.
     if (pageCount > 1 && vervolgTitel) {
       y -= TYPE.section;
-      textTracked(`${vervolgTitel.toUpperCase()} (VERVOLG)`, MAIN_X, y, TYPE.section, fonts.bold, MUTED, TYPE.section * 0.15);
+      textTracked(`${vervolgTitel.toUpperCase()} (VERVOLG)`, MAIN_X, y, TYPE.section, fonts.kop, MUTED, TYPE.section * TRACK, KOP);
       line(MAIN_X, y - 4.5, RIGHT, 0.6, LINE);
       y -= titleGap();
     }
@@ -555,7 +625,7 @@ export async function renderCvPdf(
     const headH = TYPE.section + titleGap();
     if (y - (headH + firstBlockH) < BOTTOM) newPage();
     y -= TYPE.section;
-    textTracked(title.toUpperCase(), MAIN_X, y, TYPE.section, fonts.bold, INK, TYPE.section * 0.15);
+    textTracked(title.toUpperCase(), MAIN_X, y, TYPE.section, fonts.kop, INK, TYPE.section * TRACK, KOP);
     line(MAIN_X, y - 4.5, RIGHT, 0.6, LINE);
     y -= titleGap();
   };
@@ -604,7 +674,7 @@ export async function renderCvPdf(
       ensure(rowH(c));
       if (i > 0) line(MAIN_X, y + 10, RIGHT, 0.5, HAIR);
       const nameW = c.year ? MAIN_W - YEAR_W : MAIN_W;
-      text(truncateText(c.name || "—", fonts.bold, TYPE.cert, nameW, uni), MAIN_X, y, TYPE.cert, fonts.bold, INK);
+      text(truncateText(c.name || "—", fonts.kop, TYPE.cert, nameW, uni), MAIN_X, y, TYPE.cert, fonts.kop, INK, KOP_ZWAAR);
       // Geldigheid is geen bijschrift maar de kern: een verlopen certificaat is
       // een afwijzing. Daarom in INK/bold, niet grijs weggemoffeld.
       if (c.year) textR(truncateText(c.year, fonts.bold, TYPE.period, YEAR_W - 8, uni), RIGHT, y, TYPE.period, fonts.bold, INK);
@@ -673,12 +743,13 @@ export async function renderCvPdf(
         ? fonts.bold.widthOfTextAtSize(sanitizePdfText(job.period, uni), TYPE.period) + 12
         : 0;
       text(
-        truncateText(job.role || "—", fonts.bold, TYPE.role, MAIN_W - periodW, uni),
+        truncateText(job.role || "—", fonts.kop, TYPE.role, MAIN_W - periodW, uni),
         MAIN_X,
         y,
         TYPE.role,
-        fonts.bold,
+        fonts.kop,
         INK,
+        KOP,
       );
       if (job.period) textR(job.period, RIGHT, y, TYPE.period, fonts.bold, MUTED);
       y -= 11;
