@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { BotMessageSquare, EyeOff, X, Send, ArrowRight } from "lucide-react";
-import { askAssistant, type AssistantReply, type AssistantCandidate } from "@/lib/assistant";
+import { X, ArrowUp, ArrowRight, Maximize2, Minimize2, SquarePen, Copy, Search, Mail, FileText } from "lucide-react";
+import type { AssistantReply, AssistantCandidate } from "@/lib/assistant";
 import { DISCIPLINES, labelFor } from "@/lib/domain";
 import { cn } from "@/lib/utils";
 
@@ -15,12 +15,6 @@ type Msg = {
   results?: AssistantCandidate[];
 };
 
-const SUGGESTIONS = [
-  "Ik zoek een lasser die nu beschikbaar is",
-  "Welke fitters zijn binnenkort beschikbaar?",
-  "Hoe zet ik een factuur klaar?",
-];
-
 const AVAIL_DOT: Record<string, string> = {
   BESCHIKBAAR: "bg-emerald-500",
   BINNENKORT: "bg-amber-500",
@@ -29,136 +23,83 @@ const AVAIL_DOT: Record<string, string> = {
 };
 
 
-/**
- * Globale AI-assistent (rechtsonder). Beantwoordt vragen over het dashboard en
- * brengt je met één klik naar de juiste pagina. Werkt op elke pagina.
- *
- * UIT DE WEG: de knop stond permanent over de rechteronderhoek en dekte daar
- * soms een tabelregel of een knop af. Hij is nu kleiner, staat lager in de hoek
- * en is standaard gedimd (pas bij aanwijzen volledig zichtbaar). Met het kruisje
- * ernaast zet je hem helemaal weg; wat overblijft is een klein, onopvallend
- * handvat waarmee je hem terughaalt. De functie zelf verandert niet.
- */
-/** Opent het AI-paneel (de knop rechtsboven stuurt dit event). */
 export const ASK_AI_EVENT = "q4s-ask-ai";
+const examples = [
+  [Search,"Zoek kandidaten","Welke lassers zijn nu beschikbaar?"],
+  [Mail,"Maak een e-mail","Schrijf een korte uitnodiging voor een kennismakingsgesprek."],
+  [FileText,"Schrijf een vacature","Maak een vacaturetekst voor een QA/QC-inspecteur. Vraag eerst wat je nog moet weten."],
+] as const;
 
 export function AskAi() {
-  const [open, setOpen] = useState(false);
-  const [input, setInput] = useState("");
-  const [pending, setPending] = useState(false);
-  const [messages, setMessages] = useState<Msg[]>([]);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const open = () => setOpen(true);
-    window.addEventListener(ASK_AI_EVENT, open);
-    return () => window.removeEventListener(ASK_AI_EVENT, open);
-  }, []);
+  const [mode,setMode]=useState<"closed"|"full"|"small">("closed");
+  const [input,setInput]=useState("");
+  const [pending,setPending]=useState(false);
+  const [messages,setMessages]=useState<Msg[]>([]);
+  const [copied,setCopied]=useState<number|null>(null);
+  const dialog=useRef<HTMLDialogElement>(null);
+  const field=useRef<HTMLTextAreaElement>(null);
+  const scroll=useRef<HTMLDivElement>(null);
+  const full=mode==="full";
+  useEffect(()=>{
+    const open=()=>setMode("full");
+    window.addEventListener(ASK_AI_EVENT,open);
+    return ()=>window.removeEventListener(ASK_AI_EVENT,open);
+  },[]);
+  useEffect(()=>{
+    const el=dialog.current!;
+    if (mode==="closed") return;
+    if (mode==="full") el.showModal(); else el.show();
+    field.current?.focus({preventScroll:true});
+    return ()=>el.close();
+  },[mode]);
+  useEffect(()=>{
+    if(scroll.current) scroll.current.scrollTop=scroll.current.scrollHeight;
+  },[messages,pending,mode]);
 
-  useEffect(() => {
-    scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: "smooth" });
-  }, [messages, pending]);
-
-  // Openen via de AI-knop rechtsboven in de bovenbalk (app-shell).
-  async function ask(question: string) {
-    const q = question.trim();
-    if (!q || pending) return;
-    setInput("");
-    setMessages((m) => [...m, { role: "user", text: q }]);
-    setPending(true);
+  async function ask() {
+    const question=input.trim();
+    if (!question || pending) return;
+    const history=messages.slice(-8).map(({role,text})=>({role,text:text.slice(0,4000)}));
+    setInput("");setPending(true);
+    setMessages(m=>[...m,{role:"user",text:question}]);
     try {
-      const reply: AssistantReply = await askAssistant(q);
-      setMessages((m) => [
-        ...m,
-        {
-          role: "assistant",
-          text: reply.answer,
-          route: reply.route,
-          routeLabel: reply.routeLabel,
-          results: reply.results,
-        },
-      ]);
-    } catch {
-      setMessages((m) => [
-        ...m,
-        { role: "assistant", text: "Er ging iets mis. Probeer het later opnieuw." },
-      ]);
-    } finally {
-      setPending(false);
-    }
+      const res=await fetch("/api/assistent",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({question,ai:true,history}),redirect:"error"});
+      if (!res.ok) throw new Error(String(res.status));
+      const reply:AssistantReply=await res.json();
+      setMessages(m=>[...m,{role:"assistant",text:reply.answer,route:reply.route,routeLabel:reply.routeLabel,results:reply.results}]);
+    } catch (err) {
+      setInput(v=>v || question);
+      setMessages(m=>[...m,{role:"assistant",text:err instanceof Error && err.message==="401" ? "Je sessie is verlopen. Log opnieuw in." : "Geen antwoord ontvangen. Probeer het opnieuw."}]);
+    } finally {setPending(false);}
   }
-
-  return (
-    <div className="no-print">
-      {/* Chatpaneel */}
-      {open && (
-        <div className="fixed bottom-3 right-3 z-40 flex h-[32rem] w-[22rem] max-w-[calc(100vw-1.5rem)] flex-col overflow-hidden rounded-md border border-ink-200 bg-white shadow-[0_24px_60px_-24px_rgb(0_0_0/0.45)]">
-          <div className="flex items-center justify-between border-b border-ink-200 bg-ink-50/60 px-4 py-3">
-            <span className="inline-flex items-center gap-2 font-semibold text-ink-900">
-              <span className="flex h-6 w-6 items-center justify-center rounded-sm bg-brand-600 text-white">
-                <BotMessageSquare className="h-3.5 w-3.5" />
-              </span>
-              Ask AI
-            </span>
-            <span className="flex items-center gap-0.5">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Ask AI sluiten"
-                title="Sluiten"
-                className="rounded-sm p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-900"
-              >
-                <EyeOff className="h-4 w-4" />
-              </button>
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                aria-label="Sluiten"
-                className="rounded-sm p-1.5 text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-900"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </span>
-          </div>
-
-          <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto px-4 py-4">
-            {messages.length === 0 && (
-              <div className="space-y-3">
-                <p className="text-sm text-ink-500">
-                  Stel een vraag of zoek kandidaten — bijv. “ik zoek een lasser die nu beschikbaar is”. Ik doorzoek de database of breng je naar de juiste pagina.
-                </p>
-                <div className="flex flex-col gap-1.5">
-                  {SUGGESTIONS.map((s) => (
-                    <button
-                      key={s}
-                      type="button"
-                      onClick={() => ask(s)}
-                      className="rounded-sm border border-ink-100 px-3 py-2 text-left text-sm text-ink-600 transition-colors hover:border-ink-900 hover:bg-ink-50 hover:text-ink-900"
-                    >
-                      {s}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {messages.map((m, i) => (
-              <div key={i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-                <div
-                  className={
-                    m.role === "user"
-                      ? "max-w-[85%] rounded-sm bg-brand-600 px-3 py-2 text-sm text-white"
-                      : "max-w-[85%] space-y-2 rounded-sm bg-ink-100 px-3 py-2 text-sm text-ink-800"
-                  }
-                >
-                  <p className="whitespace-pre-wrap">{m.text}</p>
+  return <dialog ref={dialog} aria-label="Q4S Assistent" onCancel={ev=>{ev.preventDefault();setMode("small");}}
+    onKeyDown={ev=>{if(!full && ev.key==="Escape") setMode("closed");}}
+    className={cn("no-print fixed m-0 max-h-none max-w-none flex-col overflow-hidden bg-white text-ink-900 open:flex",
+      full ? "inset-0 h-dvh w-full" : "inset-auto right-2 bottom-2 z-50 h-[min(38rem,85dvh)] w-[min(26rem,calc(100vw-1rem))] rounded-2xl border border-ink-200 shadow-xl")}>
+    <header className="flex shrink-0 items-center gap-1 border-b border-ink-100 p-3 sm:px-5 [&_button]:rounded-xl [&_button]:p-2 hover:[&_button]:bg-ink-100">
+      <img src="/logo/cv/q4s-logo.png" alt="Q4S Project Partners" width={900} height={652} className="mr-auto h-10 w-auto" />
+      <button title="Nieuw gesprek" aria-label="Nieuw gesprek" disabled={pending} onClick={()=>{setMessages([]);setCopied(null);setInput("");field.current?.focus();}}><SquarePen size={18}/></button>
+      <button aria-label={full?"Verkleinen":"Vergroten"} title={full?"Verkleinen":"Vergroten"} onClick={()=>setMode(full?"small":"full")}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button>
+      <button aria-label="Sluiten" title="Sluiten" onClick={()=>setMode("closed")}><X size={19}/></button>
+    </header>
+    <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">
+      {!messages.length ? <div className="mx-auto flex min-h-full max-w-3xl flex-col justify-center py-6">
+        <h2 className={cn("font-semibold tracking-tight",full?"text-3xl sm:text-4xl":"text-xl")}>Waar kan ik mee helpen?</h2>
+        <div className={cn("mt-5 grid gap-2",full && "sm:grid-cols-3")}>
+          {examples.map(([Icon,title,text])=><button key={title} onClick={()=>{setInput(text);field.current?.focus();}}
+            className="flex items-center gap-3 rounded-2xl border border-ink-200 p-4 text-left text-sm font-medium hover:border-brand-300 hover:bg-brand-50"><Icon size={18} className="shrink-0 text-brand-600"/>{title}</button>)}
+        </div>
+      </div> : <div role="log" className="mx-auto max-w-3xl space-y-6 py-6 text-[15px] leading-7 [overflow-wrap:anywhere]">
+        {messages.map((m,i)=><div key={i} className={m.role==="user"?"ml-auto w-fit max-w-[88%] rounded-2xl bg-ink-100 px-4 py-2.5":"space-y-3"}>
+          <p className="whitespace-pre-wrap">{m.text}</p>
                   {m.role === "assistant" && m.results && m.results.length > 0 && (
                     <div className="space-y-1.5">
                       {m.results.map((r) => (
                         <Link
                           key={r.id}
                           href={`/kandidaten/${r.id}`}
-                          onClick={() => setOpen(false)}
-                          className="block rounded-sm border border-ink-200 bg-white px-2.5 py-1.5 transition-colors hover:border-brand-300 hover:bg-brand-50"
+                          onClick={() => setMode("closed")}
+                          className="block rounded-xl border border-ink-200 bg-white px-2.5 py-1.5 transition-colors hover:border-brand-300 hover:bg-brand-50"
                         >
                           <div className="flex items-center gap-2">
                             <span
@@ -183,51 +124,31 @@ export function AskAi() {
                   {m.role === "assistant" && m.route && (
                     <Link
                       href={m.route}
-                      onClick={() => setOpen(false)}
-                      className="inline-flex items-center gap-1.5 rounded-sm bg-ink-900 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-600"
+                      onClick={() => setMode("closed")}
+                      className="inline-flex items-center gap-1.5 rounded-xl bg-ink-900 px-2.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-brand-600"
                     >
                       {m.routeLabel ?? "Ga naar pagina"}
                       <ArrowRight className="h-3.5 w-3.5" />
                     </Link>
                   )}
-                </div>
-              </div>
-            ))}
-
-            {pending && (
-              <div className="flex justify-start">
-                <div className="rounded-sm bg-ink-100 px-3 py-2 text-sm text-ink-400">
-                  Aan het denken…
-                </div>
-              </div>
-            )}
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              ask(input);
-            }}
-            className="flex items-center gap-2 border-t border-ink-200 bg-ink-50/60 p-3"
-          >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Stel een vraag…"
-              aria-label="Bericht aan Ask AI"
-              className="min-w-0 flex-1 rounded-sm border border-ink-200 bg-white px-3 py-2 text-sm text-ink-900 placeholder:text-ink-300 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-500/25"
-            />
-            <button
-              type="submit"
-              disabled={pending || !input.trim()}
-              aria-label="Versturen"
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-sm bg-brand-600 text-white transition-colors hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-40"
-            >
-              <Send className="h-4 w-4" />
-            </button>
-          </form>
-        </div>
-      )}
+          {m.role==="assistant" && <button className="flex items-center gap-1.5 text-xs text-ink-500 hover:text-ink-900" onClick={async()=>{
+            try {await navigator.clipboard.writeText(m.text);setCopied(i);} catch {setCopied(-1);}
+          }}><Copy size={14}/>{copied===i?"Gekopieerd":copied===-1?"Selecteer de tekst om te kopiëren":"Kopiëren"}</button>}
+        </div>)}
+        {pending && <p role="status" className="text-sm text-ink-500">Antwoord maken…</p>}
+      </div>}
     </div>
-  );
+    <form data-no-guard data-no-persist className="mx-auto w-full max-w-[50rem] shrink-0 p-3 sm:p-4" onSubmit={ev=>{ev.preventDefault();ask();}}>
+      <div className="rounded-2xl border border-ink-200 bg-white p-3 shadow-sm focus-within:border-brand-400">
+        <textarea ref={field} rows={2} maxLength={4000} value={input} onChange={ev=>setInput(ev.target.value)} aria-label="Bericht aan Q4S Assistent"
+          placeholder="Stel een vraag of beschrijf wat je wilt maken…"
+          className="block max-h-[24dvh] w-full resize-none bg-transparent px-1 text-base outline-none [field-sizing:content]"
+          onKeyDown={ev=>{if(ev.key==="Enter" && !ev.shiftKey && !ev.nativeEvent.isComposing){ev.preventDefault();ask();}}}/>
+        <div className="mt-2 flex justify-end">
+          <button aria-label="Versturen" disabled={pending || !input.trim()} className="rounded-xl bg-brand-600 p-2.5 text-white disabled:opacity-30"><ArrowUp size={19}/></button>
+        </div>
+      </div>
+      <p className="mt-2 text-center text-xs text-ink-500">AI gebruikt je vraag, recente chat en toegestane tellingen. Controleer concepten vóór gebruik.</p>
+    </form>
+  </dialog>;
 }
