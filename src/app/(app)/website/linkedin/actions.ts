@@ -13,12 +13,16 @@ export async function markeerGepost(vacancyId: string, content: string) {
     data: { title: v.title, platform: "LINKEDIN", status: "PUBLISHED", publishedAt: new Date(), vacancyId, content },
   });
   revalidatePath("/website/linkedin");
-  revalidatePath("/online");
+  // "/online" plus de dossiers eronder: het tabblad Social van de vacature toont
+  // hetzelfde vinkje en bleef anders op de oude stand staan.
+  revalidatePath("/online", "layout");
 }
 
 /** Per ongeluk op Gepost gedrukt: terug naar de lijst. */
 export async function zetTerug(vacancyId: string) {
   await db.socialPost.deleteMany({ where: { vacancyId, platform: "LINKEDIN", status: "PUBLISHED" } });
   revalidatePath("/website/linkedin");
-  revalidatePath("/online");
+  // "/online" plus de dossiers eronder: het tabblad Social van de vacature toont
+  // hetzelfde vinkje en bleef anders op de oude stand staan.
+  revalidatePath("/online", "layout");
 }

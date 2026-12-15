@@ -17,7 +17,9 @@ import { Card } from "@/components/ui/card";
 import { StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Sectie } from "@/components/ui/lijst";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { Actie } from "@/app/(app)/facturatie/TestBron";
+import { pauseVacancy, publishVacancy, resumeVacancy } from "@/app/(app)/vacatures/actions";
 import { VACANCY_STATUSES } from "@/lib/domain";
 import { publicVacancyUrl } from "@/lib/public-site";
 import { websiteFase } from "@/lib/online-flow";
@@ -27,8 +29,8 @@ import { getVacatureDossier } from "../data";
 
 // ---------------------------------------------------------------------------
 // Tabblad 3 van 4 — WEBSITE: zo komt de vacature op q4s.nl te staan, en wat de
-// pagina doet (weergaven, sollicitaties). Online zetten en offline halen zijn
-// `NogNiet`: v2 is alleen-lezen. Het echte schakelen zit op de pagina Website.
+// pagina doet (weergaven, sollicitaties). Online zetten en offline halen doen
+// hier hetzelfde als op de pagina Website: PAUSED ⇄ PUBLISHED, met bevestiging.
 // ---------------------------------------------------------------------------
 
 export const dynamic = "force-dynamic";
@@ -102,20 +104,47 @@ export default async function VacatureWebsitePage({ params }: { params: Promise<
           <Link href={`/vacatures/${d.vacatureId}`} className={buttonVariants({ variant: "outline", size: "sm" })}>
             Tekst bewerken
           </Link>
+          {/* Zelfde schakelaar als op de pagina Website (status PAUSED ⇄ PUBLISHED):
+              de tekst blijft altijd staan, alleen de zichtbaarheid op q4s.nl wijzigt. */}
           {online ? (
-            <NogNiet title="Offline halen kan bij de livegang (v2 is alleen-lezen). Op de pagina Website kan het wel.">
+            <ConfirmSubmit
+              action={pauseVacancy}
+              id={d.vacatureId}
+              hidden={{ terug: `/online/vacatures/${d.id}/website` }}
+              trigger="button"
+              variant="outline"
+              size="sm"
+              confirmVariant="danger"
+              confirmLabel="Offline halen"
+              icon={<Globe />}
+              message={`“${t.functie || d.functie}” offline halen?`}
+              description="De vacature verdwijnt direct van q4s.nl. De tekst blijft bewaard en je kunt hem altijd weer online zetten."
+            >
               Offline halen
-            </NogNiet>
-          ) : (
-            <NogNiet
-              title={
-                gevuld < 3
-                  ? "Vul eerst de drie secties; online zetten kan daarna bij de livegang (v2 is alleen-lezen)."
-                  : "Online zetten kan bij de livegang (v2 is alleen-lezen). Op de pagina Website kan het wel."
-              }
+            </ConfirmSubmit>
+          ) : gevuld < 3 ? (
+            <Actie
+              href={null}
+              title={`Vul eerst de drie secties (nu ${gevuld} van de 3) — met een halve tekst hoort hij niet op q4s.nl.`}
             >
               <Globe className="h-4 w-4" /> Online zetten
-            </NogNiet>
+            </Actie>
+          ) : (
+            <ConfirmSubmit
+              action={d.websiteStatus === "PAUSED" ? resumeVacancy : publishVacancy}
+              id={d.vacatureId}
+              hidden={{ terug: `/online/vacatures/${d.id}/website` }}
+              trigger="button"
+              variant="primary"
+              size="sm"
+              confirmVariant="success"
+              confirmLabel="Op de website zetten"
+              icon={<Globe />}
+              message={`“${t.functie || d.functie}” nu online zetten op q4s.nl?`}
+              description="De vacature is daarna direct zichtbaar voor kandidaten. Je kunt hem altijd weer offline halen."
+            >
+              <Globe className="h-4 w-4" /> Online zetten
+            </ConfirmSubmit>
           )}
         </div>
       </div>

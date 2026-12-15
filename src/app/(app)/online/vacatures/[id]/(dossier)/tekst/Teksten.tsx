@@ -6,8 +6,10 @@ import { ArrowRight, Megaphone, MessageSquare, PencilLine, Save, Sparkles } from
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/field";
 import { buttonVariants } from "@/components/ui/button";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { KopieerKnop } from "@/components/ui/kopieer-knop";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { Actie, Melding } from "@/app/(app)/facturatie/TestBron";
+import { saveLinkedinPost } from "@/app/(app)/vacatures/actions";
 import { cn } from "@/lib/utils";
 import { TEKST_SECTIES } from "@/lib/online-flow";
 import {
@@ -38,8 +40,9 @@ import {
 //             kopieer; de eerste reactie met de links staat eronder.
 //  Instagram / TikTok — in beeld, nog niet te gebruiken.
 //
-// Genereren gebeurt hier in de browser uit de vacature zelf: er wordt niets
-// opgeslagen. Opslaan is `NogNiet` (v2 is alleen-lezen).
+// Genereren gebeurt in de browser uit de vacature zelf; pas "Opslaan" legt de
+// post bij de vacature vast (`saveLinkedinPost`), zodat de studio en het tabblad
+// Social met dezelfde tekst werken.
 // ---------------------------------------------------------------------------
 
 const KAART = "flex flex-col overflow-hidden";
@@ -50,17 +53,26 @@ export function Teksten({
   tekst,
   bedrijf,
   vacatureId,
+  dossierId,
   gepubliceerd,
   klaargezet,
+  bewaard,
+  fout,
 }: {
   /** Waarmee gewerkt wordt: de website-tekst, aangevuld met de vacature zelf. */
   tekst: VacatureTekst;
   bedrijf: string;
   vacatureId: string | null;
+  /** De id waarmee dit dossier open staat — waar "Opslaan" naar terugkeert. */
+  dossierId: string;
   /** Staat de vacature online? Dan kent de LinkedIn-studio hem ook. */
   gepubliceerd: boolean;
   /** De eerder klaargezette LinkedIn-tekst op de vacature, als die er is. */
   klaargezet: string | null;
+  /** Net terug van "Opslaan" (?bewaard=1). */
+  bewaard?: boolean;
+  /** Ging het opslaan mis (?fout=…), dan staat hier wat er aan de hand is. */
+  fout?: string | null;
 }) {
   const secties = websiteSecties(tekst);
   const mist = missendeSecties(tekst);
@@ -84,6 +96,13 @@ export function Teksten({
 
   return (
     <div className="space-y-4">
+      {fout ? (
+        <Melding toon="rood">{fout}</Melding>
+      ) : bewaard ? (
+        <Melding toon="groen">
+          De post staat nu bij de vacature — de LinkedIn-studio en het tabblad Social werken met deze tekst.
+        </Melding>
+      ) : null}
       <div className="grid items-start gap-4 2xl:grid-cols-2">
         {/* Website — de lange tekst */}
         <Card className={KAART}>
@@ -99,9 +118,14 @@ export function Teksten({
                   <Sparkles className="h-4 w-4" /> Uitschrijven
                 </Link>
               ) : (
-                <NogNiet title="De website-tekst ontstaat zodra de vacature als concept op de website staat (Website → Concept).">
+                // Geen schrijfblokkade maar een volgorde: zonder website-vacature is
+                // er geen tekst om uit te schrijven. Zie het tabblad Website.
+                <Actie
+                  href={null}
+                  title="De website-tekst ontstaat zodra de vacature als concept op de website staat (Website → Concept)."
+                >
                   <Sparkles className="h-4 w-4" /> Uitschrijven
-                </NogNiet>
+                </Actie>
               )}
             </div>
           </div>
@@ -144,9 +168,25 @@ export function Teksten({
             </h2>
             <div className="ml-auto flex items-center gap-2">
               <KopieerKnop text={post} label="Kopieer post" />
-              <NogNiet title="De post bij de vacature bewaren kan bij de livegang (v2 is alleen-lezen).">
-                <Save className="h-4 w-4" /> Opslaan
-              </NogNiet>
+              {vacatureId ? (
+                // De post zoals hij nu in het veld staat, bij de vacature bewaren —
+                // onderaan verschijnt hij daarna onder "Al klaargezet".
+                <form action={saveLinkedinPost}>
+                  <input type="hidden" name="id" value={vacatureId} />
+                  <input type="hidden" name="post" value={post} />
+                  <input type="hidden" name="terug" value={`/online/vacatures/${dossierId}/tekst`} />
+                  <SubmitButton variant="outline" size="sm" pendingLabel="Bewaren…">
+                    <Save className="h-4 w-4" /> Opslaan
+                  </SubmitButton>
+                </form>
+              ) : (
+                <Actie
+                  href={null}
+                  title="Bewaren kan zodra de vacature als website-vacature bestaat (Website → Concept) — de post hangt aan die vacature."
+                >
+                  <Save className="h-4 w-4" /> Opslaan
+                </Actie>
+              )}
             </div>
           </div>
 

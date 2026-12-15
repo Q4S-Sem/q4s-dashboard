@@ -24,7 +24,8 @@ import {
 import { buttonVariants } from "@/components/ui/button";
 import { DossierTabs } from "@/components/dossier-tabs";
 import { Eigenschap, Initiaal, Pil } from "@/components/ui/lijst";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { ConfirmSubmit } from "@/components/confirm-submit";
+import { deleteVacancy } from "@/app/(app)/vacatures/actions";
 import { publicVacancyUrl } from "@/lib/public-site";
 import { formatDate } from "@/lib/utils";
 import { STAND_LABEL, STAPPEN, STAP_LABEL, standen, type Stand } from "@/lib/online-flow";
@@ -178,14 +179,36 @@ export default async function VacatureDossierLayout({
                         <PencilLine className="h-4 w-4 text-ink-400" /> Website-tekst uitwerken
                       </Link>
                     )}
+                    {/* Verwijderen gaat over de website-vacature; een vacature-deal
+                        zonder website-vacature hoort in CRM thuis en wordt daar
+                        weggegooid, met de pipeline erbij. */}
                     <div className="px-1 pt-1">
-                      <NogNiet
-                        title="Een vacature verwijderen kan bij de livegang (v2 is alleen-lezen)."
-                        variant="ghost"
-                        volledig
-                      >
-                        <Trash2 className="h-4 w-4" /> Verwijderen
-                      </NogNiet>
+                      {d.vacatureId ? (
+                        <ConfirmSubmit
+                          action={deleteVacancy}
+                          id={d.vacatureId}
+                          message={`Website-vacature “${d.functie}” verwijderen?`}
+                          description={
+                            d.dealId
+                              ? "De vacature verdwijnt van q4s.nl en uit de lijst. De vacature-deal in CRM blijft staan."
+                              : "De vacature verdwijnt van q4s.nl en uit de lijst."
+                          }
+                          trigger="button"
+                          variant="ghost"
+                          confirmVariant="danger"
+                          size="sm"
+                        >
+                          <Trash2 className="h-4 w-4" /> Verwijderen
+                        </ConfirmSubmit>
+                      ) : (
+                        <Link
+                          href={`/crm/deals/${d.dealId}`}
+                          title="Deze vacature is een deal in CRM; daar gooi je hem weg."
+                          className={buttonVariants({ variant: "ghost", size: "sm", className: "w-full" })}
+                        >
+                          <Trash2 className="h-4 w-4" /> Verwijderen in CRM
+                        </Link>
+                      )}
                     </div>
                   </div>
                 </details>

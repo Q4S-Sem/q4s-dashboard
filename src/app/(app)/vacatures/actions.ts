@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
 import { parseForm, type FormState } from "@/lib/form";
 import { disciplineValueOf } from "@/lib/domain";
+import { dossierTerug } from "@/lib/online-flow";
 import { aiImproveVacancy, aiFilterVacancy } from "@/lib/recruitment";
 import { rematchVacancy } from "@/lib/matching";
 import { aiRefineMatches } from "@/lib/msp";
@@ -55,7 +56,9 @@ function backTo(formData: FormData, id: string): string {
   const from = formData.get("from");
   if (from === "website") return "/website";
   if (from === "list") return "/vacatures";
-  return `/vacatures/${id}`;
+  // Vanuit het vacature-dossier: terug naar het tabblad waar je stond (zie
+  // dossierTerug voor waarom dat pad wordt afgegrensd).
+  return dossierTerug(formData.get("terug"), `/vacatures/${id}`);
 }
 
 /** Make a URL-safe slug from a title with a short random suffix. */
@@ -197,6 +200,30 @@ export async function saveVacancyContent(formData: FormData) {
   // daar zelf met de LinkedIn-knop. Alleen opslaan → terug naar de vacature.
   if (publish) redirect("/website?tab=online");
   redirect(`/vacatures/${id}?saved=1`);
+}
+
+/**
+ * De LinkedIn-post bij de vacature bewaren (tabblad Tekst van het dossier).
+ *
+ * Eigen actie en niet `updateVacancy`: die valideert het hele VacancySchema en
+ * schrijft alle velden weg, dus een formulier met alleen de post erin zou de
+ * rest van de vacature leegmaken. Hier gaat één kolom om.
+ */
+export async function saveLinkedinPost(formData: FormData) {
+  const id = String(formData.get("id") ?? "");
+  if (!id) return;
+  const post = String(formData.get("post") ?? "").trim();
+
+  const bestaat = await db.vacancy.findUnique({ where: { id }, select: { id: true } });
+  if (!bestaat) redirect(`${backTo(formData, id)}?fout=weg`);
+
+  await db.vacancy.update({ where: { id }, data: { linkedinPost: post || null } });
+
+  revalidatePath("/vacatures");
+  revalidatePath(`/vacatures/${id}`);
+  revalidatePath("/website/linkedin");
+  revalidatePath("/online", "layout");
+  redirect(`${backTo(formData, id)}?bewaard=1`);
 }
 
 /** AI: judge whether this vacancy fits the Q4S niche (sets relevance). */

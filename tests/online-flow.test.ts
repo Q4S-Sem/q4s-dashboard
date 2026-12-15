@@ -14,6 +14,7 @@ import {
   wachtStap,
   websiteFase,
   zoekVelden,
+  dossierTerug,
   type OnlineRij,
 } from "../src/lib/online-flow";
 
@@ -174,4 +175,35 @@ test("de tegels tellen op tot het totaal en melden wat al klaar is", () => {
 
 test("de zoekbalk zoekt op functie, opdrachtgever, plaats en vakgebied", () => {
   assert.deepEqual(zoekVelden(rij()), ["NDO Inspecteur Level 2", "Tata Steel", "IJmuiden", "NDO"]);
+});
+
+// --- Terug naar het tabblad waar je stond ----------------------------------
+
+const STANDAARD = "/vacatures/v1";
+
+test("een knop in het dossier komt terug op zijn eigen tabblad", () => {
+  assert.equal(dossierTerug("/online/vacatures/d1/website", STANDAARD), "/online/vacatures/d1/website");
+  assert.equal(dossierTerug("/online/vacatures/d1/tekst", STANDAARD), "/online/vacatures/d1/tekst");
+  // Zonder `terug` (of met iets anders dan tekst) gewoon de standaard.
+  assert.equal(dossierTerug(null, STANDAARD), STANDAARD);
+  assert.equal(dossierTerug(undefined, STANDAARD), STANDAARD);
+  assert.equal(dossierTerug(new File([], "x"), STANDAARD), STANDAARD);
+});
+
+test("een meegestuurd pad komt nooit buiten het dossier uit", () => {
+  // `terug` komt uit het formulier en is dus gebruikersinvoer.
+  for (const kwaad of [
+    "https://ergens.nl",
+    // Protocol-relatief: hier leest een browser "ergens.nl" als host.
+    "//ergens.nl",
+    "/online/vacatures//ergens.nl",
+    "/online/vacatures/\\ergens.nl",
+    "/instellingen",
+    "/online/vacaturesd1/website",
+    "/online/vacatures/",
+    "",
+    " /online/vacatures/d1",
+  ]) {
+    assert.equal(dossierTerug(kwaad, STANDAARD), STANDAARD, kwaad);
+  }
 });

@@ -6,7 +6,8 @@ import { StatusBadge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Sectie } from "@/components/ui/lijst";
 import { KopieerKnop } from "@/components/ui/kopieer-knop";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
+import { Actie } from "@/app/(app)/facturatie/TestBron";
+import { GepostKnop } from "./GepostKnop";
 import { SOCIAL_PLATFORMS, SOCIAL_POST_STATUSES } from "@/lib/domain";
 import { getCompanySettings } from "@/lib/settings";
 import { cardDefaultsFromVacancy, cardToParams } from "@/lib/linkedin-card";
@@ -23,8 +24,9 @@ import { getVacatureDossier } from "../data";
 // linkedin-card/-og), dus ze zien er precies zo uit als in de LinkedIn-studio.
 // Instagram en TikTok staan als grijze kaarten in beeld.
 //
-// "Gepost" en inplannen SCHRIJVEN, dus die zijn hier `NogNiet` (v2 is
-// alleen-lezen); in de studio zit de echte knop.
+// "Gepost" vinkt af dat de post op LinkedIn staat (dezelfde `markeerGepost` als
+// de studio) — er gaat nooit iets automatisch naar LinkedIn; plaatsen doe je
+// zelf met "Open LinkedIn".
 // ---------------------------------------------------------------------------
 
 export const dynamic = "force-dynamic";
@@ -44,6 +46,9 @@ export default async function VacatureSocialPage({ params }: { params: Promise<{
   const post = buildLinkedinPost(input, { hook: hookOpties(input)[0], linksInReactie: true });
   const reactie = eersteReactie(input);
   const tekens = postLength(post);
+  // Al afgevinkt? Dan de datum van die geplaatste LinkedIn-post.
+  const linkedinGepostOp =
+    d.posts.find((p) => p.platform === "LINKEDIN" && p.status === "PUBLISHED")?.gepostOp ?? null;
 
   const kaart = {
     ...cardDefaultsFromVacancy({
@@ -81,9 +86,16 @@ export default async function VacatureSocialPage({ params }: { params: Promise<{
             >
               <ExternalLink className="h-4 w-4" /> Open LinkedIn
             </a>
-            <NogNiet title="Afvinken dat de post geplaatst is kan bij de livegang (v2 is alleen-lezen). In de LinkedIn-studio kan het wel.">
-              <Send className="h-4 w-4" /> Gepost
-            </NogNiet>
+            {d.vacatureId ? (
+              <GepostKnop vacatureId={d.vacatureId} tekst={post} gepostOp={linkedinGepostOp} />
+            ) : (
+              <Actie
+                href={null}
+                title="Afvinken kan zodra de vacature als website-vacature bestaat (Website → Concept) — de post hangt aan die vacature."
+              >
+                <Send className="h-4 w-4" /> Gepost
+              </Actie>
+            )}
           </div>
         </div>
 

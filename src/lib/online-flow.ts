@@ -192,3 +192,24 @@ export function stapTellers(rijen: OnlineRij[]): Record<Stap, StapTeller> {
 export function zoekVelden(r: OnlineRij): (string | null)[] {
   return [r.functie, r.opdrachtgever, r.plaats, r.discipline];
 }
+
+/** Het voorvoegsel van elk pad binnen een vacature-dossier. */
+const DOSSIER_PAD = "/online/vacatures/";
+
+/**
+ * Waar een knop uit het vacature-dossier na het opslaan heen gaat.
+ *
+ * De knoppen in het dossier hergebruiken de acties van /vacatures, en die
+ * sturen je standaard naar de vacaturepagina. Met `terug` kom je op het tabblad
+ * terug waar je stond — maar alléén binnen dit dossier: een meegestuurd pad is
+ * gebruikersinvoer, en zonder deze grens kan het overal heen wijzen, ook naar
+ * een andere site (`//ergens.nl` is voor een browser een volledige URL).
+ */
+export function dossierTerug(terug: unknown, standaard: string): string {
+  if (typeof terug !== "string") return standaard;
+  if (!terug.startsWith(DOSSIER_PAD)) return standaard;
+  // Geen protocol-relatieve URL en geen lege id: er moet een echt segment staan.
+  const rest = terug.slice(DOSSIER_PAD.length);
+  if (!rest || rest.startsWith("/") || rest.startsWith("\\")) return standaard;
+  return terug;
+}
