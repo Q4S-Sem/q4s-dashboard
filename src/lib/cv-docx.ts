@@ -33,6 +33,11 @@ import type { CvDoc } from "./cv-doc";
  *
  * Anders dan de PDF kent Word gewoon Unicode: hier is geen transliteratie nodig,
  * "Michał" blijft "Michał".
+ *
+ * De vaste woorden komen net als in de PDF uit `doc.labels` (zie cv-taal.ts), dus
+ * ook het Word-document volgt de taal van het CV. Let op: de Word-knoppen in de
+ * app renderen het OPGESLAGEN profiel, en dat is altijd de Nederlandse versie
+ * (zie `buildCvDoc`).
  */
 
 // Word rekent in twips (1/20 pt) en halve punten voor tekengrootte.
@@ -135,6 +140,9 @@ function heading(text: string, brand: string): (Paragraph | Table)[] {
 }
 
 export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buffer> {
+  // Elk vast woord komt uit de taal van het document (zie cv-taal.ts); in Word
+  // staan twee koppen voluit, daar is de regel breder dan in de PDF.
+  const L = doc.labels;
   // Zelfde accent als de PDF en het printvel, anders krijgt de klant drie keer
   // hetzelfde CV in drie kleuren. Word wil hex zonder '#'.
   const brand = /^#?[0-9a-f]{6}$/i.test(accentHex ?? "")
@@ -246,7 +254,7 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
 
   // ---- Certificaten: het poort-filter, dus vóór werkervaring -----------------
   if (doc.certificates.length) {
-    children.push(...heading("Certificaten & kwalificaties", brand));
+    children.push(...heading(L.wordCertificaten, brand));
     doc.certificates.forEach((c, i) => {
       if (i > 0) {
         children.push(
@@ -274,7 +282,7 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
 
   // ---- Vaktechnische skills -------------------------------------------------
   if (doc.skills.length) {
-    children.push(...heading("Vaktechnische skills", brand));
+    children.push(...heading(L.wordSkills, brand));
     // Word kan geen "chips" met afgeronde vlakken op tekstbreedte; één regel met
     // scheidingstekens is hier eerlijker dan een namaak-tabel die bij het bewerken
     // uit elkaar valt.
@@ -290,7 +298,7 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
 
   // ---- Werkervaring ---------------------------------------------------------
   if (doc.experience.length) {
-    children.push(...heading("Werkervaring", brand));
+    children.push(...heading(L.secties.experience, brand));
     for (const job of doc.experience) {
       children.push(
         rowLeftRight([new TextRun({ text: job.role || "—", bold: true, size: 10.5 * PT, color: INK_HEX })], job.period),
@@ -328,7 +336,7 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
 
   // ---- Opleiding ------------------------------------------------------------
   if (doc.education.length) {
-    children.push(...heading("Opleiding", brand));
+    children.push(...heading(L.secties.education, brand));
     for (const ed of doc.education) {
       children.push(
         rowLeftRight(
@@ -349,7 +357,7 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
 
   // ---- Talen ----------------------------------------------------------------
   if (doc.languages.length) {
-    children.push(...heading("Talen", brand));
+    children.push(...heading(L.secties.languages, brand));
     children.push(
       new Paragraph({
         spacing: { after: 60 },
@@ -382,22 +390,20 @@ export async function renderCvDocx(doc: CvDoc, accentHex?: string): Promise<Buff
         new Paragraph({
           spacing: { after: doc.anonymized ? 40 : 0 },
           children: [
-            new TextRun({ text: `Kandidaat: ${doc.candidateLines.join("   ·   ")}`, size: 8.5 * PT, color: MUTED_HEX }),
+            new TextRun({
+              text: `${L.kandidaat}: ${doc.candidateLines.join("   ·   ")}`,
+              size: 8.5 * PT,
+              color: MUTED_HEX,
+            }),
           ],
         }),
       );
     }
-    if (doc.anonymized) {
+    if (doc.anonymNote) {
       inner.push(
         new Paragraph({
           spacing: { after: 0 },
-          children: [
-            new TextRun({
-              text: `Dit CV is geanonimiseerd. Volledige gegevens en een kennismaking lopen via ${doc.companyName}.`,
-              size: 7.5 * PT,
-              color: MUTED_HEX,
-            }),
-          ],
+          children: [new TextRun({ text: doc.anonymNote, size: 7.5 * PT, color: MUTED_HEX })],
         }),
       );
     }

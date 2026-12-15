@@ -39,8 +39,6 @@ export default async function GebruikerBewerkenPage({
         initialHubs={migrateAccessHrefs(parseHrefList(user.allowedHubs))}
         initialPages={migrateAccessHrefs(parseHrefList(user.allowedPages))}
       />
-
-      <p className="text-sm text-ink-600">Proefversie · wijzigingen worden niet opgeslagen.</p>
     </div>
   );
 }

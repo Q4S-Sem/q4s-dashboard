@@ -1,15 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
-  AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Award, BriefcaseBusiness, CalendarClock, EyeOff,
-  FileDown, FileText, FileType2, Folder, Inbox, Loader2, Lock, Mail, Pencil, Phone, Search, Trash2,
-  Upload, UserRound, Users,
+  AlertTriangle, ArrowDown, ArrowRight, ArrowUp, Award, BriefcaseBusiness, CalendarClock, Check,
+  EyeOff, FileDown, FileText, FileType2, Folder, Inbox, Info, Loader2, Lock, Mail,
+  Pencil, Phone, Plus, Search, Trash2, Upload, UserRound, Users, X,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
+import { Select } from "@/components/ui/select";
 import {
   Eigenschap, Initiaal, Pil, Weergaven,
   LIJST_ICOON as ICOON, LIJST_TABEL, LIJST_TD as TD, LIJST_TH as TH,
@@ -27,6 +28,11 @@ import {
   CV_PROEF_ACCEPT, CV_PROEF_MAX_MB, CV_PROEF_MELDING, CV_PROEF_SLEUTEL, CV_PROEF_UITLEZEN_PAD,
   CV_PROEF_VELD, proefGrootteFout, proefSleutelWaarschuwing, type AiSleutels,
 } from "@/lib/cv-proef";
+import {
+  EIGEN_MAP, LEGE_EIGEN_MAPPEN, cvMappenSleutel, eigenMapId, eigenMapVan, inEigenMap,
+  leesEigenMappen, maakMap, mapAantal, mapNaam, mapVanCv, schrijfEigenMappen, verplaatsCv,
+  verwijderMap, zonderVerdwenenCvs, type EigenMappen,
+} from "@/lib/cv-mappen";
 
 /**
  * De pagina "CV opmaak": bovenaan een CV erin zetten, daaronder alles wat al is
@@ -40,6 +46,13 @@ import {
  *  - "Opmaken" bij een kandidaat gebruikt het CV dat al in zijn dossier ligt en
  *    slaat er mét `profileFromCandidateCv` een profiel van op; dat hoort bij die
  *    kandidaat te blijven staan.
+ *
+ * TWEE SOORTEN MAPPEN IN DE BOOM LINKS, en het verschil staat er ook bij:
+ *  - AFGELEID (Vakgebied, Bijgewerkt, Bijzonder): volgen de gegevens zelf, zie
+ *    `cvMappen` in cv-layout.ts. Daar valt niets in te verplaatsen.
+ *  - EIGEN MAPPEN: zelf aanmaken en CV's erin zetten (slepen, of rechts in het
+ *    snel-paneel kiezen). Model CvProfile heeft geen mapveld, dus die indeling
+ *    staat per gebruiker in `localStorage` van deze browser — zie cv-mappen.ts.
  */
 
 /** Een kandidaat met een CV in het dossier: bron voor een nieuw Q4S-CV. */
@@ -76,6 +89,7 @@ export function CvOpmaak({
   beginMap,
   beginZoek,
   beginWeergave,
+  gebruiker,
   fout,
 }: {
   rijen: CvRij[];
@@ -86,6 +100,11 @@ export function CvOpmaak({
   beginMap: string;
   beginZoek: string;
   beginWeergave: CvWeergave;
+  /**
+   * Wie er is ingelogd (null in de open dev-modus). Alleen om de eigen mappen in
+   * `localStorage` per gebruiker te scheiden — zie `cvMappenSleutel`.
+   */
+  gebruiker: string | null;
   /** Ging "Opmaken" bij een kandidaat mis, dan staat hier waarom. */
   fout?: string | null;
 }) {
@@ -96,8 +115,52 @@ export function CvOpmaak({
   const [q, setQ] = useState(beginZoek);
   const [sort, setSort] = useState<{ k: Sleutel; op: boolean }>({ k: "bijgewerkt", op: false });
   const [peek, setPeek] = useState<string | null>(null);
+  const [eigen, setEigen] = useState<EigenMappen>(LEGE_EIGEN_MAPPEN);
+  /** Welk CV sleep je nu, en boven welke map hangt het? Alleen voor de opmaak. */
+  const [sleepCv, setSleepCv] = useState<string | null>(null);
+  const [sleepMap, setSleepMap] = useState<string | null>(null);
   const zoekRef = useRef<HTMLInputElement>(null);
   const nu = useMemo(() => new Date(nuIso), [nuIso]);
+  const sleutel = cvMappenSleutel(gebruiker);
+
+  // De eigen mappen pas ná de eerste render inlezen: de server weet niets van
+  // localStorage, dus anders loopt de HTML uiteen met wat de browser tekent.
+  // Meteen opschonen: een CV dat intussen verwijderd is, vult geen map meer.
+  useEffect(() => {
+    let opgeslagen: string | null = null;
+    try {
+      opgeslagen = window.localStorage.getItem(sleutel);
+    } catch {
+      return; // Privémodus of opslag uit: dan gewoon geen eigen mappen.
+    }
+    const gelezen = zonderVerdwenenCvs(
+      leesEigenMappen(opgeslagen),
+      rijen.map((r) => r.id),
+    );
+    setEigen(gelezen);
+    // Een gedeelde link (?map=eigen:…) naar een map die déze browser niet kent,
+    // zou anders een lege lijst tonen zonder uit te leggen waarom.
+    const gevraagd = eigenMapVan(map);
+    if (gevraagd && !gelezen.mappen.some((m) => m.id === gevraagd)) setMap("alle");
+    // Alleen bij het openen van de pagina (en bij wisselen van gebruiker): de
+    // lijst `rijen` verandert bij elke revalidatie, en opnieuw inlezen zou een
+    // net gemaakte map overschrijven.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sleutel]);
+
+  /** Eén plek voor "wijzig de indeling en schrijf hem weg". */
+  const [opslagFout, setOpslagFout] = useState(false);
+  function pasMappen(f: (st: EigenMappen) => EigenMappen) {
+    const nieuw = f(eigen);
+    if (nieuw === eigen) return;
+    try {
+      window.localStorage.setItem(sleutel, schrijfEigenMappen(nieuw));
+      setOpslagFout(false);
+    } catch {
+      setOpslagFout(true);
+    }
+    setEigen(nieuw);
+  }
 
   // "/" springt naar zoeken. Esc sluiten en F vergroten doet het paneel zelf.
   useEffect(() => {
@@ -124,9 +187,21 @@ export function CvOpmaak({
 
   const term = q.trim().toLowerCase();
   const groepen = useMemo(() => cvMappen(rijen), [rijen]);
+
+  /**
+   * Zit dit CV in de gekozen map? Een eigen map weet dat uit de indeling in deze
+   * browser, de afgeleide mappen uit het CV zelf (`inMap`) — die hoeven van
+   * elkaars bestaan niets te weten.
+   */
+  const inDezeMap = useCallback(
+    (r: CvRij, id: string) =>
+      eigenMapVan(id) !== null ? inEigenMap(eigen, r.id, id) : inMap(r, id),
+    [eigen],
+  );
+
   const zichtbaar = useMemo(() => {
     const r = rijen.filter(
-      (x) => inMap(x, map) && inWeergave(x, weergave, nu) && (!term || zoekTekst(x).includes(term)),
+      (x) => inDezeMap(x, map) && inWeergave(x, weergave, nu) && (!term || zoekTekst(x).includes(term)),
     );
     const dir = sort.op ? 1 : -1;
     return r.sort((a, b) => {
@@ -135,10 +210,17 @@ export function CvOpmaak({
       const p = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb), "nl");
       return p !== 0 ? p * dir : a.naam.localeCompare(b.naam, "nl");
     });
-  }, [rijen, map, weergave, term, sort, nu]);
+  }, [rijen, map, weergave, term, sort, nu, inDezeMap]);
 
   const open = rijen.find((r) => r.id === peek) ?? null;
-  const mapLabel = groepen.flatMap((g) => g.mappen).find((m) => m.id === map)?.label ?? "Alle CV's";
+  const mapLabel =
+    mapNaam(eigen, eigenMapVan(map)) ??
+    groepen.flatMap((g) => g.mappen).find((m) => m.id === map)?.label ??
+    "Alle CV's";
+
+  /** Een CV in een eigen map zetten (slepen of kiezen) — of eruit halen. */
+  const verplaats = (cvId: string, mapId: string | null) =>
+    pasMappen((st) => verplaatsCv(st, cvId, mapId));
 
   return (
     <div className="relative">
@@ -171,7 +253,7 @@ export function CvOpmaak({
         <Weergaven
           opties={CV_WEERGAVEN.map((w) => ({
             ...w,
-            aantal: rijen.filter((r) => inMap(r, map) && inWeergave(r, w.id, nu)).length,
+            aantal: rijen.filter((r) => inDezeMap(r, map) && inWeergave(r, w.id, nu)).length,
           }))}
           actief={weergave}
           onKies={setWeergave}
@@ -231,13 +313,25 @@ export function CvOpmaak({
               </ul>
             </div>
           ))}
-          {/* Echte mappen vragen een status-/mapveld in het schema → pas bij livegang. */}
-          <p
-            title="Mappen aanmaken en CV's verplaatsen vraagt een nieuw veld in de database — dat kan pas bij livegang. Deze mappen zijn afgeleid uit de gegevens die er al zijn."
-            className="flex items-start gap-1.5 px-2 text-[11.5px] text-ink-400"
-          >
+
+          {/* De mappen die je zelf maakt. Staan onderaan: de afgeleide mappen
+              kloppen altijd, deze zijn van jou en van deze browser. */}
+          {opslagFout && <p role="alert" className="text-sm text-red-700">Opslag geblokkeerd of vol. Je mapwijzigingen verdwijnen als je deze pagina sluit.</p>}
+          <EigenMappenGroep
+            eigen={eigen}
+            rijen={rijen}
+            map={map}
+            setMap={setMap}
+            pasMappen={pasMappen}
+            sleepCv={sleepCv}
+            sleepMap={sleepMap}
+            setSleepMap={setSleepMap}
+            verplaats={verplaats}
+          />
+
+          <p className="flex items-start gap-1.5 px-2 text-[11.5px] text-ink-400">
             <Lock className="mt-px h-3 w-3 shrink-0" />
-            Mappen volgen de gegevens; zelf indelen kan later.
+            Vakgebied, Bijgewerkt en Bijzonder volgen de gegevens; daar valt niets in te verplaatsen.
           </p>
         </nav>
 
@@ -263,6 +357,15 @@ export function CvOpmaak({
                     gekozen={peek === r.id}
                     kies={() => setPeek(r.id)}
                     openen={() => router.push(`/cv-opmaak/${r.id}`)}
+                    eigenMap={mapNaam(eigen, mapVanCv(eigen, r.id))}
+                    sleept={sleepCv === r.id}
+                    // Slepen naar een eigen map links; het paneel rechts doet
+                    // hetzelfde met het toetsenbord.
+                    sleepStart={() => setSleepCv(r.id)}
+                    sleepEinde={() => {
+                      setSleepCv(null);
+                      setSleepMap(null);
+                    }}
                   />
                 ))}
                 {zichtbaar.length === 0 && (
@@ -278,12 +381,217 @@ export function CvOpmaak({
           </div>
 
           <div className="flex h-10 items-center px-6 text-[12.5px] text-ink-500">
-            {zichtbaar.length} van {rijen.length} · {mapLabel.toLowerCase()} · dubbelklik opent de editor
+            {zichtbaar.length} van {rijen.length} · {mapLabel.toLowerCase()} · dubbelklik opent de
+            editor{eigen.mappen.length > 0 && " · sleep een rij naar een eigen map"}
           </div>
         </div>
       </div>
 
-      {open && <SnelPaneel r={open} sluit={() => setPeek(null)} />}
+      {open && (
+        <SnelPaneel
+          r={open}
+          sluit={() => setPeek(null)}
+          eigen={eigen}
+          verplaats={(mapId) => verplaats(open.id, mapId)}
+        />
+      )}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Eigen mappen: zelf indelen
+// ---------------------------------------------------------------------------
+
+/**
+ * De eigen mappen onder de afgeleide boom: aanmaken, erin slepen, weghalen.
+ *
+ * De indeling zit in `localStorage` (zie cv-mappen.ts) en dat staat er met zoveel
+ * woorden bij — anders denkt een recruiter dat een collega zijn shortlist ziet,
+ * of dat hij hem morgen op kantoor terugvindt. De CV's zelf raken nooit iets:
+ * een map weghalen haalt alleen de indeling weg.
+ */
+function EigenMappenGroep({
+  eigen,
+  rijen,
+  map,
+  setMap,
+  pasMappen,
+  sleepCv,
+  sleepMap,
+  setSleepMap,
+  verplaats,
+}: {
+  eigen: EigenMappen;
+  rijen: CvRij[];
+  map: string;
+  setMap: (id: string) => void;
+  pasMappen: (f: (st: EigenMappen) => EigenMappen) => void;
+  /** Het CV dat nu gesleept wordt (null = niets) — dan lichten de mappen op. */
+  sleepCv: string | null;
+  sleepMap: string | null;
+  setSleepMap: (id: string | null) => void;
+  verplaats: (cvId: string, mapId: string | null) => void;
+}) {
+  const [nieuw, setNieuw] = useState(false);
+  const [naam, setNaam] = useState("");
+  const [melding, setMelding] = useState<string | null>(null);
+  const ids = useMemo(() => rijen.map((r) => r.id), [rijen]);
+  const vol = eigen.mappen.length >= EIGEN_MAP.maxMappen;
+
+  const maak = () => {
+    const schoon = naam.trim();
+    if (!schoon) {
+      setNieuw(false);
+      setMelding(null);
+      return;
+    }
+    // `maakMap` weigert een dubbele naam stilletjes; zonder dit regeltje zou de
+    // knop dan niets lijken te doen.
+    if (eigen.mappen.some((m) => m.naam.toLowerCase() === schoon.toLowerCase())) {
+      setMelding(`Je hebt al een map “${schoon}”.`);
+      return;
+    }
+    pasMappen((st) => maakMap(st, schoon));
+    setNaam("");
+    setMelding(null);
+    setNieuw(false);
+  };
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center gap-1 px-2">
+        <p className="min-w-0 flex-1 truncate text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">
+          Eigen mappen
+        </p>
+        <button
+          type="button"
+          onClick={() => setNieuw((v) => !v)}
+          disabled={vol}
+          title={
+            vol
+              ? `Meer dan ${EIGEN_MAP.maxMappen} eigen mappen bewaren we niet.`
+              : "Een eigen map maken (staat alleen in deze browser)"
+          }
+          className="grid h-5 w-5 shrink-0 place-items-center rounded text-ink-400 hover:bg-ink-900 hover:text-white disabled:pointer-events-none disabled:opacity-40"
+        >
+          <Plus className="h-3.5 w-3.5" />
+        </button>
+      </div>
+
+      {nieuw && (
+        <div className="mb-1 flex items-center gap-1 px-1">
+          <input
+            autoFocus
+            value={naam}
+            onChange={(e) => {
+              setNaam(e.target.value);
+              setMelding(null);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                maak();
+              }
+              if (e.key === "Escape") {
+                setNaam("");
+                setMelding(null);
+                setNieuw(false);
+              }
+            }}
+            maxLength={EIGEN_MAP.maxNaam}
+            placeholder="Naam van de map…"
+            aria-label="Naam van de nieuwe map"
+            className="h-7 min-w-0 flex-1 rounded-md border border-ink-200 px-2 text-[12.5px] text-ink-900 outline-none focus:border-ink-400 placeholder:text-ink-400"
+          />
+          <button
+            type="button"
+            onClick={maak}
+            title="Map maken"
+            className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-ink-500 hover:bg-ink-900 hover:text-white"
+          >
+            <Check className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
+      {melding && (
+        <p role="alert" className="mb-1 px-2 text-[11.5px] text-amber-700">
+          {melding}
+        </p>
+      )}
+
+      <ul>
+        {eigen.mappen.map((m) => {
+          const id = eigenMapId(m.id);
+          const actief = id === map;
+          const doel = sleepMap === m.id;
+          return (
+            <li key={m.id} className="group/map flex items-center">
+              <button
+                type="button"
+                onClick={() => setMap(id)}
+                onDragOver={(e) => {
+                  if (!sleepCv) return;
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (!doel) setSleepMap(m.id);
+                }}
+                onDragLeave={() => doel && setSleepMap(null)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  const cvId = e.dataTransfer.getData("text/cv-id") || sleepCv;
+                  setSleepMap(null);
+                  if (cvId) verplaats(cvId, m.id);
+                }}
+                aria-current={actief ? "true" : undefined}
+                title={`${m.naam} — sleep er CV's in, of kies de map in het snel-paneel`}
+                className={cn(
+                  "flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-[5px] text-left text-[13px]",
+                  actief
+                    ? "bg-ink-900 font-semibold text-white"
+                    : "text-ink-600 hover:bg-ink-100 hover:text-ink-900",
+                  doel && !actief && "bg-brand-50 text-brand-700 ring-1 ring-brand-400",
+                  doel && actief && "ring-1 ring-brand-400",
+                )}
+              >
+                <Folder className={cn("h-[15px] w-[15px] shrink-0", actief ? "text-white" : "text-ink-400")} />
+                <span className="min-w-0 flex-1 truncate">{m.naam}</span>
+                <span className={cn("text-[11.5px] tabular-nums", actief ? "text-white/70" : "text-ink-400")}>
+                  {mapAantal(eigen, m.id, ids)}
+                </span>
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  if (actief) setMap("alle");
+                  pasMappen((st) => verwijderMap(st, m.id));
+                }}
+                title={`Map “${m.naam}” weghalen — de CV's erin blijven gewoon staan`}
+                className="ml-0.5 grid h-5 w-5 shrink-0 place-items-center rounded text-ink-300 opacity-0 group-hover/map:opacity-100 hover:bg-red-600 hover:text-white focus:opacity-100"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+
+      {eigen.mappen.length === 0 && !nieuw && (
+        <button
+          type="button"
+          onClick={() => setNieuw(true)}
+          className="flex w-full items-center gap-1.5 rounded-md px-2 py-[5px] text-left text-[12.5px] text-ink-500 hover:bg-ink-100 hover:text-ink-900"
+        >
+          <Plus className="h-3.5 w-3.5 shrink-0 text-ink-400" /> Map maken
+        </button>
+      )}
+
+      <p className="mt-1.5 flex items-start gap-1.5 px-2 text-[11.5px] text-ink-400"
+      >
+        <Info className="mt-px h-3 w-3 shrink-0" />
+        Alleen in deze browser en alleen voor jou — een collega ziet je eigen mappen niet, en er wordt
+        niets over opgeslagen op de server.
+      </p>
     </div>
   );
 }
@@ -298,7 +606,8 @@ export function CvOpmaak({
  * De zone werkt: het bestand gaat naar POST /api/cv-opmaak/uitlezen, het
  * antwoord (het CV-JSON) gaat in sessionStorage en de editor opent op
  * `/cv-opmaak/nieuw`. Niets ervan wordt bewaard — vandaar de proefmodus-regel
- * eronder. De kandidaat-kiezer blijft dicht: die weg slaat wél een profiel op.
+ * eronder. De kandidaat-kiezer ernaast werkt anders: "Opmaken" leest het CV uit
+ * het dossier en slaat er mét `profileFromCandidateCv` wél een profiel van op.
  */
 function Uploadzone({ bronnen, sleutels }: { bronnen: KandidaatBron[]; sleutels: AiSleutels }) {
   const router = useRouter();
@@ -545,24 +854,57 @@ function Rij({
   gekozen,
   kies,
   openen,
+  eigenMap,
+  sleept,
+  sleepStart,
+  sleepEinde,
 }: {
   r: CvRij;
   gekozen: boolean;
   kies: () => void;
   openen: () => void;
+  /** De naam van de eigen map waar dit CV in zit, of null. */
+  eigenMap: string | null;
+  sleept: boolean;
+  sleepStart: () => void;
+  sleepEinde: () => void;
 }) {
   const vak = disciplineLabel(r.discipline);
   return (
     <tr
       onClick={kies}
       onDoubleClick={openen}
-      className={cn("group cursor-pointer", gekozen ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
+      // Slepen naar een eigen map links. De id gaat óók in dataTransfer mee, zodat
+      // een drop aankomt als de state onderweg al is opgeruimd.
+      draggable
+      onDragStart={(e) => {
+        e.dataTransfer.setData("text/cv-id", r.id);
+        e.dataTransfer.effectAllowed = "move";
+        sleepStart();
+      }}
+      onDragEnd={sleepEinde}
+      className={cn(
+        "group cursor-pointer",
+        gekozen ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50",
+        sleept && "opacity-50",
+      )}
     >
       <td className={cn(TD, "pl-6")}>
         <div className="flex items-center gap-2.5">
           <Initiaal naam={r.naam} />
           <div className="min-w-0">
-            <div className="truncate font-semibold text-ink-900">{r.naam}</div>
+            <div className="flex min-w-0 items-center gap-1.5">
+              <span className="truncate font-semibold text-ink-900">{r.naam}</span>
+              {eigenMap && (
+                <span
+                  title={`Staat in je eigen map “${eigenMap}” (alleen in deze browser)`}
+                  className="inline-flex max-w-[110px] shrink-0 items-center gap-1 rounded-full bg-ink-100 px-1.5 text-[11px] font-semibold text-ink-500"
+                >
+                  <Folder className="h-2.5 w-2.5 shrink-0" />
+                  <span className="truncate">{eigenMap}</span>
+                </span>
+              )}
+            </div>
             {vak && <div className="truncate text-[12px] font-medium text-ink-400">{vak}</div>}
           </div>
         </div>
@@ -659,7 +1001,19 @@ function SortKop({
 // Het snel-paneel: hoe ziet dit CV eruit?
 // ---------------------------------------------------------------------------
 
-function SnelPaneel({ r, sluit }: { r: CvRij; sluit: () => void }) {
+function SnelPaneel({
+  r,
+  sluit,
+  eigen,
+  verplaats,
+}: {
+  r: CvRij;
+  sluit: () => void;
+  eigen: EigenMappen;
+  /** Dit CV in een eigen map zetten (of eruit halen met `null`). */
+  verplaats: (mapId: string | null) => void;
+}) {
+  const huidige = mapVanCv(eigen, r.id);
   return (
     <ZijPaneel
       titel={r.naam}
@@ -705,6 +1059,40 @@ function SnelPaneel({ r, sluit }: { r: CvRij; sluit: () => void }) {
         <Pil toon="grijs">
           {r.certificaten} {r.certificaten === 1 ? "certificaat" : "certificaten"}
         </Pil>
+      </div>
+
+      {/* Verplaatsen zonder muis: dezelfde eigen mappen als in de boom links. */}
+      <div className="@3xl:col-span-2">
+        <p className="mb-1.5 text-[11.5px] font-bold tracking-[0.06em] text-ink-400 uppercase">
+          Eigen map
+        </p>
+        {eigen.mappen.length > 0 ? (
+          <>
+            <Select
+              key={`${r.id}-${huidige ?? ""}`}
+              defaultValue={huidige ?? ""}
+              onValueChange={(v) => verplaats(v || null)}
+              aria-label="In welke eigen map staat dit CV?"
+              className="max-w-[260px]"
+            >
+              <option value="">Geen eigen map</option>
+              {eigen.mappen.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.naam}
+                </option>
+              ))}
+            </Select>
+            <p className="mt-1.5 text-[11.5px] text-ink-400">
+              Alleen in deze browser en alleen voor jou — slepen in de lijst doet hetzelfde.
+            </p>
+          </>
+        ) : (
+          <p className="text-[12.5px] text-ink-500">
+            Nog geen eigen mappen. Maak er links een met{" "}
+            <Plus className="inline h-3.5 w-3.5 align-text-bottom text-ink-400" />; die staat dan
+            alleen in deze browser.
+          </p>
+        )}
       </div>
 
       <div>

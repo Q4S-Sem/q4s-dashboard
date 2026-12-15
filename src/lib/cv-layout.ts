@@ -8,6 +8,7 @@
 
 import { DISCIPLINES, labelFor } from "./domain";
 import { CV_SECTIONS, DEFAULT_SECTION_ORDER, type CvSectionKey } from "./cv-template";
+import { cvLabels, type CvTaal } from "./cv-taal";
 import type {
   CvCertificate,
   CvEducation,
@@ -100,10 +101,16 @@ export function klusRegel(e: CvExperience): string {
  * De regel "Eerdere opdrachten: …" onder de werkervaring, of null als er niets
  * is weggelaten. Wordt uit `verborgen` AFGELEID en niet opgeslagen: zo klopt hij
  * ook nadat de editor een functie heeft teruggezet of juist weggehaald.
+ *
+ * Alleen het woord ervoor hangt aan de taal van het CV; de klussen zelf komen
+ * uit het CV en vertaalt de recruiter zelf (zie cv-taal.ts).
  */
-export function eerdereRegel(verborgen: readonly CvExperience[]): string | null {
+export function eerdereRegel(
+  verborgen: readonly CvExperience[],
+  taal: CvTaal = "nl",
+): string | null {
   const regels = verborgen.slice(0, CV_KORT.eerdere).map(klusRegel).filter(Boolean);
-  return regels.length ? `Eerdere opdrachten: ${regels.join(" · ")}` : null;
+  return regels.length ? `${cvLabels(taal).eerdere}: ${regels.join(" · ")}` : null;
 }
 
 export type Ingekort = {
@@ -159,9 +166,10 @@ export function voornaam(naam: string): string {
  * niet in staan — "Over Jan" boven een CV van "Jan D." verraadt niets, maar het
  * leest als een slordigheid, en bij een naam van één deel lekt het wél.
  */
-export function overKop(naam: string, anoniem: boolean): string {
+export function overKop(naam: string, anoniem: boolean, taal: CvTaal = "nl"): string {
+  const l = cvLabels(taal);
   const v = anoniem ? "" : voornaam(naam);
-  return v ? `Over ${v}` : "Over de kandidaat";
+  return v ? `${l.over} ${v}` : l.overAnoniem;
 }
 
 // ---------------------------------------------------------------------------
@@ -190,6 +198,23 @@ export type CvWerk = {
   foto: boolean;
   /** Secties in volgorde; wat er niet in staat, komt niet op het CV. */
   secties: CvSectionKey[];
+  /**
+   * De taal van het CV: bepaalt de vaste teksten van het document (koppen,
+   * "Beschikbaar:", het paginanummer — zie cv-taal.ts) en wélke teksten je op het
+   * vel aan het bewerken bent.
+   */
+  taal: CvTaal;
+  /**
+   * De teksten van de ándere taal, geparkeerd terwijl je in deze taal werkt.
+   * Null zolang er maar één taalversie is. Zie {@link wisselTaal}.
+   */
+  anderetaal: CvTeksten | null;
+};
+
+/** De inhoud van één taalversie: wat er op het vel staat, plus wat eraf is. */
+export type CvTeksten = {
+  data: CvProfileData;
+  verborgen: CvExperience[];
 };
 
 export const LEGE_FUNCTIE: CvExperience = {
@@ -213,6 +238,7 @@ export function cvWerkVan(
   anoniem: boolean,
   foto: boolean,
   secties: readonly CvSectionKey[] = DEFAULT_SECTION_ORDER,
+  taal: CvTaal = "nl",
 ): CvWerk {
   const ingekort = kortCv(data);
   return {
@@ -221,7 +247,70 @@ export function cvWerkVan(
     anoniem,
     foto,
     secties: [...secties],
+    taal,
+    anderetaal: null,
   };
+}
+
+// --- De taal van het CV -----------------------------------------------------
+
+/** Diepe kopie van één taalversie: twee talen mogen nooit dezelfde lijst delen. */
+function kopieerTeksten(t: CvTeksten): CvTeksten {
+  return {
+    data: {
+      ...t.data,
+      skills: [...t.data.skills],
+      languages: t.data.languages.map((l) => ({ ...l })),
+      experience: t.data.experience.map((e) => ({ ...e, bullets: [...e.bullets] })),
+      education: t.data.education.map((o) => ({ ...o })),
+      certificates: t.data.certificates.map((c) => ({ ...c })),
+    },
+    verborgen: t.verborgen.map((e) => ({ ...e, bullets: [...e.bullets] })),
+  };
+}
+
+/** De inhoud van de taalversie waar je nu in werkt. */
+export function teksten(werk: CvWerk): CvTeksten {
+  return { data: werk.data, verborgen: werk.verborgen };
+}
+
+/**
+ * Omschakelen tussen Nederlands en Engels.
+ *
+ * De taal die je verlaat wordt geparkeerd (`anderetaal`) en komt onveranderd
+ * terug als je teruggaat — ook nadat je het Engelse CV helemaal hebt omgetypt.
+ * Daar is het hele mechanisme voor: een recruiter die even een Engels CV maakt,
+ * mag het Nederlandse niet kwijtraken.
+ *
+ * De éérste keer dat je naar een taal gaat die er nog niet is, krijg je de
+ * teksten van de huidige taal als beginpunt — een kopie, dus bewerken raakt het
+ * origineel niet. Vertalen doet de recruiter zelf op het vel: er gaat voor een
+ * Engels CV niets naar een AI- of vertaaldienst.
+ */
+export function wisselTaal(werk: CvWerk, taal: CvTaal): CvWerk {
+  if (taal === werk.taal) return werk;
+  const naar = werk.anderetaal ?? kopieerTeksten(teksten(werk));
+  return {
+    ...werk,
+    taal,
+    data: naar.data,
+    verborgen: naar.verborgen,
+    anderetaal: teksten(werk),
+  };
+}
+
+/**
+ * De Nederlandse teksten, in welke taal je ook aan het werk bent.
+ *
+ * Nederlands is wat er in de map staat: `CvProfile` heeft geen taalkolom, dus
+ * een Engelse versie kán er niet naast bewaard worden. Zou "Opslaan in map" de
+ * Engelse teksten wegschrijven, dan was het Nederlandse CV van die kandidaat
+ * onomkeerbaar weg — en dat is precies wat niemand bedoelt met "even een Engels
+ * CV maken". Het Engelse CV is daarom het PDF-bestand dat je downloadt.
+ */
+export function nederlandseTeksten(werk: CvWerk): CvTeksten {
+  if (werk.taal === "nl") return teksten(werk);
+  return werk.anderetaal ?? teksten(werk);
 }
 
 // --- Lijstjes: verplaatsen, weghalen, erbij ---------------------------------
@@ -299,12 +388,13 @@ export function toonAlleFuncties(werk: CvWerk): CvWerk {
  * alleen `werk.data` opgeslagen worden, dan raakte een kandidaat bij elke
  * opmaakbeurt zijn oudste werkervaring kwijt, onomkeerbaar.
  *
- * De sectievolgorde en de pasfoto-keuze blijven er bewust buiten: daar heeft
- * model CvProfile geen kolom voor (zie prisma/schema.prisma) en een schemawijziging
- * hoort niet bij deze knop.
+ * De sectievolgorde, de taal en de pasfoto-keuze blijven er bewust buiten: daar
+ * heeft model CvProfile geen kolom voor (zie prisma/schema.prisma) en een
+ * schemawijziging hoort niet bij deze knop. Sta je in het Engels, dan gaan dus de
+ * NEDERLANDSE teksten de map in — zie {@link nederlandseTeksten}.
  */
 export function cvOpslaanData(werk: CvWerk): CvProfileData {
-  return toonAlleFuncties(werk).data;
+  return toonAlleFuncties({ ...werk, ...nederlandseTeksten(werk) }).data;
 }
 
 // --- Secties: weglaten, terugzetten, verplaatsen ----------------------------
@@ -437,9 +527,12 @@ export function disciplineLabel(code: string | null): string {
 }
 
 // ---------------------------------------------------------------------------
-// De mappen. AFGELEID uit bestaande velden en dus niet opgeslagen: een echte
-// map aanmaken of een CV verplaatsen vraagt een schemawijziging, en dat kan pas
-// bij livegang (in de pagina een `NogNiet`).
+// De mappen. AFGELEID uit bestaande velden en dus niet opgeslagen: vakgebied,
+// maand en de twee bijzondere mappen volgen de gegevens zelf.
+//
+// Zelf een map maken en er CV's in zetten kan óók — maar dat staat los van deze
+// boom: `CvProfile` heeft geen mapveld, dus die indeling zit per gebruiker in
+// `localStorage` (zie cv-mappen.ts, en de uitleg die de pagina erbij zet).
 //
 // Bewust GEEN map "Concept / Goedgekeurd": `CvProfile` heeft geen status-veld,
 // en een map verzinnen die altijd leeg is, is erger dan geen map.

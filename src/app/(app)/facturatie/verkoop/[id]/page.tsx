@@ -10,6 +10,8 @@ import { StatusBadge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { INVOICE_STATUSES } from "@/lib/domain";
+import { KLANTMAIL_UIT } from "@/lib/send-invoice";
+import { herinneringAanDeBeurt } from "@/lib/cashflow";
 import { invoicePdfHref } from "@/lib/factuur-bulk";
 import { verkoopWeergaveStatus } from "@/lib/facturatie-lijsten";
 import { isSnelStartConnected, snelStartMessage } from "@/lib/snelstart";
@@ -230,10 +232,10 @@ export default async function VerkoopfactuurPage({
           {invoice.status === "READY" && (
             <>
               <Link
-                href="/facturatie/verkoop?tab=klaar"
+                href={`/facturatie/verkoop/${invoice.id}/mail`}
                 className={buttonVariants({ variant: "primary" })}
               >
-                <Send className="h-4 w-4" /> Verzenden in de lijst
+                <Mail className="h-4 w-4" /> Mail voorbereiden
               </Link>
               <StatusKnop id={invoice.id} status="DRAFT" variant="outline">
                 Terug naar concept
@@ -245,7 +247,12 @@ export default async function VerkoopfactuurPage({
               <StatusKnop id={invoice.id} status="PAID" variant="success">
                 Markeer als betaald
               </StatusKnop>
-              {teLaat && (
+              {teLaat && KLANTMAIL_UIT && herinneringAanDeBeurt(invoice, new Date()) && (
+                <Link href={`/facturatie/verkoop/${invoice.id}/mail?herinnering=1`} className={buttonVariants({ variant: "outline" })}>
+                  <BellRing className="h-4 w-4" /> Herinnering voorbereiden
+                </Link>
+              )}
+              {teLaat && !KLANTMAIL_UIT && (
                 <ConfirmSubmit
                   action={sendInvoiceReminder}
                   id={invoice.id}

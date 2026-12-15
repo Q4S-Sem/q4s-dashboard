@@ -14,6 +14,7 @@ import { embedCvFonts } from "./cv-fonts";
 import { sanitizePdfText, truncateText, wrapText } from "./pdf-text";
 import { DEFAULT_ACCENT } from "./doc-style";
 import { DEFAULT_SECTION_ORDER, type CvSectionKey } from "./cv-template";
+import { paginaRegel } from "./cv-taal";
 import type { CvPdfAssets } from "./cv-assets";
 import type { CvDoc } from "./cv-doc";
 
@@ -54,6 +55,11 @@ import type { CvDoc } from "./cv-doc";
  * 5. DE PAGINA WORDT ACTIEF GEVULD. Twee meetronden vooraf (zie onderaan)
  *    bepalen of het ritme aangehaald moet worden om een pagina te winnen, of
  *    juist opgerekt om te voorkomen dat een mager CV als een half formulier oogt.
+ *
+ * TAAL. Geen enkele vaste tekst staat hieronder: koppen, "Beschikbaar:", de
+ * paginaregel en de anonimiseer-noot komen uit `doc.labels` (zie cv-taal.ts), dus
+ * een Engels CV rolt uit dezelfde renderer. Wat uit het CV zelf komt, vertaalt de
+ * recruiter in de editor — hier wordt niets vertaald.
  *
  * TYPOGRAFIE (eigenaar akkoord 2026-12-13, `tmp/cv-bahnschrift.html`): koppen in
  * Bahnschrift (`fonts.kop` op gewicht 600; de functietitel en de certificaatnaam
@@ -191,6 +197,8 @@ export async function renderCvPdf(
 ): Promise<Uint8Array> {
   const BRAND = hexRgb(opties.accent ?? DEFAULT_ACCENT);
   const volgorde = opties.volgorde?.length ? opties.volgorde : DEFAULT_SECTION_ORDER;
+  // Elk vast woord op het document, in de taal van het document (zie cv-taal.ts).
+  const L = doc.labels;
   const pdf = await PDFDocument.create();
   const fonts = await embedCvFonts(pdf, assets.fonts);
   const uni = fonts.embedded;
@@ -356,7 +364,7 @@ export async function renderCvPdf(
     drawLogo(RIGHT, ty, LOGO_H);
 
     ty -= TYPE.label;
-    textTracked("KANDIDAATPROFIEL", M, ty, TYPE.label, fonts.kop, INK, TYPE.label * TRACK, KOP);
+    textTracked(L.profiel.toUpperCase(), M, ty, TYPE.label, fonts.kop, INK, TYPE.label * TRACK, KOP);
 
     ty -= 17 + TYPE.name * 0.74;
     const naamW = RIGHT - M - (LOGO_H * 1.4 + 24);
@@ -384,7 +392,7 @@ export async function renderCvPdf(
     drawLogo(RIGHT, H - M, LOGO2_H);
     const ty = H - M - 12;
     textTracked(
-      truncateText(`KANDIDAATPROFIEL · ${doc.displayName}`, fonts.kop, TYPE.label, 330, uni).toUpperCase(),
+      truncateText(`${L.profiel} · ${doc.displayName}`, fonts.kop, TYPE.label, 330, uni).toUpperCase(),
       M,
       ty,
       TYPE.label,
@@ -469,14 +477,8 @@ export async function renderCvPdf(
     }
 
     // De contactkaart — het enige blok dat er áltijd is.
-    const noteLines = doc.anonymized
-      ? wrapText(
-          `Dit CV is geanonimiseerd. Volledige gegevens en een kennismaking lopen via ${doc.companyName}.`,
-          fonts.regular,
-          TYPE.note,
-          SIDE_W,
-          uni,
-        )
+    const noteLines = doc.anonymNote
+      ? wrapText(doc.anonymNote, fonts.regular, TYPE.note, SIDE_W, uni)
       : [];
     blokken.push({
       hoogte: kaartHoogte() + (noteLines.length ? 6 + noteLines.length * 9.4 : 0) + ZIJ_BLOK_MARGE,
@@ -511,7 +513,7 @@ export async function renderCvPdf(
         blokken.push({
           hoogte: ZIJ_KOP_H + rijen.length * 11 + ZIJ_BLOK_MARGE,
           teken: (top) => {
-            let ky = zijKop("Talen", top);
+            let ky = zijKop(L.secties.languages, top);
             for (const l of rijen) {
               ky -= 11;
               text(truncateText(l.name, fonts.bold, TYPE.side, SIDE_W - 52, uni), M, ky, TYPE.side, fonts.bold, INK);
@@ -526,7 +528,7 @@ export async function renderCvPdf(
         blokken.push({
           hoogte: ZIJ_KOP_H + regels.length * CHIP_RIJ + ZIJ_BLOK_MARGE,
           teken: (top) => {
-            let ky = zijKop("Vaardigheden", top) + 2;
+            let ky = zijKop(L.secties.skills, top) + 2;
             for (const rij of regels) {
               ky -= CHIP_RIJ;
               let cx = M;
@@ -547,7 +549,7 @@ export async function renderCvPdf(
       blokken.push({
         hoogte: ZIJ_KOP_H + doc.candidateLines.length * 11 + ZIJ_BLOK_MARGE,
         teken: (top) => {
-          let ky = zijKop("Kandidaat", top);
+          let ky = zijKop(L.kandidaat, top);
           for (const l of doc.candidateLines) {
             ky -= 11;
             text(truncateText(l, fonts.regular, TYPE.side, SIDE_W, uni), M, ky, TYPE.side, fonts.regular, INK2);
@@ -600,7 +602,16 @@ export async function renderCvPdf(
     // bijlage. Eén regel erboven zegt waar je bent.
     if (pageCount > 1 && vervolgTitel) {
       y -= TYPE.section;
-      textTracked(`${vervolgTitel.toUpperCase()} (VERVOLG)`, MAIN_X, y, TYPE.section, fonts.kop, MUTED, TYPE.section * TRACK, KOP);
+      textTracked(
+        `${vervolgTitel.toUpperCase()} (${L.vervolg.toUpperCase()})`,
+        MAIN_X,
+        y,
+        TYPE.section,
+        fonts.kop,
+        MUTED,
+        TYPE.section * TRACK,
+        KOP,
+      );
       line(MAIN_X, y - 4.5, RIGHT, 0.6, LINE);
       y -= titleGap();
     }
@@ -668,7 +679,7 @@ export async function renderCvPdf(
   const drawCertificates = () => {
     if (!doc.certificates.length) return;
     const rowH = (c: (typeof doc.certificates)[number]) => (c.issuer ? 11 + 10 + itemGap() : 11 + itemGap());
-    sectionTitle("Certificaten", rowH(doc.certificates[0]));
+    sectionTitle(L.secties.certificates, rowH(doc.certificates[0]));
 
     doc.certificates.forEach((c, i) => {
       ensure(rowH(c));
@@ -731,8 +742,8 @@ export async function renderCvPdf(
       return h <= pageAvail ? h : minHoogte(job);
     };
 
-    sectionTitle("Werkervaring", need(doc.experience[0]));
-    vervolgTitel = "Werkervaring";
+    sectionTitle(L.secties.experience, need(doc.experience[0]));
+    vervolgTitel = L.secties.experience;
 
     for (const job of doc.experience) {
       const ruimte = y - BOTTOM;
@@ -793,7 +804,7 @@ export async function renderCvPdf(
 
   const drawEducation = () => {
     if (!doc.education.length) return;
-    sectionTitle("Opleidingen", 11 + 10);
+    sectionTitle(L.secties.education, 11 + 10);
     for (const ed of doc.education) {
       ensure(11 + 10);
       const periodW = ed.period
@@ -899,7 +910,7 @@ export async function renderCvPdf(
       font: fonts.regular,
       color: MUTED,
     });
-    const nr = `Pagina ${i + 1} van ${pages.length}`;
+    const nr = paginaRegel(doc.taal, i + 1, pages.length);
     p.drawText(nr, {
       x: RIGHT - fonts.semibold.widthOfTextAtSize(nr, TYPE.foot),
       y: FOOT_BASE,

@@ -11,6 +11,7 @@ import {
   type CvWerk,
 } from "@/lib/cv-layout";
 import { CV_SECTIONS, type CvSectionKey } from "@/lib/cv-template";
+import { paginaRegel } from "@/lib/cv-taal";
 import type { CvDoc } from "@/lib/cv-doc";
 import type { CvCertificate, CvEducation, CvExperience, CvLanguage } from "@/lib/cv-profile";
 
@@ -34,6 +35,10 @@ import type { CvCertificate, CvEducation, CvExperience, CvLanguage } from "@/lib
  * geschrobd op papier belanden. Alleen de naam is wél meteen geanonimiseerd (die
  * springt het meest in het oog) en dan niet te bewerken. De rail legt uit wat er
  * verder nog uit de teksten wordt gehaald.
+ *
+ * TAAL: elke vaste tekst op het vel komt uit `doc.labels` (zie cv-taal.ts), dus
+ * het vel schakelt met de taalknop mee. De grijze hints in lege velden blijven
+ * Nederlands: dat is de taal van de editor, en ze komen niet op papier.
  */
 
 // --- maten en kleuren, één op één uit cv-pdf.ts -----------------------------
@@ -336,6 +341,8 @@ export function CvVel({
 
   const naam = werk.anoniem ? anonymizeName(d.fullName) : d.fullName;
   const paginas = hoogte > 0 ? Math.max(1, Math.ceil(hoogte / ((VEL.hoogte * 4) / 3))) : 1;
+  /** De vaste woorden van het document, in de taal die het CV nu heeft. */
+  const L = doc.labels;
 
   // --- de twee kolommen, in de volgorde die de state voorschrijft ------------
 
@@ -345,7 +352,7 @@ export function CvVel({
   const hoofd: Record<CvSectionKey, React.ReactNode> = {
     summary: (
       <section key="summary" style={{ marginBottom: pt(16) }}>
-        <SectieKop titel={overKop(d.fullName, werk.anoniem)} sectie="summary" pas={pas} />
+        <SectieKop titel={overKop(d.fullName, werk.anoniem, werk.taal)} sectie="summary" pas={pas} />
         <Tekst
           waarde={d.summary}
           zet={zetVeld("summary")}
@@ -359,7 +366,7 @@ export function CvVel({
     certificates: (
       <section key="certificates" style={{ marginBottom: pt(16) }}>
         <SectieKop
-          titel="Certificaten"
+          titel={L.secties.certificates}
           sectie="certificates"
           pas={pas}
           erbijTitel="Certificaat erbij"
@@ -412,7 +419,7 @@ export function CvVel({
     experience: (
       <section key="experience" style={{ marginBottom: pt(16) }}>
         <SectieKop
-          titel="Werkervaring"
+          titel={L.secties.experience}
           sectie="experience"
           pas={pas}
           erbijTitel="Functie erbij"
@@ -498,12 +505,12 @@ export function CvVel({
         {d.experience.length === 0 && <Leeg>Nog geen functies — gebruik de + in de kop.</Leeg>}
 
         {/* Afgeleid uit de verborgen functies, dus niet te bewerken. */}
-        {eerdereRegel(werk.verborgen) && (
+        {eerdereRegel(werk.verborgen, werk.taal) && (
           <div
             title="Deze regel vat de functies samen die niet op het CV staan. Zet er een terug in de rail en hij verdwijnt hier."
             style={{ borderTop: `1px solid ${KLEUR.hair}`, marginTop: pt(8), paddingTop: pt(5), fontSize: pt(8), lineHeight: pt(11), color: KLEUR.muted }}
           >
-            {eerdereRegel(werk.verborgen)}
+            {eerdereRegel(werk.verborgen, werk.taal)}
           </div>
         )}
       </section>
@@ -512,7 +519,7 @@ export function CvVel({
     education: (
       <section key="education" style={{ marginBottom: pt(16) }}>
         <SectieKop
-          titel="Opleidingen"
+          titel={L.secties.education}
           sectie="education"
           pas={pas}
           erbijTitel="Opleiding erbij"
@@ -566,7 +573,7 @@ export function CvVel({
     languages: (
       <div key="languages" style={{ marginBottom: pt(16) }}>
         <ZijKop
-          titel="Talen"
+          titel={L.secties.languages}
           sectie="languages"
           pas={pas}
           erbij={() => pas((w) => ({ ...w, data: { ...w.data, languages: naIndex(w.data.languages, -1, LEGE_TAAL) } }))}
@@ -601,7 +608,7 @@ export function CvVel({
     skills: (
       <div key="skills" style={{ marginBottom: pt(16) }}>
         <ZijKop
-          titel="Vaardigheden"
+          titel={L.secties.skills}
           sectie="skills"
           pas={pas}
           erbij={() => pas((w) => ({ ...w, data: { ...w.data, skills: [...w.data.skills, ""] } }))}
@@ -668,7 +675,7 @@ export function CvVel({
           <img src={logoSrc} alt="" className="absolute right-0 top-0" style={{ height: pt(42) }} />
         )}
         <div className={KOP} style={{ ...kapitaal(7.25, TRACK), color: KLEUR.ink }}>
-          Kandidaatprofiel
+          {L.profiel}
         </div>
         {werk.anoniem ? (
           <div
@@ -697,7 +704,7 @@ export function CvVel({
         <div className="flex flex-wrap items-baseline" style={{ fontSize: pt(8.5), color: KLEUR.muted, lineHeight: 1.2, marginTop: pt(5) }}>
           <Tekst waarde={d.location} zet={zetVeld("location")} leeg="Woonplaats" />
           <span style={{ padding: `0 ${pt(5)}` }}>·</span>
-          <span>Beschikbaar:&nbsp;</span>
+          <span>{L.beschikbaar}:&nbsp;</span>
           <Tekst waarde={d.availability} zet={zetVeld("availability")} leeg="per direct" />
           <span style={{ padding: `0 ${pt(5)}` }}>·</span>
           <Tekst
@@ -711,7 +718,7 @@ export function CvVel({
             }}
             leeg="0"
           />
-          <span>&nbsp;jaar ervaring</span>
+          <span>&nbsp;{L.jaarErvaring}</span>
         </div>
         <div style={{ position: "relative", height: 1, background: KLEUR.line, marginTop: pt(15) }}>
           <span style={{ position: "absolute", left: 0, top: pt(-1.2), width: pt(48), height: pt(2.4), background: accent }} />
@@ -768,9 +775,9 @@ export function CvVel({
               </div>
             ))}
           </div>
-          {werk.anoniem && (
+          {doc.anonymNote && (
             <p style={{ fontSize: pt(7.4), color: KLEUR.faint, lineHeight: pt(9.4), marginTop: pt(6) }}>
-              Dit CV is geanonimiseerd. Volledige gegevens en een kennismaking lopen via {doc.companyName}.
+              {doc.anonymNote}
             </p>
           )}
 
@@ -780,7 +787,7 @@ export function CvVel({
           {doc.candidateLines.length > 0 && (
             <div>
               <div className={KOP} style={{ ...kapitaal(6.9, TRACK), color: KLEUR.muted }}>
-                Kandidaat
+                {L.kandidaat}
               </div>
               <div style={{ height: 1, background: KLEUR.hair, marginTop: pt(3) }} />
               {doc.candidateLines.map((l) => (
@@ -804,7 +811,7 @@ export function CvVel({
       <footer style={{ marginTop: pt(16), paddingTop: pt(4), borderTop: `1px solid ${KLEUR.line}` }}>
         <div className="flex items-baseline justify-between" style={{ fontSize: pt(7.25), color: KLEUR.muted }}>
           <span className="truncate">{doc.footerLine}</span>
-          <span className="shrink-0 font-semibold">Pagina 1 van {paginas}</span>
+          <span className="shrink-0 font-semibold">{paginaRegel(werk.taal, 1, paginas)}</span>
         </div>
       </footer>
     </div>

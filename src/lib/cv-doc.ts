@@ -1,6 +1,7 @@
 import type { CvProfile } from "@prisma/client";
 import type { CompanySettings } from "./settings";
 import { cvContactRegels, eerdereRegel, kortCv, overKop, type Ingekort } from "./cv-layout";
+import { anoniemNoot, cvLabels, type CvLabels, type CvTaal } from "./cv-taal";
 import {
   cvCertificateSchema,
   cvEducationSchema,
@@ -21,6 +22,10 @@ import {
  * PDF (cv-pdf.ts) en Word (cv-docx.ts) renderen ALLEBEI uit deze ene CvDoc. Dat
  * is bewust: anders lopen twee layouts uit elkaar en stuur je een klant een Word
  * met gegevens die de PDF juist verbergt.
+ *
+ * Hier wordt ook de TAAL van het document vastgelegd: `labels` bevat elk vast
+ * woord dat een renderer op papier zet (zie cv-taal.ts), zodat geen van de drie
+ * renderers nog een eigen Nederlandse string hoeft te kennen.
  */
 
 export type CvDoc = {
@@ -48,6 +53,12 @@ export type CvDoc = {
   companyName: string;
   footerLine: string;
   anonymized: boolean;
+  /** De zin onder het contactblok van een anoniem CV; null op een CV op naam. */
+  anonymNote: string | null;
+  /** De taal van het document (niet van de app) — zie cv-taal.ts. */
+  taal: CvTaal;
+  /** Elk vast woord dat een renderer afdrukt, in de taal van het document. */
+  labels: CvLabels;
 };
 
 function compact(items: (string | null | undefined)[]): string[] {
@@ -151,6 +162,8 @@ export type CvDocBron = {
   anonymize: boolean;
   /** Functies die van het CV af zijn → worden de regel "Eerdere opdrachten". */
   verborgen: readonly CvExperience[];
+  /** De taal van het document; weggelaten = Nederlands. */
+  taal?: CvTaal;
 };
 
 /**
@@ -168,15 +181,17 @@ export function cvDocVan(
   candidate?: CandidateContact | null,
 ): CvDoc {
   const { data } = bron;
-  const eerdereOpdrachten = eerdereRegel(bron.verborgen);
+  const taal: CvTaal = bron.taal ?? "nl";
+  const labels = cvLabels(taal);
+  const eerdereOpdrachten = eerdereRegel(bron.verborgen, taal);
   const anon = bron.anonymize;
 
   const clean = (s: string) => (anon ? scrubContacts(s) : s);
 
   const metaParts = compact([
     data.location,
-    data.availability ? `Beschikbaar: ${data.availability}` : "",
-    data.yearsExperience != null ? `${data.yearsExperience} jaar ervaring` : "",
+    data.availability ? `${labels.beschikbaar}: ${data.availability}` : "",
+    data.yearsExperience != null ? `${data.yearsExperience} ${labels.jaarErvaring}` : "",
   ]);
 
   const companyName = settings.companyName || "Q4S";
@@ -186,7 +201,7 @@ export function cvDocVan(
     displayName,
     headline: data.headline,
     metaLine: metaParts.join("  ·  "),
-    summaryLabel: overKop(displayName, anon),
+    summaryLabel: overKop(displayName, anon, taal),
     summary: clean(data.summary),
     skills: data.skills,
     languages: data.languages,
@@ -197,18 +212,27 @@ export function cvDocVan(
     earlierLine: eerdereOpdrachten ? clean(eerdereOpdrachten) : null,
     education: data.education,
     certificates: data.certificates,
-    contactLabel: "Uw contactpersoon",
+    contactLabel: labels.contact,
     contactLines: cvContactRegels(),
     candidateLines: anon ? [] : compact([candidate?.email, candidate?.phone, candidate?.linkedinUrl]),
     companyName,
     footerLine: footer(settings, companyName),
     anonymized: anon,
+    anonymNote: anon ? anoniemNoot(taal, companyName) : null,
+    taal,
+    labels,
   };
 }
 
 /**
  * Het opgeslagen profiel → het CV. De inkort-regels (zie `kortCv`) draaien hier
  * één keer; wat eraf valt wordt de regel "Eerdere opdrachten".
+ *
+ * ALTIJD NEDERLANDS. Wat er in de map staat is de Nederlandse versie — `CvProfile`
+ * heeft geen taalkolom, dus een Engels CV kan er niet náást bewaard worden. Een
+ * Engels CV maak je in de editor en download je daar als PDF (zie `wisselTaal` in
+ * cv-layout.ts); de PDF/Word-links van een opgeslagen profiel geven dus het
+ * Nederlandse CV.
  */
 export function buildCvDoc(
   profile: CvProfile,
@@ -225,7 +249,9 @@ export function cvWeggelaten(profile: CvProfile): Ingekort["verborgen"] {
 }
 
 /**
- * Bestandsnaam voor de download: "Q4S-CV-Jan-D.pdf".
+ * Bestandsnaam voor de download: "Q4S-CV-Jan-D.pdf", en "Q4S-CV-Jan-D-EN.pdf"
+ * voor de Engelse versie — twee downloads van dezelfde kandidaat mogen elkaar in
+ * de map Downloads niet overschrijven, en je wilt kunnen zien wat je doorstuurt.
  *
  * Een Content-Disposition-header is ASCII, dus accenten moeten eruit. Wél éérst
  * translitereren: kaal filteren maakte van "Michał W." het rare "Micha-W..pdf" —
@@ -240,5 +266,6 @@ export function cvFileName(doc: CvDoc, ext: "pdf" | "docx"): string {
     .replace(/[^\w]+/g, "-")
     .replace(/-+/g, "-")
     .replace(/^-+|-+$/g, "");
-  return `Q4S-CV-${safe || "kandidaat"}.${ext}`;
+  const taal = doc.taal && doc.taal !== "nl" ? `-${doc.taal.toUpperCase()}` : "";
+  return `Q4S-CV-${safe || "kandidaat"}${taal}.${ext}`;
 }

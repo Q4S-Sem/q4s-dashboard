@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { HandmatigPlaatsen } from "../HandmatigPlaatsen";
 import { notFound } from "next/navigation";
 import { ExternalLink, Image as ImageIcon, Megaphone, PencilLine, Send } from "lucide-react";
 import { Card } from "@/components/ui/card";
@@ -12,7 +13,6 @@ import { SOCIAL_PLATFORMS, SOCIAL_POST_STATUSES } from "@/lib/domain";
 import { getCompanySettings } from "@/lib/settings";
 import { cardDefaultsFromVacancy, cardToParams } from "@/lib/linkedin-card";
 import { buildLinkedinPost, eersteReactie, hookOpties, postLength, LINKEDIN_MAX } from "@/lib/linkedin-template";
-import { BINNENKORT } from "@/lib/online-flow";
 import { postInput } from "@/lib/vacature-teksten";
 import { formatDate } from "@/lib/utils";
 import { getVacatureDossier } from "../data";
@@ -22,7 +22,6 @@ import { getVacatureDossier } from "../data";
 // afbeelding in Q4S-huisstijl ernaast, klaar om te kopiëren en te plaatsen.
 // Tekst en afbeelding komen uit de bestaande bouwstenen (linkedin-template +
 // linkedin-card/-og), dus ze zien er precies zo uit als in de LinkedIn-studio.
-// Instagram en TikTok staan als grijze kaarten in beeld.
 //
 // "Gepost" vinkt af dat de post op LinkedIn staat (dezelfde `markeerGepost` als
 // de studio) — er gaat nooit iets automatisch naar LinkedIn; plaatsen doe je
@@ -181,22 +180,7 @@ export default async function VacatureSocialPage({ params }: { params: Promise<{
         </Sectie>
       )}
 
-      {/* De kanalen die er later bij komen */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {BINNENKORT.map((k) => (
-          <Card key={k.id} className="border-dashed bg-ink-50/40">
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-              <h2 className="flex items-center gap-2 text-[14px] font-bold text-ink-400">
-                <Megaphone className="h-4 w-4" /> {k.label}
-              </h2>
-              <span className="rounded-full bg-ink-100 px-1.5 py-px text-[10.5px] font-semibold text-ink-400 uppercase">
-                binnenkort
-              </span>
-              <span className="ml-auto text-[12.5px] text-ink-400">nog niet aangesloten</span>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <HandmatigPlaatsen tekst={post} />
     </div>
   );
 }

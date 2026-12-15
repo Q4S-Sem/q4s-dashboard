@@ -19,8 +19,14 @@ export function TestConnectionButton({
   function run() {
     setResult(null);
     start(async () => {
-      const r = await testAiConnection(provider);
-      setResult({ ok: r.ok, message: r.message });
+      try {
+        const r = await testAiConnection(provider);
+        setResult({ ok: r.ok, message: r.message });
+      } catch {
+        // Buiten de Vercel-productieomgeving zet de proxy elke POST — dus ook
+        // deze server action — op 403. Dat is geen crash van het dashboard.
+        setResult({ ok: false, message: "De test kon niet starten. Op deze omgeving staan wijzigingen uit; probeer het op de live-omgeving." });
+      }
     });
   }
 

@@ -1,5 +1,5 @@
 "use server";
-import { vereisBeheerder } from "@/lib/session";
+import { currentUser, vereisBeheerder } from "@/lib/session";
 
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
@@ -8,6 +8,7 @@ import { db } from "@/lib/db";
 import { parseForm, type FormState } from "@/lib/form";
 import { APP_USER_ROLE_VALUES } from "@/lib/domain";
 import { hashPassword } from "@/lib/password";
+import { blijftZonderBeheerder, GEEN_BEHEERDER_OVER } from "./laatste-beheerder";
 
 const UserSchema = z.object({
   name: z.string().min(1, "Naam is verplicht"),
@@ -15,7 +16,7 @@ const UserSchema = z.object({
   jobTitle: z.string().optional(),
   phone: z.string().optional(),
   role: z.enum(APP_USER_ROLE_VALUES).default("GEBRUIKER"),
-  password: z.string().optional(),
+  password: z.string().trim().refine(p => !p || p.length >= 8, "Kies minstens 8 tekens.").optional(),
 });
 
 /**
@@ -33,6 +34,15 @@ function cleanHrefJson(raw: FormDataEntryValue | null): string {
   } catch {
     return "[]";
   }
+}
+
+/** De id's van alle gebruikers die nu beheerder zijn én kunnen inloggen. */
+async function actieveBeheerderIds(tx: Pick<typeof db, "appUser">): Promise<string[]> {
+  const rows = await tx.appUser.findMany({
+    where: { role: "ADMIN", active: true },
+    select: { id: true },
+  });
+  return rows.map((r) => r.id);
 }
 
 function readAccess(formData: FormData, role: string): { allowedHubs: string; allowedPages: string } {
@@ -92,6 +102,8 @@ export async function updateUser(
   const pw = parsed.data.password?.trim();
   const access = readAccess(formData, parsed.data.role);
 
+  if (pw && (await currentUser())?.id === id) return { error: "Wijzig je eigen wachtwoord via Beveiliging." };
+
   const data: {
     name: string;
     email: string;
@@ -116,7 +128,12 @@ export async function updateUser(
   if (pw) data.passwordHash = hashPassword(pw);
 
   try {
-    await db.appUser.update({ where: { id }, data });
+    const updated = await db.$transaction(async tx => {
+      if (blijftZonderBeheerder(await actieveBeheerderIds(tx), id, { role: parsed.data.role, active })) return false;
+      await tx.appUser.update({ where: { id }, data });
+      return true;
+    }, { isolationLevel: "Serializable" });
+    if (!updated) return { error: GEEN_BEHEERDER_OVER };
   } catch {
     return { error: "Opslaan mislukt — e-mailadres mogelijk al in gebruik." };
   }
@@ -129,7 +146,12 @@ export async function deleteUser(formData: FormData) {
   await vereisBeheerder();
   const id = String(formData.get("id") ?? "");
   if (!id) return;
-  await db.appUser.delete({ where: { id } });
+  const removed = await db.$transaction(async tx => {
+    if (blijftZonderBeheerder(await actieveBeheerderIds(tx), id, null)) return false;
+    await tx.appUser.delete({ where: { id } });
+    return true;
+  }, { isolationLevel: "Serializable" });
+  if (!removed) redirect("/gebruikers?error=laatste-beheerder");
   revalidatePath("/gebruikers");
   redirect("/gebruikers");
 }

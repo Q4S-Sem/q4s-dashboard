@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { HandmatigPlaatsen } from "../HandmatigPlaatsen";
 import { ArrowRight, Megaphone, MessageSquare, PencilLine, Save, Sparkles } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/field";
@@ -20,7 +21,6 @@ import {
   postLength,
 } from "@/lib/linkedin-template";
 import {
-  KANALEN,
   missendeSecties,
   postInput,
   websiteSecties,
@@ -92,7 +92,6 @@ export function Teksten({
   const reactie = eersteReactie(input);
   const tekens = postLength(post);
 
-  const binnenkort = KANALEN.filter((k) => k.binnenkort);
 
   return (
     <div className="space-y-4">
@@ -291,25 +290,7 @@ export function Teksten({
         </Card>
       </div>
 
-      {/* De kanalen die er later bij komen: wel in beeld, nog niet te doen. */}
-      <div className="grid gap-4 sm:grid-cols-2">
-        {binnenkort.map((k) => (
-          <Card key={k.id} className="border-dashed bg-ink-50/40">
-            <div className="flex flex-wrap items-center gap-2 px-4 py-3">
-              <h2 className="flex items-center gap-2 text-[14px] font-bold text-ink-400">
-                <Megaphone className="h-4 w-4" /> {k.label}
-              </h2>
-              <span className="rounded-full bg-ink-100 px-1.5 py-px text-[10.5px] font-semibold text-ink-400 uppercase">
-                binnenkort
-              </span>
-              <span className="ml-auto text-[12.5px] text-ink-400">
-                {k.wat}
-                {k.max ? ` · max ${k.max.toLocaleString("nl-NL")} tekens` : ""}
-              </span>
-            </div>
-          </Card>
-        ))}
-      </div>
+      <HandmatigPlaatsen tekst={post} />
     </div>
   );
 }

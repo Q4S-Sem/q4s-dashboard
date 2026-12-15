@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ChevronRight, Plus, Search, X } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
@@ -29,6 +29,10 @@ export function Team({ users, me }: { users: Member[]; me: string }) {
     dialog.current?.showModal();
     dialog.current?.scrollTo(0, 0);
   }
+  // Na opslaan stuurt de server action ons terug naar /gebruikers en komt de
+  // lijst ververst binnen. Sluit het paneel dan zelf: anders blijft het met de
+  // oude waarden open staan over de bijgewerkte tabel heen.
+  useEffect(() => { dialog.current?.close(); }, [users]);
   const active = users.filter(u => u.active).length;
   const rows = users.filter(u => (!tab || u.active === (tab === 1)) && (!role || u.role === role) &&
     [u.name, u.email, u.jobTitle].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
@@ -64,7 +68,6 @@ export function Team({ users, me }: { users: Member[]; me: string }) {
     </div>
     <dialog ref={dialog} aria-labelledby="user-heading" onClose={() => setPerson(undefined)} className="fixed inset-y-0 mr-0 ml-auto h-dvh max-h-dvh w-full max-w-lg overflow-y-auto bg-white p-4 text-ink-900 backdrop:bg-black/30 sm:p-6">
       <div className="mb-4 flex items-center justify-between"><h2 id="user-heading" className="text-xl font-semibold">{person?.name ?? "Nieuwe gebruiker"}</h2><button aria-label="Sluiten" className="p-2" onClick={() => dialog.current?.close()}><X size={18}/></button></div>
-      <p className="mb-4 text-sm text-ink-600">Proefversie · wijzigingen worden niet opgeslagen.</p>
       {person !== undefined && <GebruikerForm key={person?.id ?? "new"} user={person ?? undefined} action={person ? updateUser : createUser} isSelf={me === person?.id}
         navTree={tree} initialHubs={person?.allowedHubs ?? []} initialPages={person?.allowedPages ?? []}
         cancelHref="/gebruikers" onClose={() => dialog.current?.close()} submitLabel="Opslaan"/>}

@@ -227,9 +227,7 @@ export default async function DezeWeekPage({
       {gekozen === "versturen" && <LijstVersturen concepten={concepten} standen={standen} weekKey={week.key} echt={echt} />}
       {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} echt={echt} />}
 
-      <p className="text-xs text-ink-400">
-        Proefversie · alleen lezen. Er worden geen facturen verstuurd of betalingen uitgevoerd.
-      </p>
+      {!echt && <p className="text-xs text-ink-500">Testmodus · er worden geen facturen verstuurd of betalingen uitgevoerd.</p>}
     </div>
   );
 }

@@ -16,7 +16,7 @@ export default async function NieuweGebruikerPage() {
       </BackLink>
       <PageHeader
         title="Nieuwe gebruiker"
-        description="Proefversie · wijzigingen worden niet opgeslagen."
+        description="Voeg een medewerker toe die met het dashboard werkt."
       />
       <GebruikerForm
         action={createUser}

@@ -20,6 +20,7 @@ import { cn, formatCurrency, formatDate, formatHours } from "@/lib/utils";
 import { Actie, NogNiet } from "./TestBron";
 import { pakAfwijkingOp } from "./actions";
 import { verstuurGoedgekeurdeConcepten } from "./verkoop/actions";
+import { KLANTMAIL_UIT } from "@/lib/send-invoice";
 
 // ---------------------------------------------------------------------------
 // De vier lijsten onder de stappenbalk van "Deze week". Alleen tonen: tellen en
@@ -291,7 +292,9 @@ export function LijstVersturen({
   return (
     <Card className="overflow-hidden">
       <Kop titel="Klaar om te versturen" aantal={concepten.length}>
-        {echt && klaar > 0 ? (
+        {echt && KLANTMAIL_UIT ? (
+          <span className="text-sm text-ink-600">Klantmail staat uit. Open de conceptmail per factuur.</span>
+        ) : echt && klaar > 0 ? (
           // De server bepaalt zélf opnieuw welke facturen mee mogen; dit is een
           // bevestigde klik, geen automaat. KLANTMAIL_UIT houdt alles nog tegen.
           <ConfirmSubmit
@@ -326,7 +329,7 @@ export function LijstVersturen({
             <TH className="hidden md:table-cell">Periode</TH>
             <TH className="text-right">Bedrag</TH>
             <TH>Controle</TH>
-            <ActieKop aantal={2} />
+            <ActieKop aantal={3} />
           </TR>
         </THead>
         <TBody>
@@ -339,6 +342,11 @@ export function LijstVersturen({
                 <TD className="hidden md:table-cell">{c.periodeLabel}</TD>
                 <TD className="text-right font-medium text-ink-900">{formatCurrency(c.bedrag)}</TD>
                 <TD><Badge color={kleur[s.toon]}>{s.label}</Badge></TD>
+                <ActieCel>
+                  <Actie href={echt && c.href ? `${c.href}/mail` : null} title="Mail en bijlagen controleren zonder te versturen">
+                    <Mail className="h-3.5 w-3.5" /> Conceptmail
+                  </Actie>
+                </ActieCel>
                 <ActieCel>
                   <Actie href={echt && c.href ? `${c.href}/pdf` : null} title="De factuur als PDF">
                     <FileText className="h-3.5 w-3.5" /> PDF

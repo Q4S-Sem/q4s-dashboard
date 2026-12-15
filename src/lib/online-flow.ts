@@ -36,12 +36,6 @@ export const STAND_LABEL: Record<Stand, string> = {
 /** De drie secties die een vacaturepagina op q4s.nl nodig heeft. */
 export const TEKST_SECTIES = 3;
 
-/** Kanalen die er nog bij komen: wél in beeld, nog niet te gebruiken. */
-export const BINNENKORT = [
-  { id: "INSTAGRAM", label: "Instagram" },
-  { id: "TIKTOK", label: "TikTok" },
-] as const;
-
 /** Eén vacature in de flow — een vacature-deal, zijn website-vacature, of beide. */
 export type OnlineRij = {
   /** "d:<dealId>" of "v:<vacancyId>". */
@@ -107,7 +101,7 @@ export function stapWebsite(r: OnlineRij): Stand {
 const linkedin = (p: { platform: string }) => p.platform === "LINKEDIN";
 
 /** Stap 4 — social: gepost op LinkedIn is klaar; een concept of een
- *  klaargezette tekst is bezig. Instagram en TikTok komen later. */
+ *  klaargezette tekst is bezig. Handmatig kopiëren telt niet als publicatie. */
 export function stapSocial(r: OnlineRij): Stand {
   if (r.posts.some((p) => linkedin(p) && p.status === "PUBLISHED")) return "klaar";
   if (r.posts.some(linkedin) || r.linkedinTekst) return "bezig";

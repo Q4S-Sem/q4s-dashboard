@@ -25,8 +25,9 @@ export function GebruikerForm({
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   user?: Pick<AppUser, "id" | "name" | "email" | "jobTitle" | "phone" | "role" | "active">;
-  /** Bewerk je je eigen account? Dan verdwijnt het directe wachtwoordveld:
-   *  je eigen wachtwoord loopt via de bevestiging per e-mail eronder. */
+  /** Bewerk je je eigen account? Dan verdwijnt het directe wachtwoordveld: je
+   *  eigen wachtwoord loopt via Beveiliging, met een bevestiging per e-mail.
+   *  Zonder die omweg kan wie even bij je open scherm zit je buitensluiten. */
   isSelf?: boolean;
   submitLabel: string;
   cancelHref: string;
@@ -40,7 +41,7 @@ export function GebruikerForm({
   const [role, setRole] = useState(user?.role ?? "GEBRUIKER");
 
   return (
-    <form data-no-persist action={formAction} onSubmit={event => event.preventDefault()}>
+    <form data-no-persist action={formAction}>
       {user && <input type="hidden" name="id" value={user.id} />}
       <Card>
         <CardContent className="space-y-5">
@@ -102,7 +103,16 @@ export function GebruikerForm({
                 ))}
               </Select>
             </Field>
-            {!isSelf && (
+            {isSelf ? (
+              <Field label="Wachtwoord" hint="Met een bevestigingscode naar je eigen e-mail.">
+                <Link
+                  href="/gebruikers/beveiliging"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Mijn wachtwoord wijzigen
+                </Link>
+              </Field>
+            ) : (
               <Field
                 label="Wachtwoord"
                 htmlFor="password"
@@ -116,7 +126,7 @@ export function GebruikerForm({
                 <Input
                   id="password"
                   name="password"
-                  type="password" disabled
+                  type="password"
                   autoComplete="new-password"
                   placeholder={user ? "••••••••" : "Nieuw wachtwoord"}
                 />
@@ -159,7 +169,7 @@ export function GebruikerForm({
           {onClose ? <button type="button" className={buttonVariants({ variant: "outline" })} onClick={onClose}>Sluiten</button> : <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
             Annuleren
           </Link>}
-          <SubmitButton disabled title="Alleen-lezen in de proefversie">{submitLabel}</SubmitButton>
+          <SubmitButton pendingLabel="Opslaan…">{submitLabel}</SubmitButton>
         </CardFooter>
       </Card>
     </form>

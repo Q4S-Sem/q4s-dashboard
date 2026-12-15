@@ -1,4 +1,5 @@
 import { db } from "@/lib/db";
+import { currentUser } from "@/lib/session";
 import { isVisionConfigured, readyCvTextRoute } from "@/lib/ai";
 import { anonymizeName } from "@/lib/cv-doc";
 import { parseSection, cvCertificateSchema, cvExperienceSchema } from "@/lib/cv-profile";
@@ -33,7 +34,11 @@ export default async function CvOpmaakPage({
 }) {
   const sp = await searchParams;
 
-  const [profiles, kandidaten] = await Promise.all([
+  // Alleen de id, en alleen om de eigen mappen in de browser per gebruiker te
+  // scheiden (zie cv-mappen.ts). Null in de open dev-modus — dan heeft die
+  // browser maar één gebruiker.
+  const [ingelogd, profiles, kandidaten] = await Promise.all([
+    currentUser(),
     db.cvProfile.findMany({
       orderBy: { updatedAt: "desc" },
       include: {
@@ -107,6 +112,7 @@ export default async function CvOpmaakPage({
         beginMap={sp.map?.trim() || "alle"}
         beginZoek={sp.q?.trim() || ""}
         beginWeergave={isCvWeergave(sp.weergave) ? (sp.weergave as CvWeergave) : "alle"}
+        gebruiker={ingelogd?.id ?? null}
         // De codes komen uit `profileFromCandidateCv` ("Opmaken" bij een kandidaat).
         fout={
           sp.fout === "geen-cv"

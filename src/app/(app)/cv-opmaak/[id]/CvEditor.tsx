@@ -11,14 +11,14 @@ import { buttonVariants } from "@/components/ui/button";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { Pil } from "@/components/ui/lijst";
-import { NogNiet } from "@/app/(app)/facturatie/TestBron";
 import { cvDocVan, cvFileName, type CvAfzender } from "@/lib/cv-doc";
 import { maakCvPdfInBrowser, haalPasfoto } from "@/lib/cv-pdf-browser";
 import {
   CV_CONTACT, cvOpslaanData, klusRegel, sectieAantal, toonAlleFuncties, toonFunctie,
-  weggelatenSecties, wisselSectie,
+  weggelatenSecties, wisselSectie, wisselTaal,
   type CvWerk,
 } from "@/lib/cv-layout";
+import { CV_TALEN, cvLabels } from "@/lib/cv-taal";
 import { deleteCvProfile, saveCvProfile } from "../actions";
 import { CV_PROEF_MELDING } from "@/lib/cv-proef";
 import { CvVel, SECTIE_LABELS } from "./CvVel";
@@ -46,6 +46,14 @@ import { CvVel, SECTIE_LABELS } from "./CvVel";
  *
  * 3. CTRL+Z IS ÉÉN LIJST. Elke bewerking geeft een nieuw `CvWerk`-object terug
  *    (zie cv-layout.ts); de editor bewaart er hooguit {@link STAPPEN} van.
+ *
+ * 4. NEDERLANDS OF ENGELS, MET BEHOUD VAN ALLEBEI. De taalknop in de rail (zie
+ *    {@link Taalkeuze}) zet élke vaste tekst van het document om (cv-taal.ts) en
+ *    parkeert de teksten van de taal die je verlaat (`wisselTaal`). Vertalen doet
+ *    de recruiter zelf op het vel: voor een Engels CV gaat er niets extra's naar
+ *    een AI- of vertaaldienst. Wat de map in gaat is altijd het Nederlandse CV —
+ *    model CvProfile heeft geen taalkolom, en net als bij "Goedgekeurd zetten"
+ *    bouwen we geen knop die stilletjes iets anders doet dan hij zegt.
  */
 
 /** Zoveel stappen terug; meer dan dit heeft nog nooit iemand nodig gehad. */
@@ -135,7 +143,7 @@ export function CvEditor({
   const doc = React.useMemo(
     () =>
       cvDocVan(
-        { data: werk.data, verborgen: werk.verborgen, anonymize: werk.anoniem },
+        { data: werk.data, verborgen: werk.verborgen, anonymize: werk.anoniem, taal: werk.taal },
         afzender,
         kandidaat,
       ),
@@ -287,7 +295,8 @@ export function CvEditor({
         {opgeslagen && (
           <p className="mb-2 flex items-start gap-2 rounded-sm border border-emerald-300 bg-emerald-50 px-3 py-2 text-[12.5px] text-emerald-900">
             <Check className="mt-0.5 h-4 w-4 shrink-0" />
-            Opgeslagen in de map. De sectievolgorde en de pasfoto-keuze horen bij dit vel en gaan niet mee.
+            Opgeslagen in de map — het Nederlandse CV. De sectievolgorde, de taalkeuze en de
+            pasfoto-keuze horen bij dit vel en gaan niet mee.
           </p>
         )}
         <p className="flex items-start gap-2 rounded-sm border border-amber-300 bg-amber-50 px-3 py-2 text-[12.5px] text-amber-900">
@@ -305,6 +314,16 @@ export function CvEditor({
             </span>
           )}
         </p>
+        {/* Engels CV: de PDF is het eindproduct, de map blijft Nederlands. */}
+        {werk.taal === "en" && (
+          <p className="mt-2 flex items-start gap-2 rounded-sm border border-ink-200 bg-ink-50 px-3 py-2 text-[12.5px] text-ink-700">
+            <Languages className="mt-0.5 h-4 w-4 shrink-0 text-ink-400" />
+            <span>
+              Download je Engelse versie via “Goedkeuren &amp; PDF” voordat je vertrekt.
+              In de map wordt alleen de Nederlandse versie bewaard.
+            </span>
+          </p>
+        )}
         {fout && (
           <p className="mt-2 rounded-sm border border-red-300 bg-red-50 px-3 py-2 text-[12.5px] text-red-900">{fout}</p>
         )}
@@ -430,15 +449,7 @@ function Rail({
                 : "Vierkant bovenaan de zijkolom."
           }
         />
-        <div className="flex items-start gap-2 px-1 pt-1 text-[11.5px] text-ink-400">
-          <Languages className="mt-px h-3.5 w-3.5 shrink-0" />
-          <span>
-            Taal: Nederlands.{" "}
-            <NogNiet title="Een Engels CV vraagt Engelse koppen én een Engelse uitlezing van het bron-CV; nu zouden de koppen Engels zijn en de inhoud niet. Staat op de lijst.">
-              Engels
-            </NogNiet>
-          </span>
-        </div>
+        <Taalkeuze werk={werk} pas={pas} />
       </Blok>
 
       {/* Het vaste contactblok */}
@@ -553,13 +564,19 @@ function Rail({
           Goedkeuren &amp; PDF
         </button>
         <p className="px-1 pt-1.5 text-[11.5px] text-ink-400">
-          Deze PDF komt uit wat je nu ziet — dezelfde opmaak als de PDF van de server.
+          Deze PDF komt uit wat je nu ziet — dezelfde opmaak als de PDF van de server
+          {werk.taal === "en" && ", en in het Engels"}.
         </p>
         {/* Vaste plek: opslaan en verwijderen. Bij een proef-CV is er niets om in
             te schrijven, dus blijft de rij leeg in plaats van halfdood. */}
         {profielId && (
           <div className="mt-2 flex flex-wrap items-center gap-1.5 border-t border-ink-100 pt-2">
             <Opslaan werk={werk} profielId={profielId} />
+            {werk.taal === "en" && (
+              <span className="w-full px-1 text-[11.5px] text-ink-400">
+                Opslaan legt het Nederlandse CV vast — het Engelse is de PDF hierboven.
+              </span>
+            )}
             <ConfirmSubmit
               action={deleteCvProfile}
               id={profielId}
@@ -578,7 +595,8 @@ function Rail({
           <>
             <p className="px-1 pt-2 text-[11.5px] text-ink-400">
               <span className="inline-flex items-center gap-1">
-                <Lock className="h-3 w-3" /> De versies hieronder zijn de opgeslagen versie, zonder je wijzigingen.
+                <Lock className="h-3 w-3" /> De versies hieronder zijn de opgeslagen (Nederlandse)
+                versie, zonder je wijzigingen.
               </span>
             </p>
             <div className="mt-1.5 flex flex-wrap gap-1.5">
@@ -618,9 +636,10 @@ function Rail({
  * gaan verborgen mee omdat er niet in losse invoervelden gewerkt wordt maar op
  * het A4 zelf — de state ís het formulier.
  *
- * Wat er opgeslagen wordt komt uit {@link cvOpslaanData}: de sectievolgorde en de
- * pasfoto-keuze horen bij dít vel en hebben geen kolom in model CvProfile, dus die
- * blijven erbuiten (en staan er na het opslaan nog gewoon).
+ * Wat er opgeslagen wordt komt uit {@link cvOpslaanData}: de sectievolgorde, de
+ * taalkeuze en de pasfoto-keuze horen bij dít vel en hebben geen kolom in model
+ * CvProfile, dus die blijven erbuiten (en staan er na het opslaan nog gewoon).
+ * Sta je in het Engels, dan gaan hier dus de Nederlandse teksten heen.
  */
 function Opslaan({ werk, profielId }: { werk: CvWerk; profielId: string }) {
   const [state, formAction] = React.useActionState(saveCvProfile, {});
@@ -648,6 +667,66 @@ function Opslaan({ werk, profielId }: { werk: CvWerk; profielId: string }) {
       </SubmitButton>
       {fout && <span className="px-1 text-[11.5px] text-red-700">{fout}</span>}
     </form>
+  );
+}
+
+/**
+ * NEDERLANDS ⇄ ENGELS — een echte knop, geen belofte.
+ *
+ * Wat hij doet staat in `wisselTaal` (cv-layout.ts) en cv-taal.ts: alle vaste
+ * tekst van het document gaat mee (koppen, "Beschikbaar:", de paginaregel,
+ * de anonimiseer-noot), en de teksten van de kandidaat krijg je als kopie om zélf
+ * om te typen. Dat laatste met opzet: automatisch vertalen zou het CV van een
+ * kandidaat naar een vertaaldienst sturen, en daar is niemand om gevraagd.
+ *
+ * De taal die je verlaat blijft staan. Typ je het Engelse CV om en ga je terug
+ * naar Nederlands, dan staat het Nederlandse CV er onveranderd — en dát is ook
+ * wat "Opslaan in map" wegschrijft (CvProfile heeft geen taalkolom).
+ */
+function Taalkeuze({ werk, pas }: { werk: CvWerk; pas: (f: (w: CvWerk) => CvWerk) => void }) {
+  const nieuw = werk.anderetaal === null;
+  return (
+    <div className="pt-1">
+      <div className="flex items-center gap-2 px-1">
+        <Languages className="h-4 w-4 shrink-0 text-ink-400" />
+        <span className="min-w-0 flex-1 text-[13px] font-medium text-ink-800">Taal van het CV</span>
+        <div className="flex rounded-lg border border-ink-200 p-0.5">
+          {CV_TALEN.map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => pas((w) => wisselTaal(w, t.id))}
+              aria-pressed={werk.taal === t.id}
+              title={
+                t.id === "nl"
+                  ? "Nederlandse koppen. Dit is ook de versie die in de map staat."
+                  : "Engelse koppen. De teksten van de kandidaat typ je zelf om — er gaat niets naar een vertaaldienst."
+              }
+              className={cn(
+                "h-[22px] rounded-[6px] px-2 text-[11.5px] font-semibold",
+                werk.taal === t.id ? "bg-ink-900 text-white" : "text-ink-600 hover:text-ink-900",
+              )}
+            >
+              {t.kort}
+            </button>
+          ))}
+        </div>
+      </div>
+      <p className="px-1 pt-0.5 text-[11.5px] leading-snug text-ink-400">
+        {werk.taal === "en" ? (
+          <>
+            De koppen, “{cvLabels("en").beschikbaar}:” en de paginaregel staan in het Engels.{" "}
+            {nieuw
+              ? "De teksten zijn nog de Nederlandse: typ ze op het vel om."
+              : "Je Engelse teksten staan klaar."}{" "}
+            De Nederlandse versie blijft bewaard — ook na “Opslaan in map”, want die legt altijd het
+            Nederlandse CV vast.
+          </>
+        ) : (
+          "Nederlands. Zet hem op EN voor een Engels CV: de koppen gaan mee, de teksten vertaal je zelf op het vel (er gaat niets naar een vertaaldienst)."
+        )}
+      </p>
+    </div>
   );
 }
 

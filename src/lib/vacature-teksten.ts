@@ -1,6 +1,6 @@
 // ---------------------------------------------------------------------------
 // DE TEKST VAN EEN VACATURE PER KANAAL: website (lang), LinkedIn (kort) en de
-// kanalen die er later bij komen. Pure laag onder het tabblad Tekst van het
+// handmatige kanalen. Pure laag onder het tabblad Tekst van het
 // vacature-dossier, zodat één vacature overal dezelfde tekst oplevert.
 //
 // Niets nieuws verzonnen: de website-secties zijn de velden die ook op q4s.nl
@@ -18,12 +18,12 @@ import {
   type PostInput,
 } from "./linkedin-template";
 
-/** De kanalen van de flow; Instagram en TikTok zijn nog niet te gebruiken. */
+/** De kanalen van de flow; open bevat alleen de vaste bestemming voor handmatig plaatsen. */
 export const KANALEN = [
-  { id: "WEBSITE", label: "Website", wat: "de lange tekst op q4s.nl", max: null, binnenkort: false },
-  { id: "LINKEDIN", label: "LinkedIn", wat: "korte post, afbeelding erbij", max: LINKEDIN_MAX, binnenkort: false },
-  { id: "INSTAGRAM", label: "Instagram", wat: "korte tekst bij een beeld", max: 2200, binnenkort: true },
-  { id: "TIKTOK", label: "TikTok", wat: "tekst onder een video", max: 2200, binnenkort: true },
+  { id: "WEBSITE", label: "Website", wat: "de lange tekst op q4s.nl", max: null },
+  { id: "LINKEDIN", label: "LinkedIn", wat: "korte post, afbeelding erbij", max: LINKEDIN_MAX },
+  { id: "INSTAGRAM", label: "Instagram", wat: "korte tekst bij een beeld", max: 2200, open: "https://www.instagram.com/" },
+  { id: "TIKTOK", label: "TikTok", wat: "tekst onder een video", max: 2200, open: "https://www.tiktok.com/tiktokstudio/upload" },
 ] as const;
 
 export type Kanaal = (typeof KANALEN)[number]["id"];

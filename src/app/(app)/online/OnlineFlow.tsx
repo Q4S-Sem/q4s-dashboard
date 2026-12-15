@@ -2,6 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
+import { KANALEN } from "@/lib/vacature-teksten";
 import {
   ArrowRight,
   Briefcase,
@@ -22,7 +23,6 @@ import { sinds } from "@/lib/lijst";
 import { DISCIPLINES, labelFor } from "@/lib/domain";
 import { cn, formatDate } from "@/lib/utils";
 import {
-  BINNENKORT,
   STAND_LABEL,
   STAP_LABEL,
   STAPPEN,
@@ -283,15 +283,15 @@ function Stappenbalk({
               <span className="text-[12.5px] text-ink-500">
                 {wacht === 1 ? "wacht hier" : "wachten hier"} · {klaarTekst[s]}
               </span>
-              {/* Instagram en TikTok komen later: wel in beeld, nog niet te doen. */}
+
               {s === "social" && (
                 <span className="mt-0.5 flex flex-wrap items-center gap-1">
-                  {BINNENKORT.map((k) => (
+                  {KANALEN.filter(k => "open" in k).map((k) => (
                     <span
                       key={k.id}
                       className="rounded-full bg-ink-100 px-1.5 py-px text-[10.5px] font-semibold text-ink-400"
                     >
-                      {k.label} binnenkort
+                      {k.label} · handmatig
                     </span>
                   ))}
                 </span>
@@ -461,12 +461,11 @@ function paneelVan(r: OnlineRij) {
           <Eigenschap icoon={<Megaphone />} label="LinkedIn">
             {st.social === "klaar" ? "gepost" : st.social === "bezig" ? "tekst klaar" : null}
           </Eigenschap>
-          {BINNENKORT.map((k) => (
+          {KANALEN.filter(k => "open" in k).map((k) => (
             <Eigenschap key={k.id} icoon={<Megaphone />} label={k.label}>
-              {null}
+              {gegevensHref(r) && <Link className="underline" href={`${gegevensHref(r)}/social#${k.id}`}>Tekst maken</Link>}
             </Eigenschap>
           ))}
-          <p className="mt-1.5 text-[12px] text-ink-400">Instagram en TikTok komen er later bij.</p>
         </div>
       </>
     ),

@@ -101,10 +101,11 @@ test("de LinkedIn-variant is korter dan de limiet en noemt de functie", () => {
 
 // --- De kanalen -------------------------------------------------------------
 
-test("website en LinkedIn kunnen nu, Instagram en TikTok komen later", () => {
+test("Instagram en TikTok openen alleen handmatig, zonder vacaturegegevens in de URL", () => {
   assert.deepEqual(KANALEN.map((k) => k.id), ["WEBSITE", "LINKEDIN", "INSTAGRAM", "TIKTOK"]);
-  assert.deepEqual(KANALEN.filter((k) => k.binnenkort).map((k) => k.label), ["Instagram", "TikTok"]);
+  assert.deepEqual(KANALEN.filter((k) => "open" in k).map((k) => k.label), ["Instagram", "TikTok"]);
   assert.equal(KANALEN.find((k) => k.id === "LINKEDIN")!.max, LINKEDIN_MAX);
+  assert.deepEqual(KANALEN.flatMap(k => "open" in k ? [k.open] : []), ["https://www.instagram.com/", "https://www.tiktok.com/tiktokstudio/upload"]);
   // De lange tekst op de website heeft geen tekenlimiet.
   assert.equal(KANALEN.find((k) => k.id === "WEBSITE")!.max, null);
 });
