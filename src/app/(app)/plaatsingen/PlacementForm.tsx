@@ -1028,7 +1028,7 @@ export function PlacementForm({
 
   // Start/eind gecontroleerd, zodat de snelle duur-knoppen de einddatum kunnen zetten.
   const [startDate, setStartDate] = useState<string>(
-    draft?.startDate ??
+    draft ? (draft.startDate ?? "") :
       (placement?.startDate
         ? new Date(placement.startDate).toISOString().slice(0, 10)
         : new Date().toISOString().slice(0, 10)),
