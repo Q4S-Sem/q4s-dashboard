@@ -1,5 +1,6 @@
 "use server";
 
+import { canAccessPath } from "@/components/nav";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { explorerConfig } from "@/lib/cloud";
@@ -15,7 +16,9 @@ const terug = (pad: string, extra = "") =>
   `/data?pad=${encodeURIComponent(["OneDrive", pad].filter(Boolean).join("/"))}${extra ? `&${extra}` : ""}`;
 
 async function toegang() {
-  if (authRequired() && !(await currentUser())) redirect("/login");
+  const user = await currentUser();
+  if (authRequired() && !user) redirect("/login");
+  if (!canAccessPath("/data", user) || !canAccessPath("/data/cloud", user)) redirect("/");
   const cfg = await explorerConfig();
   if (!cfg) redirect("/data?fout=geen-koppeling");
   return cfg;

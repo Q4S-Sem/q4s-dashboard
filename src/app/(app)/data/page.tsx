@@ -1,3 +1,7 @@
+import { currentUser, authRequired } from "@/lib/session";
+import { redirect } from "next/navigation";
+import { canAccessPath, type UserAccess } from "@/components/nav";
+import { dataHubs, dataMappen } from "@/lib/data-hubs";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -70,14 +74,18 @@ function icoon(it: Item) {
 export default async function DataPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const pad = veiligPad(sp.pad);
-  const cfg = await explorerConfig();
+  const user = await currentUser();
+  if (!user && authRequired()) redirect("/login");
+  if (!canAccessPath("/data", user)) redirect("/");
+  const cloud = canAccessPath("/data/cloud", user);
+  const cfg = cloud ? await explorerConfig() : null;
 
   // Eén verkenner over alles: de dashboard-mappen (werknemers, klanten,
   // plaatsingen, documenten, …) en — indien gekoppeld — de map OneDrive.
   const inOneDrive = pad === ONEDRIVE || pad.startsWith(`${ONEDRIVE}/`);
   const odPad = inOneDrive ? pad.slice(ONEDRIVE.length + 1) : "";
-  const lijst = cfg && inOneDrive ? await graphList(cfg, odPad) : await dashboardMap(pad, Boolean(cfg));
-  const items = lijst.ok ? lijst.items.filter((i) => matchtZoek(sp.q, i.name)) : [];
+  const lijst: Lijst = cfg && inOneDrive ? await graphList(cfg, odPad) : await dashboardMap(pad, Boolean(cfg), user);
+  const items = lijst.ok ? lijst.items.filter((i) => matchtZoek(sp.q, i.name, i.sub, i.zoek)) : [];
   const delen = pad ? pad.split("/") : [];
   const href = (p: string) => (p ? `/data?pad=${encodeURIComponent(p)}` : "/data");
   const ouder = delen.slice(0, -1).join("/");
@@ -88,10 +96,10 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
         <div>
           <h1 className="q4s-display text-[22px]">Data</h1>
           <p className="text-[13px] text-ink-400">
-            {inOneDrive ? "De Q4S-OneDrive — wat je hier doet, staat ook in OneDrive" : "Alle gegevens van het dashboard, per map"}
+            {inOneDrive ? "De Q4S-OneDrive — wat je hier doet, staat ook in OneDrive" : "Dossiers en bestanden · Open een hub voor de bijbehorende pagina’s"}
           </p>
         </div>
-        {!cfg && (
+        {cloud && !cfg && (
           <Link href="/data/cloud" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <Cloud className="h-4 w-4" /> OneDrive koppelen
           </Link>
@@ -131,7 +139,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
                 href={href(delen.slice(0, i + 1).join("/"))}
                 className={cn("rounded px-1.5 py-1 hover:bg-ink-100", i === delen.length - 1 ? "font-semibold text-ink-900" : "text-ink-600")}
               >
-                {d}
+                {delen[0] === "Documenten" && i === 2 ? "Bestanden" : d}
               </Link>
             </span>
           ))}
@@ -180,13 +188,14 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
       ) : (
         !pad ? (
           // Overzicht: gekleurde tegels, elke map een eigen kleur.
-          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
             {items.map((it: Item) => {
               const { Icon } = icoon(it);
               const t = it.tint ?? TINT.slate;
               return (
                 <Link
                   key={it.id}
+                  prefetch={false}
                   href={it.href ?? href(it.name)}
                   className="group flex items-center gap-4 rounded-lg border border-ink-200 bg-white p-4 transition-colors hover:border-ink-300 hover:bg-ink-50"
                 >
@@ -196,7 +205,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-[15px] font-semibold text-ink-900">{it.name}</span>
                     <span className="block text-xs text-ink-400">
-                      {it.childCount == null ? "openen" : `${it.childCount} ${it.childCount === 1 ? "item" : "items"}`}
+                      {it.sub ?? (it.childCount == null ? "Openen" : `${it.childCount} ${it.childCount === 1 ? "item" : "items"}`)}
                     </span>
                   </span>
                   <ChevronRight className="h-4 w-4 shrink-0 text-ink-300 transition group-hover:translate-x-0.5 group-hover:text-ink-500" />
@@ -207,7 +216,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
         ) : (
           // In een map: mappenstructuur als lijst (zoals Verkenner), geen tegels.
           <div className="overflow-hidden rounded-xl border border-ink-200 bg-white">
-            <div className="grid grid-cols-[minmax(0,1fr)_8rem_2rem] gap-4 border-b border-ink-100 bg-ink-50/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-ink-400">
+            <div className="grid grid-cols-[minmax(0,1fr)_auto_1rem] gap-4 border-b border-ink-100 bg-ink-50/60 px-4 py-2 text-[11px] font-semibold uppercase tracking-wide text-ink-400">
               <span>Naam</span>
               <span className="text-right">Inhoud</span>
               <span />
@@ -237,7 +246,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
                     )}
                   </>
                 );
-                const cls = "group grid grid-cols-[minmax(0,1fr)_8rem_2rem] items-center gap-4 px-4 py-2.5 transition-colors hover:bg-ink-50";
+                const cls = "group grid grid-cols-[minmax(0,1fr)_auto_1rem] items-center gap-4 px-4 py-2.5 transition-colors hover:bg-ink-50";
                 return (
                   <li key={it.id}>
                     {extern ? (
@@ -258,6 +267,7 @@ export default async function DataPage({ searchParams }: { searchParams: Promise
 
 type Item = DriveItem & {
   sub?: string;
+  zoek?: string;
   /** Opent deze dashboardpagina i.p.v. de map/het bestand. */
   href?: string;
   icon?: typeof FileIcon;
@@ -286,39 +296,63 @@ const record = (id: string, name: string, href: string, sub: string | undefined,
   id, name, isFolder: false, size: 0, childCount: null, modified: null, webUrl: null, href, sub, icon,
 });
 
-/**
- * Het Overzicht als mappen:
- *   ""                       → Werknemers · Klanten · Plaatsingen · Documenten · Analyses · Marktkansen · Archief (· OneDrive)
- *   "Werknemers"/"Klanten"/"Plaatsingen" → één kaart per record, klik = dossier
- *   "Documenten/…"           → soort → werknemer → bestanden
- */
-async function dashboardMap(pad: string, metOneDrive: boolean): Promise<Lijst> {
-  const [top, ...rest] = pad ? pad.split("/") : [];
+const nietGearchiveerd = { status: { not: "ARCHIVED" } };
+
+async function dashboardMap(pad: string, metOneDrive: boolean, user: UserAccess | null): Promise<Lijst> {
+  const [top, ...rest] = pad.split("/");
+  const hubs = dataHubs(user);
+  const mappen = dataMappen(user);
+  const tellers: Record<string, () => Promise<number>> = {
+    "/werknemers": () => db.consultant.count(),
+    "/klanten": () => db.client.count(),
+    "/plaatsingen": () => db.placement.count({ where: nietGearchiveerd }),
+    "/plaatsingen/nieuw": () => db.placementDraft.count(),
+    "/documenten": () => db.document.count(),
+    "/marktkansen": () => db.opportunity.count(),
+    "/medewerkers": () => db.employee.count(),
+    "/cv-opmaak": () => db.cvProfile.count(),
+    "/facturatie/inkoop": () => db.receivedInvoice.count(),
+    "/facturatie/verkoop": () => db.invoice.count(),
+  };
   if (!top) {
-    const [werknemers, klanten, plaatsingen, documenten, kansen] = await Promise.all([
-      db.consultant.count({ where: { active: true } }),
-      db.client.count(),
-      db.placement.count({ where: { status: { not: "ARCHIVED" } } }),
-      db.document.count(),
-      db.opportunity.count(),
-    ]);
-    return {
-      ok: true,
-      items: [
-        map("Werknemers", werknemers, { icon: HardHat, tint: TINT.amber }),
-        map("Klanten", klanten, { icon: Building2, tint: TINT.blue }),
-        map("Plaatsingen", plaatsingen, { icon: Briefcase, tint: TINT.violet }),
-        map("Documenten", documenten, { icon: FolderOpen, tint: TINT.emerald }),
-        map("Analyses", null, { href: "/analyses", icon: BarChart3, tint: TINT.pink }),
-        map("Marktkansen", kansen, { href: "/marktkansen", icon: Target, tint: TINT.red }),
-        map("Archief", null, { href: "/archief", icon: Archive, tint: TINT.slate }),
-        ...(metOneDrive ? [map(ONEDRIVE, null, { icon: Cloud, tint: TINT.sky })] : []),
-      ],
+    const stijl: Record<string, Partial<Item>> = {
+      Werknemers: { icon: HardHat, tint: TINT.amber },
+      Klanten: { icon: Building2, tint: TINT.blue },
+      Plaatsingen: { icon: Briefcase, tint: TINT.violet },
+      Plaatsingsconcepten: { icon: FileText, tint: TINT.violet },
+      Documenten: { icon: FolderOpen, tint: TINT.emerald },
+      Analyses: { href: "/analyses", icon: BarChart3, tint: TINT.pink, sub: "Marktkansen analyseren" },
+      Marktkansen: { href: "/marktkansen", icon: Target, tint: TINT.red },
+      Archief: { href: "/archief", icon: Archive, tint: TINT.slate },
     };
+    const items = await Promise.all(mappen.map(async ({ name, path }) =>
+      map(name, await tellers[path]?.() ?? null, stijl[name]),
+    ));
+    if (metOneDrive) items.push(map(ONEDRIVE, null, { icon: Cloud, tint: TINT.sky }));
+    for (const hub of hubs) {
+      const n = hub.items.length;
+      items.push(map(hub.label, null, {
+        icon: hub.icon, tint: TINT.blue, sub: `Hub · ${n} ${n === 1 ? "pagina" : "pagina’s"}`,
+        zoek: hub.items.map(i => i.label).join(" "),
+      }));
+    }
+    return { ok: true, items };
+  }
+  const hub = hubs.find(h => h.label === pad);
+  if (hub) {
+    const items = await Promise.all(hub.items.map(async i => {
+      const n = await tellers[i.href]?.();
+      return record(i.href, i.label, i.href, n == null ? undefined : `${n} ${n === 1 ? "record" : "records"} in totaal`, i.icon);
+    }));
+    return { ok: true, items };
+  }
+  if (!mappen.some(m => m.name === top)) return { ok: false, error: "Deze map is niet beschikbaar." };
+  if (pad === "Plaatsingsconcepten") {
+    const rows = await db.placementDraft.findMany({ orderBy: { updatedAt: "desc" }, select: { id: true, label: true } });
+    return { ok: true, items: rows.map(d => record(d.id, d.label || "Naamloos concept", `/plaatsingen/nieuw?draft=${encodeURIComponent(d.id)}`, "Concept", FileText)) };
   }
   if (top === "Werknemers" && rest.length === 0) {
     const rows = await db.consultant.findMany({
-      where: { active: true },
       orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
       select: { id: true, firstName: true, lastName: true, discipline: true, companyName: true },
     });
@@ -330,7 +364,7 @@ async function dashboardMap(pad: string, metOneDrive: boolean): Promise<Lijst> {
   }
   if (top === "Plaatsingen" && rest.length === 0) {
     const rows = await db.placement.findMany({
-      where: { status: { not: "ARCHIVED" } },
+      where: nietGearchiveerd,
       orderBy: { startDate: "desc" },
       select: {
         id: true,
@@ -350,17 +384,18 @@ async function dashboardMap(pad: string, metOneDrive: boolean): Promise<Lijst> {
   return { ok: false, error: "Deze map bestaat niet." };
 }
 
-/** Dossierdocumenten: "" → soorten, "Contract" → werknemers, "Contract/Jan Jansen" → bestanden. */
+/** Dossierdocumenten: "" → soorten, "Contract" → werknemers, "Contract/<consultantId>" → bestanden. */
 async function documentenMap(pad: string): Promise<Lijst> {
-  const [soortLabel, persoon] = pad ? pad.split("/") : [];
+  const [soortLabel, persoon, extra] = pad ? pad.split("/") : [];
   const soort = DOCUMENT_CATEGORIES.find((c) => c.label === soortLabel);
-  if (soortLabel && !soort) return { ok: false, error: "Deze map bestaat niet." };
+  if (extra || (soortLabel && !soort)) return { ok: false, error: "Deze map bestaat niet." };
 
   const docs = await db.document.findMany({
     where: soort ? { category: soort.value } : {},
     orderBy: { createdAt: "desc" },
     select: {
       id: true,
+      consultantId: true,
       category: true,
       title: true,
       originalName: true,
@@ -375,14 +410,22 @@ async function documentenMap(pad: string): Promise<Lijst> {
     return { ok: true, items: DOCUMENT_CATEGORIES.map((c) => map(c.label, docs.filter((d) => d.category === c.value).length)) };
   }
   if (!persoon) {
-    const tel = new Map<string, number>();
-    for (const d of docs) tel.set(naam(d), (tel.get(naam(d)) ?? 0) + 1);
-    return { ok: true, items: [...tel].map(([n, a]) => map(n, a)).sort((a, b) => a.name.localeCompare(b.name, "nl")) };
+    const personen = new Map<string, Item>();
+    for (const d of docs) {
+      const id = d.consultantId;
+      const aantal = (personen.get(id)?.childCount ?? 0) + 1;
+      personen.set(id, map(naam(d), aantal, { id, href: `/data?pad=${encodeURIComponent(`Documenten/${soort.label}/${id}`)}` }));
+    }
+    return { ok: true, items: [...personen.values()].sort((a, b) => a.name.localeCompare(b.name, "nl")) };
   }
+  // Oude bladwijzers op naam alleen openen als er precies één dossier bij hoort.
+  const ids = new Set(docs.filter(d => naam(d) === persoon).map(d => d.consultantId));
+  const id = docs.some(d => d.consultantId === persoon) ? persoon : ids.size === 1 ? [...ids][0] : null;
+  if (!id) return { ok: false, error: "Kies de werknemer opnieuw in de bovenliggende map." };
   return {
     ok: true,
     items: docs
-      .filter((d) => naam(d) === persoon)
+      .filter(d => d.consultantId === id)
       .map((d) => ({
         id: d.id,
         name: d.originalName || d.title,
