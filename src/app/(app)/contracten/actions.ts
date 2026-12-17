@@ -9,6 +9,8 @@ import { CONTRACT_STATUS_VALUES } from "@/lib/domain";
 import { ontbrekendeContractVelden } from "@/lib/contract-check";
 import { saveUpload, MAX_UPLOAD_BYTES } from "@/lib/uploads";
 import { maakPakket } from "@/lib/pakket";
+import { isAdminSession } from "@/lib/session";
+import { dossierCategorie, importType, MAX_IMPORT_BESTAND_BYTES } from "@/lib/contract-import";
 
 /**
  * Server actions voor de Contracten-hub (Overeenkomst van opdracht).
@@ -385,4 +387,97 @@ export async function getekendTerug(formData: FormData): Promise<void> {
   revalidatePath("/contracten");
   revalidatePath("/contracten/nieuw");
   redirect("/contracten/nieuw?map=getekend");
+}
+
+// ---------------------------------------------------------------------------
+// Importeren uit de bestaande mappen op schijf (/contracten/import).
+//
+// Eén bestand per aanroep: zo blijft elk verzoek ruim onder de 4 MB die Next per
+// server action doorlaat (zie next.config.ts) en de ~4,5 MB van Vercel. Het
+// koppelen gebeurt in de browser; hier wordt alleen nog gecontroleerd en
+// opgeslagen. Deze actie zet NOOIT een contract op Getekend en verstuurt niets —
+// hij legt een bestand in een bestaand dossier, meer niet.
+// ---------------------------------------------------------------------------
+
+export type ImportUitkomst = { ok: true; dubbel?: boolean } | { error: string };
+
+export async function importeerDossierBestand(formData: FormData): Promise<ImportUitkomst> {
+  // Server Actions zijn eigen endpoints: de paginagate dekt ze niet.
+  if (!(await isAdminSession())) return { error: "Alleen een beheerder mag bestanden importeren." };
+
+  const [soort, eigenaarId] = String(formData.get("doel") ?? "").split(":");
+  if (!eigenaarId || !["consultant", "employee", "client"].includes(soort)) {
+    return { error: "Onbekend dossier." };
+  }
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { error: "Geen bestand ontvangen." };
+  if (file.size > MAX_IMPORT_BESTAND_BYTES) {
+    return { error: "Te groot om in één keer te versturen — zet dit stuk met de hand in het dossier." };
+  }
+
+  const mimeType = importType(file.name);
+  if (!mimeType || file.name.includes("/") || file.name.includes("\\") || file.name.includes("\0")) return { error: "Ongeldig bestandstype of naam." };
+  const titel = file.name.slice(0, 200);
+  const categorie = dossierCategorie(file.name);
+  const meta = { originalName: file.name, mimeType };
+
+  try {
+    if (soort === "consultant") {
+      const c = await db.consultant.findUnique({ where: { id: eigenaarId }, select: { id: true } });
+      if (!c) return { error: "Dit dossier bestaat niet (meer)." };
+      // Zelfde bestand, zelfde dossier? Dan is dit een herhaalde import: overslaan.
+      const al = await db.document.findFirst({
+        where: { consultantId: eigenaarId, originalName: file.name, size: file.size },
+        select: { id: true },
+      });
+      if (al) return { ok: true, dubbel: true };
+      const fileName = await saveUpload(eigenaarId, file);
+      await db.document.create({
+        data: { consultantId: eigenaarId, category: categorie, title: titel, fileName, size: file.size, ...meta },
+        select: { id: true },
+      });
+      revalidatePath(`/werknemers/${eigenaarId}`);
+    } else if (soort === "employee") {
+      const e = await db.employee.findUnique({ where: { id: eigenaarId }, select: { id: true } });
+      if (!e) return { error: "Dit dossier bestaat niet (meer)." };
+      const al = await db.employeeDocument.findFirst({
+        where: { employeeId: eigenaarId, originalName: file.name, fileSize: file.size },
+        select: { id: true },
+      });
+      if (al) return { ok: true, dubbel: true };
+      const fileName = await saveUpload(eigenaarId, file);
+      await db.employeeDocument.create({
+        data: {
+          employeeId: eigenaarId,
+          // Een medewerkerdossier kent geen KvK-categorie (zie EMPLOYEE_DOC_CATEGORIES).
+          category: categorie === "KVK" ? "OVERIG" : categorie,
+          title: titel,
+          fileName,
+          fileSize: file.size,
+          ...meta,
+        },
+        select: { id: true },
+      });
+      revalidatePath(`/medewerkers/${eigenaarId}`);
+    } else {
+      const k = await db.client.findUnique({ where: { id: eigenaarId }, select: { id: true } });
+      if (!k) return { error: "Dit dossier bestaat niet (meer)." };
+      const al = await db.clientDocument.findFirst({
+        where: { clientId: eigenaarId, originalName: file.name, size: file.size },
+        select: { id: true },
+      });
+      if (al) return { ok: true, dubbel: true };
+      const fileName = await saveUpload(eigenaarId, file);
+      await db.clientDocument.create({
+        data: { clientId: eigenaarId, title: titel, fileName, size: file.size, ...meta },
+        select: { id: true },
+      });
+      revalidatePath(`/klanten/${eigenaarId}`);
+    }
+  } catch {
+    return { error: "Opslaan mislukt — probeer dit bestand opnieuw." };
+  }
+
+  revalidatePath("/contracten");
+  return { ok: true };
 }

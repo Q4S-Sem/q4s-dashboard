@@ -3,10 +3,12 @@ import assert from "node:assert/strict";
 import {
   WEERGAVEN, MAPPEN, SOORT_LABEL, SOORT_BADGE, VERVAL_WAARSCHUWING_DAGEN, VERVAL_LIJST_HREF,
   inWeergave, statusPil, vervalPil, vervalStand, vervaltBinnenkort, verlopenEnGeldend, vraagtAandacht,
-  geldend, compleet, dagenTot, vrijeDatum, docWaarden, mapVan, isMap, isWeergave, groepVan, mapTellers, tariefLabel,
+  geldend, compleet, dagenTot, vrijeDatum, docWaarden, mapVan, isMap, mapUitUrl, isWeergave, groepVan,
+  mapTellers, tariefLabel, isArchief, vervangenIds, isOpgesteld,
+  dekkingVanContracten, dekkingPil, isKlantOvereenkomst, plaatsingGaten,
   dossierSignaal, ontbreekt, zoekTekst, vervalRang, totalen, vervalTellers, isDocument, vervalMelding,
   FASES, isFase, faseVan, faseToon, beginFase,
-  type ContractRij, type Fase,
+  type ContractRij, type Fase, type PlaatsingDekking,
 } from "../src/lib/contracten-lijst";
 
 const NU = new Date(2026, 11, 8, 15, 30); // di 8 dec 2026, middag
@@ -16,8 +18,13 @@ const rij = (o: Partial<ContractRij> = {}): ContractRij => ({
   sleutel: "c1", contractId: "c1", href: "/contracten/c1", soort: "zzp", naam: "Piotr Nowak",
   sub: "Nowak Welding BV", kvk: "12345678", nummer: "Q4S-OVO-2026-001", status: "DRAFT",
   tarief: "€ 420", start: iso(2026, 1, 1), eind: iso(2027, 6, 1), duur: null, klant: "Shell Pernis",
-  dossier: { contract: false, kvk: false, id: false }, bestanden: [], nieuwHref: null,
+  dossier: { contract: false, kvk: false, id: false }, vervangen: false, plaatsingen: [],
+  bestanden: [], nieuwHref: null,
   uploadHref: null, laatsteWijziging: iso(2026, 12, 1), ...o,
+});
+
+const plaatsing = (o: Partial<PlaatsingDekking> = {}): PlaatsingDekking => ({
+  id: "p1", titel: "NDT Inspector", klant: "Shell Pernis", persoon: "getekend", klantstuk: "getekend", ...o,
 });
 
 test("weergaven volgen de statussen die de data heeft", () => {
@@ -50,12 +57,12 @@ test("weergaven volgen de statussen die de data heeft", () => {
   );
 });
 
-test("een geüpload contract telt net zo goed als getekend", () => {
+test("een upload bewijst geen ondertekening", () => {
   const geupload = rij({ contractId: null, status: null, dossier: { contract: true, kvk: false, id: false } });
   assert.equal(compleet(geupload), true);
-  assert.equal(inWeergave(geupload, "getekend", NU), true);
+  assert.equal(inWeergave(geupload, "getekend", NU), false);
   assert.equal(inWeergave(geupload, "zonder", NU), false);
-  assert.deepEqual(statusPil(geupload), { label: "Geüpload", toon: "groen" });
+  assert.deepEqual(statusPil(geupload), { label: "Geüpload", toon: "amber" });
 });
 
 test("statuspil: alleen getekend is groen, zonder contract grijs (amber bij eigen personeel)", () => {
@@ -73,26 +80,74 @@ test("statuspil: alleen getekend is groen, zonder contract grijs (amber bij eige
 // Mappen per soort document
 // ---------------------------------------------------------------------------
 
-test("mappen: één per soort document, en elke soort valt in precies één map", () => {
-  assert.deepEqual(MAPPEN.map((m) => m.id), ["overeenkomst", "offerte", "arbeidsovereenkomst"]);
-  assert.equal(isMap("offerte"), true);
+test("mappen: personen, bedrijven, offertes en archief", () => {
+  assert.deepEqual(MAPPEN.map((m) => m.id), ["personen", "bedrijven", "offertes", "archief"]);
+  assert.equal(isMap("offertes"), true);
   assert.equal(isMap("blanco"), false);
 
-  assert.equal(mapVan(rij({ soort: "zzp" })), "overeenkomst");
-  assert.equal(mapVan(rij({ soort: "los" })), "overeenkomst");
-  assert.equal(mapVan(rij({ soort: "personeel" })), "arbeidsovereenkomst");
-  assert.equal(mapVan(rij({ soort: "arbeid" })), "arbeidsovereenkomst");
-  assert.equal(mapVan(rij({ soort: "offerte" })), "offerte");
+  assert.equal(mapVan(rij({ soort: "zzp" }), NU), "personen");
+  assert.equal(mapVan(rij({ soort: "los" }), NU), "personen");
+  assert.equal(mapVan(rij({ soort: "personeel" }), NU), "personen");
+  assert.equal(mapVan(rij({ soort: "arbeid" }), NU), "personen");
+  assert.equal(mapVan(rij({ soort: "offerte" }), NU), "offertes");
+  assert.equal(mapVan(rij({ soort: "klant" }), NU), "bedrijven");
 });
 
-test("groepskop: het bedrijf waar het werk zit, bij loondienst de persoon zelf", () => {
-  assert.equal(groepVan(rij()), "Shell Pernis");
-  // Geen klant bekend → het bedrijf van de opdrachtnemer.
-  assert.equal(groepVan(rij({ klant: null })), "Nowak Welding BV");
-  assert.equal(groepVan(rij({ klant: "  ", sub: null })), "Zonder klant");
-  assert.equal(groepVan(rij({ soort: "offerte", naam: "Inzet QC", klant: "Boskalis" })), "Boskalis");
-  assert.equal(groepVan(rij({ soort: "personeel", naam: "Sem de Snoo", klant: null })), "Sem de Snoo");
-  assert.equal(groepVan(rij({ soort: "arbeid", naam: "Sem de Snoo", klant: "x" })), "Sem de Snoo");
+test("gedeelde links met een oude mapnaam komen in de nieuwe map uit", () => {
+  assert.equal(mapUitUrl("personen"), "personen");
+  assert.equal(mapUitUrl("overeenkomst"), "personen");
+  assert.equal(mapUitUrl("arbeidsovereenkomst"), "personen");
+  assert.equal(mapUitUrl("offerte"), "offertes");
+  assert.equal(mapUitUrl("onzin"), null);
+  assert.equal(mapUitUrl(null), null);
+  assert.equal(mapUitUrl(undefined), null);
+});
+
+test("archief: verlopen of vervangen — niet zomaar oud", () => {
+  assert.equal(isArchief(rij({ eind: iso(2026, 11, 1) }), NU), true); // voorbij
+  assert.equal(isArchief(rij({ eind: iso(2027, 6, 1), vervangen: true }), NU), true);
+  assert.equal(isArchief(rij({ eind: iso(2026, 12, 8) }), NU), false); // vervalt vandaag
+  assert.equal(isArchief(rij({ eind: null }), NU), false); // onbepaalde tijd
+  // Al jaren niet aangeraakt, maar nog gewoon geldig → blijft bij Personen.
+  assert.equal(
+    mapVan(rij({ status: "SIGNED", eind: null, start: iso(2019, 1, 1), laatsteWijziging: iso(2019, 1, 1) }), NU),
+    "personen",
+  );
+  // Het archief gaat vóór de eigen map.
+  assert.equal(mapVan(rij({ soort: "offerte", eind: iso(2026, 1, 1) }), NU), "archief");
+  assert.equal(mapVan(rij({ soort: "klant", vervangen: true }), NU), "archief");
+});
+
+test("vervangen: alleen door een nieuwer stuk voor dezelfde persoon én plaatsing", () => {
+  const stuk = (id: string, reeks: string, vanaf: string, status = "SIGNED") => ({ id, reeks, vanaf, status });
+  // Zelfde reeks: het oudste is opgevolgd.
+  assert.deepEqual(
+    [...vervangenIds([stuk("a", "c1|p1", "2024-01-01"), stuk("b", "c1|p1", "2026-01-01")])],
+    ["a"],
+  );
+  // Andere plaatsing = eigen reeks: allebei blijven staan.
+  assert.equal(vervangenIds([stuk("a", "c1|p1", "2024-01-01"), stuk("b", "c1|p2", "2026-01-01")]).size, 0);
+  // Een concept vervangt niets, en wordt zelf ook niet gearchiveerd.
+  assert.equal(
+    vervangenIds([stuk("a", "c1|p1", "2024-01-01"), stuk("b", "c1|p1", "2026-01-01", "DRAFT")]).size,
+    0,
+  );
+  // Eén stuk is nooit vervangen.
+  assert.equal(vervangenIds([stuk("a", "c1|p1", "2024-01-01")]).size, 0);
+  // Zelfde startdatum: het getekende exemplaar blijft staan.
+  assert.deepEqual(
+    [...vervangenIds([stuk("a", "c1|p1", "2026-01-01", "FINAL"), stuk("b", "c1|p1", "2026-01-01", "SIGNED")])],
+    ["a"],
+  );
+});
+
+test("groepskop: de persoon bij personen en archief, het bedrijf bij bedrijven en offertes", () => {
+  assert.equal(groepVan(rij(), NU), "Piotr Nowak");
+  assert.equal(groepVan(rij({ soort: "klant", naam: "Shell Pernis" }), NU), "Shell Pernis");
+  assert.equal(groepVan(rij({ soort: "offerte", naam: "Inzet QC", klant: "Boskalis" }), NU), "Boskalis");
+  assert.equal(groepVan(rij({ soort: "offerte", naam: "Inzet QC", klant: "  ", sub: null }), NU), "Zonder klant");
+  assert.equal(groepVan(rij({ soort: "personeel", naam: "Sem de Snoo", klant: null }), NU), "Sem de Snoo");
+  assert.equal(groepVan(rij({ naam: "  ", sub: null }), NU), "Zonder naam");
 });
 
 test("maptellers: aantal per map, met wat bijna om is en wat al om is", () => {
@@ -100,14 +155,97 @@ test("maptellers: aantal per map, met wat bijna om is en wat al om is", () => {
     rij({ sleutel: "a", eind: iso(2026, 12, 20), status: "SIGNED" }), // over 12 d
     rij({ sleutel: "b", eind: iso(2027, 6, 1) }), // ruim
     rij({ sleutel: "c", soort: "offerte", eind: null }),
-    rij({ sleutel: "d", soort: "arbeid", eind: iso(2026, 11, 1), status: "SIGNED" }), // verlopen
+    rij({ sleutel: "d", soort: "arbeid", eind: iso(2026, 11, 1), status: "SIGNED" }), // verlopen → archief
     rij({ sleutel: "e", soort: "personeel", eind: null, status: null }),
+    rij({ sleutel: "f", soort: "klant", eind: null, status: null }),
   ];
   assert.deepEqual(mapTellers(rijen, NU), {
-    overeenkomst: { aantal: 2, binnenkort: 1, verlopen: 0 },
-    offerte: { aantal: 1, binnenkort: 0, verlopen: 0 },
-    arbeidsovereenkomst: { aantal: 2, binnenkort: 0, verlopen: 1 },
+    personen: { aantal: 3, binnenkort: 1, verlopen: 0 },
+    bedrijven: { aantal: 1, binnenkort: 0, verlopen: 0 },
+    offertes: { aantal: 1, binnenkort: 0, verlopen: 0 },
+    archief: { aantal: 1, binnenkort: 0, verlopen: 1 },
   });
+});
+
+// ---------------------------------------------------------------------------
+// Dekking per plaatsing: beide kanten, en geen dekking uit een vreemd stuk
+// ---------------------------------------------------------------------------
+
+test("dekking: getekend telt alleen bij een getekend stuk, anders 'opgesteld'", () => {
+  assert.equal(dekkingVanContracten([{ status: "SIGNED", getekend: false }]), "getekend");
+  assert.equal(dekkingVanContracten([{ status: "FINAL", getekend: true }]), "getekend");
+  assert.equal(dekkingVanContracten([{ status: "SENT", getekend: false }]), "opgesteld");
+  assert.equal(dekkingVanContracten([{ status: "DRAFT", getekend: false }]), "opgesteld");
+  assert.equal(dekkingVanContracten([]), "ontbreekt");
+  // Eén getekend stuk naast een concept is genoeg.
+  assert.equal(
+    dekkingVanContracten([{ status: "DRAFT", getekend: false }, { status: "SIGNED", getekend: false }]),
+    "getekend",
+  );
+
+  assert.deepEqual(dekkingPil("getekend"), { label: "getekend", toon: "groen" });
+  assert.deepEqual(dekkingPil("opgesteld"), { label: "opgesteld, nog niet getekend", toon: "amber" });
+  assert.deepEqual(dekkingPil("ontbreekt"), { label: "ontbreekt", toon: "rood" });
+});
+
+test("een klantdossier dekt alleen met een overeenkomst, niet met een factuur of urenstaat", () => {
+  assert.equal(isKlantOvereenkomst("Getekend contract Q4S-OVO-2026-001"), true);
+  assert.equal(isKlantOvereenkomst("Raamovereenkomst 2026"), true);
+  assert.equal(isKlantOvereenkomst("Opdrachtbevestiging inhuur NDT"), true);
+  assert.equal(isKlantOvereenkomst("Purchase order 4500123"), true);
+  assert.equal(isKlantOvereenkomst("Factuur 2026-014"), false);
+  assert.equal(isKlantOvereenkomst("Urenstaat week 42"), false);
+  assert.equal(isKlantOvereenkomst("NDA"), false);
+});
+
+test("gaten per plaatsing: elke plaatsing heeft beide kanten nodig", () => {
+  assert.equal(plaatsingGaten([plaatsing()]), 0);
+  assert.equal(plaatsingGaten([plaatsing({ klantstuk: "ontbreekt" })]), 1);
+  assert.equal(plaatsingGaten([plaatsing({ persoon: "opgesteld" })]), 1);
+  assert.equal(
+    plaatsingGaten([plaatsing(), plaatsing({ id: "p2", persoon: "ontbreekt" }), plaatsing({ id: "p3", klantstuk: "opgesteld" })]),
+    2,
+  );
+  assert.equal(plaatsingGaten([]), 0);
+});
+
+test("een contract wordt niet 'getekend' van een los stuk elders in het dossier", () => {
+  const dossier = { contract: true, kvk: false, id: false };
+  // Concept van déze persoon, met een ouder contract in zijn dossier: dat zegt
+  // niets over dit stuk — anders meldt de lijst een handtekening die er niet is.
+  const concept = rij({ status: "DRAFT", dossier });
+  assert.equal(isOpgesteld(concept), true);
+  assert.equal(compleet(concept), false);
+  assert.equal(geldend(concept), false);
+  assert.equal(inWeergave(concept, "getekend", NU), false);
+  // En een verlopen concept is dus ook geen rood alarm.
+  assert.equal(verlopenEnGeldend(rij({ status: "DRAFT", dossier, eind: iso(2026, 11, 1) }), NU), false);
+
+  // De persoonsregel zélf (nog niets opgesteld) leunt wél op het dossier.
+  const persoon = rij({ contractId: null, status: null, dossier });
+  assert.equal(isOpgesteld(persoon), false);
+  assert.equal(compleet(persoon), true);
+  assert.equal(geldend(persoon), true);
+});
+
+test("klantdossier: één eis, en die staat er wel of niet", () => {
+  const leeg = rij({ soort: "klant", contractId: null, status: null, naam: "Shell Pernis", eind: null });
+  assert.deepEqual(statusPil(leeg), { label: "Contract ontbreekt", toon: "amber" });
+  assert.deepEqual(dossierSignaal(leeg), { label: "Geen overeenkomst", toon: "amber" });
+  assert.deepEqual(ontbreekt(leeg), ["Getekende overeenkomst met dit bedrijf"]);
+
+  const gevuld = rij({
+    ...leeg,
+    dossier: { contract: true, kvk: false, id: false },
+    bestanden: [{ id: "d1", titel: "Raamovereenkomst", soort: "Contract", href: "/x", wanneer: iso(2026, 1, 1) }],
+  });
+  assert.deepEqual(statusPil(gevuld), { label: "In dossier", toon: "amber" });
+  assert.deepEqual(dossierSignaal(gevuld), { label: "1 stuk", toon: "groen" });
+  assert.deepEqual(ontbreekt(gevuld), []);
+  assert.equal(tariefLabel("klant"), "Tarief");
+  // Een bedrijf zonder overeenkomst hoort bij "Zonder contract".
+  assert.equal(inWeergave(leeg, "zonder", NU), true);
+  assert.equal(inWeergave(gevuld, "zonder", NU), false);
 });
 
 // ---------------------------------------------------------------------------
@@ -178,7 +316,11 @@ test("verlopen vraagt alleen aandacht als het stuk nog lijkt te gelden", () => {
   assert.equal(geldend(rij({ status: "SIGNED" })), true);
   assert.equal(geldend(rij({ status: "SENT" })), true);
   assert.equal(geldend(rij({ status: "DRAFT" })), false);
-  assert.equal(geldend(rij({ status: null, dossier: { contract: true, kvk: false, id: false } })), true);
+  // Een persoonsregel (nog niets opgesteld) met een getekend exemplaar in het dossier.
+  assert.equal(
+    geldend(rij({ contractId: null, status: null, dossier: { contract: true, kvk: false, id: false } })),
+    true,
+  );
 
   assert.equal(verlopenEnGeldend(rij({ ...voorbij, status: "SIGNED" }), NU), true);
   assert.equal(verlopenEnGeldend(rij({ ...voorbij, status: "DRAFT" }), NU), false);

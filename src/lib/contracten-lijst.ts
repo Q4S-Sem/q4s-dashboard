@@ -15,9 +15,10 @@ import { type Toon } from "./lijst";
  * `zzp`/`los` = een overeenkomst van opdracht (Contract), met of zonder persoon
  * in het dashboard · `personeel` = iemand in loondienst (Employee) met zijn
  * getekende contract als dossierstuk · `offerte`/`arbeid` = een opgeslagen
- * document (DocConcept).
+ * document (DocConcept) · `klant` = het dossier van een bedrijf, met de
+ * overeenkomsten die daar liggen.
  */
-export type ContractSoort = "zzp" | "los" | "personeel" | "offerte" | "arbeid";
+export type ContractSoort = "zzp" | "los" | "personeel" | "offerte" | "arbeid" | "klant";
 
 export const SOORT_LABEL: Record<ContractSoort, string> = {
   zzp: "ZZP / gedetacheerd",
@@ -25,6 +26,7 @@ export const SOORT_LABEL: Record<ContractSoort, string> = {
   personeel: "Eigen personeel",
   offerte: "Offerte",
   arbeid: "Arbeidsovereenkomst",
+  klant: "Klantdossier",
 };
 
 /** Het kapitaaltje achter de naam in de lijst. ZZP is de regel → geen label. */
@@ -34,9 +36,76 @@ export const SOORT_BADGE: Record<ContractSoort, string | null> = {
   personeel: "loondienst",
   offerte: "offerte",
   arbeid: "arbeidscontract",
+  klant: "bedrijf",
 };
 
 export type ContractBestand = { id: string; titel: string; soort: string; href: string; wanneer: string };
+
+// ---------------------------------------------------------------------------
+// Dekking per plaatsing: hangt er een getekend stuk onder dit werk? Twee kanten,
+// want een plaatsing heeft er twee nodig: de overeenkomst MET de persoon en de
+// opdracht/overeenkomst VAN de klant. Beide worden apart beoordeeld en nooit
+// afgeleid uit een los dossierstuk dat bij iets anders hoort — zie
+// `dekkingVanContracten` (alleen stukken die aan DEZE plaatsing hangen) en
+// `isKlantOvereenkomst` (alleen stukken uit het dossier van DEZE klant).
+// ---------------------------------------------------------------------------
+
+export type DekkingStand = "getekend" | "opgesteld" | "nakijken" | "ontbreekt";
+
+/** Eén lopende plaatsing met beide kanten van de dekking. */
+export type PlaatsingDekking = {
+  id: string;
+  titel: string;
+  klant: string | null;
+  /** Overeenkomst van opdracht met de persoon, voor déze plaatsing. */
+  persoon: DekkingStand;
+  /** Overeenkomst/opdracht in het dossier van déze klant. */
+  klantstuk: DekkingStand;
+};
+
+/** Eén contract zoals de dekking het nodig heeft (alleen status + handtekening). */
+export type DekkingStuk = { status: string | null; getekend: boolean };
+
+/**
+ * De stand van één kant: getekend telt alleen als het stuk zelf getekend is (of
+ * er een getekend exemplaar aan hangt). Een concept/verstuurd stuk is
+ * "opgesteld" — zichtbaar werk, maar nog geen dekking.
+ */
+export function dekkingVanContracten(stukken: readonly DekkingStuk[]): DekkingStand {
+  if (stukken.some((s) => s.status === "SIGNED" || s.getekend)) return "getekend";
+  return stukken.length > 0 ? "opgesteld" : "ontbreekt";
+}
+
+export const DEKKING_LABEL: Record<DekkingStand, string> = {
+  getekend: "getekend",
+  nakijken: "in dossier · controleer",
+  opgesteld: "opgesteld, nog niet getekend",
+  ontbreekt: "ontbreekt",
+};
+
+export function dekkingPil(stand: DekkingStand): Pil {
+  return {
+    label: DEKKING_LABEL[stand],
+    toon: stand === "getekend" ? "groen" : stand === "ontbreekt" ? "rood" : "amber",
+  };
+}
+
+/**
+ * Lijkt dit stuk in een klantdossier een overeenkomst/opdracht te zijn?
+ * `ClientDocument` kent geen categorie, dus de titel is het enige houvast. Bewust
+ * nauw: een urenstaat of factuur in hetzelfde dossier mag nooit als
+ * klantcontract doorgaan.
+ */
+export function isKlantOvereenkomst(titel: string): boolean {
+  return /\b(contract|overeenkomst|opdracht|opdrachtbevestiging|raamovereenkomst|inhuur|purchase ?order)/i.test(
+    titel,
+  );
+}
+
+/** Hoeveel lopende plaatsingen missen aan één of beide kanten een getekend stuk. */
+export function plaatsingGaten(plaatsingen: readonly PlaatsingDekking[]): number {
+  return plaatsingen.filter((p) => p.persoon !== "getekend" || p.klantstuk !== "getekend").length;
+}
 
 export type ContractRij = {
   /** Uniek: het contract-id, of `persoon:<id>` als er nog geen contract is. */
@@ -63,6 +132,10 @@ export type ContractRij = {
   klant: string | null;
   /** Dossierstukken van deze persoon: getekend of geüpload contract, KvK-uittreksel, ID. */
   dossier: { contract: boolean; kvk: boolean; id: boolean };
+  /** Opgevolgd door een nieuwer stuk voor dezelfde persoon en plaatsing → archief. */
+  vervangen: boolean;
+  /** Lopende plaatsingen onder deze regel, met de dekking aan beide kanten. */
+  plaatsingen: PlaatsingDekking[];
   /** Bestanden die je direct kunt openen. */
   bestanden: ContractBestand[];
   /** Nieuw contract, al voor-ingevuld met zijn gegevens (GET-pagina). */
@@ -73,59 +146,135 @@ export type ContractRij = {
 };
 
 // ---------------------------------------------------------------------------
-// De mappen: één per soort document, want dat is hoe de eigenaar ze bewaart.
+// De mappen: waar het stuk hoort, niet wat voor soort het is. Personen en
+// bedrijven zijn de twee dossiers die de eigenaar bijhoudt; offertes staan apart
+// omdat ze nog geen afspraak zijn, en het archief vangt wat niet meer geldt.
 // ---------------------------------------------------------------------------
 
-export type ContractMap = "overeenkomst" | "offerte" | "arbeidsovereenkomst";
+export type ContractMap = "personen" | "bedrijven" | "offertes" | "archief";
 
 export const MAPPEN = [
   {
-    id: "overeenkomst",
-    label: "Overeenkomsten van opdracht",
-    uitleg: "ZZP'ers en gedetacheerden",
+    id: "personen",
+    label: "Personen",
+    uitleg: "ZZP'ers, gedetacheerden en loondienst",
     /** Waarop de regels binnen deze map gebundeld worden. */
-    groepKop: "Klant / project",
+    groepKop: "Persoon",
   },
   {
-    id: "offerte",
-    label: "Offertes",
-    uitleg: "Aanbiedingen aan bedrijven en klanten",
+    id: "bedrijven",
+    label: "Bedrijven",
+    uitleg: "Klantdossiers met hun overeenkomsten",
     groepKop: "Bedrijf",
   },
   {
-    id: "arbeidsovereenkomst",
-    label: "Arbeidsovereenkomsten",
-    uitleg: "Mensen in loondienst",
+    id: "offertes",
+    label: "Offertes",
+    uitleg: "Aanbiedingen, nog geen afspraak",
+    groepKop: "Bedrijf",
+  },
+  {
+    id: "archief",
+    label: "Archief",
+    uitleg: "Verlopen of vervangen door een nieuwer stuk",
     groepKop: "Persoon",
   },
 ] as const;
 export type MapOptie = (typeof MAPPEN)[number];
 
 const MAP_VAN_SOORT: Record<ContractSoort, ContractMap> = {
-  zzp: "overeenkomst",
-  los: "overeenkomst",
-  personeel: "arbeidsovereenkomst",
-  offerte: "offerte",
-  arbeid: "arbeidsovereenkomst",
+  zzp: "personen",
+  los: "personen",
+  personeel: "personen",
+  arbeid: "personen",
+  offerte: "offertes",
+  klant: "bedrijven",
 };
 
-/** In welke map deze regel hoort. */
-export function mapVan(r: Pick<ContractRij, "soort">): ContractMap {
-  return MAP_VAN_SOORT[r.soort];
+/**
+ * Hoort dit stuk in het archief? Alleen als het niet meer geldt: de einddatum is
+ * voorbij, of er ligt een nieuwer stuk voor dezelfde persoon en plaatsing. Een
+ * lopend contract dat al een jaar niet is aangeraakt is NIET oud genoeg — dat
+ * blijft gewoon in zijn eigen map staan.
+ */
+export function isArchief(
+  r: Pick<ContractRij, "eind" | "vervangen">,
+  nu: Date = new Date(),
+): boolean {
+  return r.vervangen || vervalStand(r, nu) === "verlopen";
 }
+
+/** In welke map deze regel hoort. Het archief gaat vóór de eigen map. */
+export function mapVan(
+  r: Pick<ContractRij, "soort" | "eind" | "vervangen">,
+  nu: Date = new Date(),
+): ContractMap {
+  return isArchief(r, nu) ? "archief" : MAP_VAN_SOORT[r.soort];
+}
+
+/** De oude mapnamen uit gedeelde links en bladwijzers (?map=overeenkomst). */
+const OUDE_MAPPEN: Record<string, ContractMap> = {
+  overeenkomst: "personen",
+  arbeidsovereenkomst: "personen",
+  offerte: "offertes",
+};
 
 export function isMap(v: string | null | undefined): v is ContractMap {
   return MAPPEN.some((m) => m.id === v);
 }
 
+/** De map uit de URL, met de oude namen vertaald zodat links blijven werken. */
+export function mapUitUrl(v: string | null | undefined): ContractMap | null {
+  if (isMap(v)) return v;
+  return (v ? OUDE_MAPPEN[v] : null) ?? null;
+}
+
 /**
- * De groepskop binnen een map: het bedrijf waar het werk zit (overeenkomsten en
- * offertes) of de persoon zelf (arbeidsovereenkomsten). Zonder klant valt een
- * overeenkomst terug op het bedrijf van de opdrachtnemer.
+ * De groepskop binnen een map: de persoon zelf (personen en archief) of het
+ * bedrijf (bedrijven en offertes). Zonder klant valt een offerte terug op het
+ * onderwerp van de regel.
  */
-export function groepVan(r: ContractRij): string {
-  if (mapVan(r) === "arbeidsovereenkomst") return r.naam.trim() || "Zonder naam";
-  return r.klant?.trim() || r.sub?.trim() || "Zonder klant";
+export function groepVan(r: ContractRij, nu: Date = new Date()): string {
+  const map = mapVan(r, nu);
+  if (map === "bedrijven") return r.naam.trim() || "Zonder naam";
+  if (map === "offertes") return r.klant?.trim() || r.sub?.trim() || "Zonder klant";
+  return r.naam.trim() || "Zonder naam";
+}
+
+/**
+ * Welke stukken zijn opgevolgd door een nieuwer exemplaar voor dezelfde persoon
+ * én dezelfde plaatsing? Alleen stukken die écht gelden tellen mee: een concept
+ * vervangt niets, want dat is nog niet afgesproken.
+ */
+export type ContractVolgorde = {
+  id: string;
+  /** Wat één reeks is: persoon + plaatsing. Verschillend werk = eigen reeks. */
+  reeks: string;
+  status: string | null;
+  /** Waarop de volgorde bepaald wordt (startdatum, anders aanmaakdatum). */
+  vanaf: string;
+};
+
+export function vervangenIds(stukken: readonly ContractVolgorde[]): Set<string> {
+  const uit = new Set<string>();
+  const perReeks = new Map<string, ContractVolgorde[]>();
+  for (const s of stukken) {
+    if (s.status === "DRAFT" || s.status === null) continue;
+    const lijst = perReeks.get(s.reeks);
+    if (lijst) lijst.push(s);
+    else perReeks.set(s.reeks, [s]);
+  }
+  for (const lijst of perReeks.values()) {
+    if (lijst.length < 2) continue;
+    // Het nieuwste stuk blijft staan; alles daarvóór is opgevolgd. Zelfde datum?
+    // Dan wint het getekende exemplaar — nooit een getekend stuk archiveren
+    // omdat er toevallig een tweede met dezelfde startdatum naast ligt.
+    const nieuwste = lijst.reduce((a, b) =>
+      b.vanaf !== a.vanaf ? (b.vanaf > a.vanaf ? b : a) : b.status === "SIGNED" && a.status !== "SIGNED" ? b : a,
+    );
+    for (const s of lijst) if (s.id !== nieuwste.id && nieuwste.status === "SIGNED" && (s.status !== "SIGNED" || s.vanaf < nieuwste.vanaf)) uit.add(s.id);
+  }
+  return uit;
 }
 
 // ---------------------------------------------------------------------------
@@ -234,17 +383,29 @@ export function docWaarden(data: string): Record<string, string> {
   }
 }
 
+/**
+ * Is deze regel zélf een opgesteld stuk (en dus geen persoon- of bedrijfsregel
+ * die laat zien dat er nog niets ligt)? Bepaalt of de dossierstukken van die
+ * persoon iets over DEZE regel zeggen: bij een opgesteld stuk telt alleen zijn
+ * eigen status mee. Anders maakte één oud contract in het dossier élk concept
+ * van die persoon "getekend" — precies de valse meldingen die we niet willen.
+ */
+export function isOpgesteld(r: Pick<ContractRij, "contractId" | "soort">): boolean {
+  return r.contractId !== null || r.soort === "offerte" || r.soort === "arbeid";
+}
+
 /** Heeft deze regel een (getekend of geüpload) contract in huis? */
 export function compleet(r: ContractRij): boolean {
-  return r.status === "SIGNED" || r.dossier.contract;
+  return r.status === "SIGNED" || (!isOpgesteld(r) && r.dossier.contract);
 }
 
 /**
- * Lijkt dit stuk nú te gelden? Getekend of verstuurd, of er ligt een getekend
- * exemplaar in het dossier. Een concept dat verloopt is geen alarm.
+ * Lijkt dit stuk nú te gelden? Getekend of verstuurd — en bij een persoon- of
+ * bedrijfsregel: er ligt een getekend exemplaar in het dossier. Een concept dat
+ * verloopt is geen alarm, ook niet als er elders in het dossier een contract ligt.
  */
-export function geldend(r: Pick<ContractRij, "status" | "dossier">): boolean {
-  return r.status === "SIGNED" || r.status === "SENT" || r.dossier.contract;
+export function geldend(r: Pick<ContractRij, "status" | "dossier" | "contractId" | "soort">): boolean {
+  return r.status === "SIGNED" || r.status === "SENT" || (!isOpgesteld(r) && r.dossier.contract);
 }
 
 export type Pil = { label: string; toon: Toon };
@@ -257,8 +418,8 @@ export type Pil = { label: string; toon: Toon };
 export function statusPil(r: ContractRij): Pil {
   if (r.status === "SIGNED") return { label: "Getekend", toon: "groen" };
   if (r.status) return { label: labelFor(CONTRACT_STATUSES, r.status), toon: "amber" };
-  if (r.dossier.contract) return { label: "Geüpload", toon: "groen" };
-  return r.soort === "personeel"
+  if (r.dossier.contract) return { label: r.soort === "klant" ? "In dossier" : "Geüpload", toon: "amber" };
+  return r.soort === "personeel" || r.soort === "klant"
     ? { label: "Contract ontbreekt", toon: "amber" }
     : { label: "Nog op te stellen", toon: "grijs" };
 }
@@ -306,7 +467,7 @@ export function vraagtAandacht(r: ContractRij, nu: Date = new Date()): boolean {
 export function inWeergave(r: ContractRij, w: Weergave, nu: Date = new Date()): boolean {
   if (w === "concept") return r.status === "DRAFT";
   if (w === "tekenen") return r.status === "FINAL" || r.status === "SENT";
-  if (w === "getekend") return compleet(r);
+  if (w === "getekend") return r.status === "SIGNED";
   if (w === "vervalt") return vraagtAandacht(r, nu);
   if (w === "zonder") return !compleet(r) && r.status === null;
   return true;
@@ -314,6 +475,12 @@ export function inWeergave(r: ContractRij, w: Weergave, nu: Date = new Date()): 
 
 /** Hoeveel van de drie dossierstukken er zijn — voor het signaal in de lijst. */
 export function dossierSignaal(r: ContractRij): Pil {
+  // Een klantdossier kent maar één eis: ligt de overeenkomst met dit bedrijf er?
+  if (r.soort === "klant") {
+    return r.dossier.contract
+      ? { label: `${r.bestanden.length} ${r.bestanden.length === 1 ? "stuk" : "stukken"}`, toon: "groen" }
+      : { label: "Geen overeenkomst", toon: "amber" };
+  }
   // Bij eigen personeel vragen we alleen het contract; KvK/ID horen bij ZZP.
   if (r.soort === "personeel") {
     return r.dossier.contract ? { label: "Contract", toon: "groen" } : { label: "Geen contract", toon: "amber" };
@@ -334,6 +501,7 @@ export function dossierSignaal(r: ContractRij): Pil {
 
 /** Welke van de stukken ontbreken, als tekst voor een tooltip. */
 export function ontbreekt(r: ContractRij): string[] {
+  if (r.soort === "klant") return r.dossier.contract ? [] : ["Getekende overeenkomst met dit bedrijf"];
   if (r.soort === "personeel") return r.dossier.contract ? [] : ["Contract"];
   if (r.soort === "offerte" || r.soort === "arbeid") return r.dossier.contract ? [] : ["Getekend exemplaar"];
   return [
@@ -347,6 +515,7 @@ export function ontbreekt(r: ContractRij): string[] {
 export function tariefLabel(soort: ContractSoort): string {
   if (soort === "personeel" || soort === "arbeid") return "Salaris";
   if (soort === "offerte") return "Uurtarief";
+  if (soort === "klant") return "Tarief";
   return "Dagtarief";
 }
 
@@ -388,12 +557,13 @@ export type MapTeller = VervalTeller & { aantal: number };
 export function mapTellers(rijen: readonly ContractRij[], nu: Date = new Date()): Record<ContractMap, MapTeller> {
   const leeg = (): MapTeller => ({ aantal: 0, binnenkort: 0, verlopen: 0 });
   const uit: Record<ContractMap, MapTeller> = {
-    overeenkomst: leeg(),
-    offerte: leeg(),
-    arbeidsovereenkomst: leeg(),
+    personen: leeg(),
+    bedrijven: leeg(),
+    offertes: leeg(),
+    archief: leeg(),
   };
   for (const r of rijen) {
-    const t = uit[mapVan(r)];
+    const t = uit[mapVan(r, nu)];
     t.aantal += 1;
     if (vervaltBinnenkort(r, nu)) t.binnenkort += 1;
     if (verlopenEnGeldend(r, nu)) t.verlopen += 1;

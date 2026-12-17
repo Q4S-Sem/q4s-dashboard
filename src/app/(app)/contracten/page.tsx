@@ -4,7 +4,10 @@ import { formatCurrency } from "@/lib/utils";
 import { isAdminSession } from "@/lib/session";
 import { labelFor, DOCUMENT_CATEGORIES } from "@/lib/domain";
 import { EmptyState } from "@/components/ui/empty-state";
-import { docWaarden, isMap, isWeergave, vrijeDatum, type ContractRij } from "@/lib/contracten-lijst";
+import {
+  docWaarden, isWeergave, mapUitUrl, vrijeDatum, dekkingVanContracten, isKlantOvereenkomst,
+  vervangenIds, vervalStand, type ContractRij, type PlaatsingDekking,
+} from "@/lib/contracten-lijst";
 import { ContractenTable } from "./ContractenTable";
 
 export const metadata = { title: "Contracten" };
@@ -23,11 +26,11 @@ const tekst = (v: string | undefined) => v?.trim() || null;
 
 /**
  * Contracten: één regel per opgesteld stuk, plus een regel voor iedereen die er
- * nog géén heeft. Drie bronnen, drie mappen: overeenkomsten van opdracht
- * (`Contract`, ZZP/gedetacheerd of een los contract voor een nog niet gekoppeld
- * persoon), offertes en arbeidsovereenkomsten (`DocConcept`) en eigen personeel
- * met hun getekende contract als dossierstuk. De lijst zelf staat in
- * `ContractenTable`.
+ * nog géén heeft. Vier mappen: Personen (ZZP, gedetacheerd, loondienst),
+ * Bedrijven (de klantdossiers met hun overeenkomsten), Offertes en Archief
+ * (verlopen of vervangen). Per lopende plaatsing staat erbij of BEIDE stukken er
+ * zijn: de overeenkomst met de persoon én die met de klant. De lijst zelf staat
+ * in `ContractenTable`.
  */
 export default async function ContractenPage({
   searchParams,
@@ -37,7 +40,7 @@ export default async function ContractenPage({
   const { q, map, weergave } = await searchParams;
   const nu = new Date();
 
-  const [mensen, los, personeel, documenten, magSalaris] = await Promise.all([
+  const [mensen, los, personeel, documenten, klanten, beheerder] = await Promise.all([
     db.consultant.findMany({
       where: { OR: [{ active: true }, { contracts: { some: {} } }] },
       orderBy: [{ firstName: "asc" }, { lastName: "asc" }],
@@ -46,8 +49,9 @@ export default async function ContractenPage({
         contracts: {
           orderBy: { updatedAt: "desc" },
           select: {
-            id: true, number: true, status: true, updatedAt: true, rateDay: true, startDate: true,
-            endDate: true, projectDuration: true, thirdParty: true,
+            id: true, number: true, status: true, updatedAt: true, createdAt: true, rateDay: true,
+            startDate: true, endDate: true, projectDuration: true, thirdParty: true,
+            placementId: true, signedDocumentId: true,
           },
         },
         documents: {
@@ -55,10 +59,12 @@ export default async function ContractenPage({
           orderBy: { createdAt: "desc" },
           select: { id: true, title: true, category: true, createdAt: true },
         },
+        // ALLE lopende plaatsingen: wie bij twee klanten zit heeft twee keer een
+        // overeenkomst nodig, en met alleen de eerste bleef de tweede onzichtbaar.
         placements: {
+          where: { status: "ACTIVE" },
           orderBy: { startDate: "desc" },
-          take: 1,
-          select: { id: true, title: true, client: { select: { companyName: true } } },
+          select: { id: true, title: true, clientId: true, client: { select: { companyName: true } } },
         },
       },
     }),
@@ -94,8 +100,37 @@ export default async function ContractenPage({
         signedAt: true, signedHref: true,
       },
     }),
+    // De klantdossiers: alleen bedrijven waar werk zit of waar al iets ligt.
+    db.client.findMany({
+      where: { OR: [{ placements: { some: {} } }, { documents: { some: {} } }] },
+      orderBy: { companyName: "asc" },
+      select: {
+        id: true, companyName: true, city: true, createdAt: true,
+        documents: { orderBy: { createdAt: "desc" }, select: { id: true, title: true, createdAt: true } },
+        placements: { where: { status: "ACTIVE" }, select: { id: true } },
+      },
+    }),
     isAdminSession(),
   ]);
+
+  // Welke klantdossiers hebben een overeenkomst liggen? Alleen stukken uit het
+  // dossier van DAT bedrijf tellen — nooit iets uit een ander dossier.
+  const klantDekking = new Map(
+    klanten.map((k) => [k.id, k.documents.some((d) => isKlantOvereenkomst(d.title))]),
+  );
+
+  // Opgevolgde stukken: een nieuwer contract voor dezelfde persoon én dezelfde
+  // plaatsing zet het oude in het archief.
+  const vervangen = vervangenIds(
+    mensen.flatMap((m) =>
+      m.contracts.filter((c) => c.placementId && (!c.startDate || c.startDate <= nu)).map((c) => ({
+        id: c.id,
+        reeks: `${m.id}|${c.placementId ?? ""}`,
+        status: c.status,
+        vanaf: (c.startDate ?? c.createdAt).toISOString(),
+      })),
+    ),
+  );
 
   const rijen: ContractRij[] = [
     ...mensen.flatMap((m): ContractRij[] => {
@@ -110,6 +145,20 @@ export default async function ContractenPage({
         href: `/api/documents/${d.id}`,
         wanneer: d.createdAt.toISOString(),
       }));
+      // Per lopende plaatsing beide kanten: het stuk met de persoon telt alleen
+      // als het ook echt AAN deze plaatsing hangt.
+      const plaatsingen: PlaatsingDekking[] = m.placements.map((pl) => ({
+        id: pl.id,
+        titel: pl.title,
+        klant: pl.client?.companyName ?? null,
+        persoon: dossier.contract && !m.contracts.some((c) => c.placementId === pl.id) ? "nakijken" : dekkingVanContracten(
+          m.contracts
+            .filter((c) => c.placementId === pl.id && !vervangen.has(c.id) &&
+              vervalStand({ eind: c.endDate?.toISOString() ?? null }, nu) !== "verlopen" && (!c.startDate || c.startDate <= nu))
+            .map((c) => ({ status: c.status, getekend: c.signedDocumentId !== null })),
+        ),
+        klantstuk: pl.clientId && klantDekking.get(pl.clientId) ? "nakijken" : "ontbreekt",
+      }));
       // Nieuw contract voor-ingevuld uit deze persoon + zijn plaatsing.
       const nieuwHref = `/contracten/nieuw/overeenkomst?consultantId=${m.id}${p ? `&placementId=${p.id}` : ""}`;
       const uploadHref = p ? `/plaatsingen/${p.id}/documenten` : null;
@@ -120,6 +169,7 @@ export default async function ContractenPage({
         sub: m.companyName,
         kvk: m.kvkNumber,
         dossier,
+        plaatsingen,
         bestanden,
         nieuwHref,
         uploadHref,
@@ -140,6 +190,7 @@ export default async function ContractenPage({
             eind: null,
             duur: null,
             klant: werk,
+            vervangen: false,
             laatsteWijziging: (m.documents[0]?.createdAt ?? m.createdAt).toISOString(),
           },
         ];
@@ -157,6 +208,7 @@ export default async function ContractenPage({
         eind: c.endDate?.toISOString() ?? null,
         duur: c.projectDuration,
         klant: c.thirdParty.trim() || werk,
+        vervangen: vervangen.has(c.id),
         laatsteWijziging: c.updatedAt.toISOString(),
       }));
     }),
@@ -176,6 +228,8 @@ export default async function ContractenPage({
       duur: c.projectDuration,
       klant: c.thirdParty.trim() || null,
       dossier: { contract: false, kvk: false, id: false },
+      vervangen: false,
+      plaatsingen: [],
       bestanden: [],
       nieuwHref: null,
       uploadHref: null,
@@ -192,12 +246,14 @@ export default async function ContractenPage({
       nummer: null,
       status: null,
       // Het maandsalaris blijft bij de server als je geen beheerder bent.
-      tarief: magSalaris && e.monthlySalary > 0 ? formatCurrency(e.monthlySalary) : null,
+      tarief: beheerder && e.monthlySalary > 0 ? formatCurrency(e.monthlySalary) : null,
       start: e.startDate?.toISOString() ?? null,
       eind: null,
       duur: null,
       klant: null,
       dossier: { contract: e.documents.length > 0, kvk: false, id: false },
+      vervangen: false,
+      plaatsingen: [],
       bestanden: e.documents.map((d) => ({
         id: d.id,
         titel: d.title,
@@ -209,6 +265,40 @@ export default async function ContractenPage({
       uploadHref: `/medewerkers/${e.id}/documenten`,
       laatsteWijziging: (e.documents[0]?.createdAt ?? e.startDate ?? e.createdAt).toISOString(),
     })),
+    ...klanten.map((k): ContractRij => {
+      const lopend = k.placements.length;
+      return {
+        sleutel: `klant:${k.id}`,
+        contractId: null,
+        href: `/klanten/${k.id}`,
+        soort: "klant",
+        naam: k.companyName,
+        sub: [lopend > 0 ? `${lopend} lopende ${lopend === 1 ? "plaatsing" : "plaatsingen"}` : null, k.city]
+          .filter(Boolean)
+          .join(" · ") || null,
+        kvk: null,
+        nummer: null,
+        status: null,
+        tarief: null,
+        start: null,
+        eind: null,
+        duur: null,
+        klant: null,
+        dossier: { contract: klantDekking.get(k.id) ?? false, kvk: false, id: false },
+        vervangen: false,
+        plaatsingen: [],
+        bestanden: k.documents.filter((d) => isKlantOvereenkomst(d.title)).map((d) => ({
+          id: d.id,
+          titel: d.title,
+          soort: isKlantOvereenkomst(d.title) ? "Overeenkomst" : "Overig",
+          href: `/api/klanten/document/${d.id}`,
+          wanneer: d.createdAt.toISOString(),
+        })),
+        nieuwHref: null,
+        uploadHref: null,
+        laatsteWijziging: (k.documents[0]?.createdAt ?? k.createdAt).toISOString(),
+      };
+    }),
     ...documenten.map((d): ContractRij => {
       const w = docWaarden(d.data);
       const offerte = d.soort === "offerte";
@@ -230,7 +320,7 @@ export default async function ContractenPage({
         // Het salaris van een arbeidsovereenkomst blijft bij de server als je geen beheerder bent.
         tarief: offerte
           ? tekst(w.hourlyRate)
-          : magSalaris
+          : beheerder
             ? tekst([w.salaris, w.salarisPer].filter(Boolean).join(" "))
             : null,
         start: vrijeDatum(offerte ? w.issueDate : w.startdatum),
@@ -238,6 +328,8 @@ export default async function ContractenPage({
         duur: offerte ? tekst(w.duration) : w.soort === "onbepaalde tijd" ? "onbepaalde tijd" : tekst(w.duur),
         klant: offerte ? tekst(w.to) ?? tekst(d.label) : null,
         dossier: { contract: getekend, kvk: false, id: false },
+        vervangen: false,
+        plaatsingen: [],
         bestanden: getekend
           ? [
               {
@@ -271,9 +363,10 @@ export default async function ContractenPage({
         <ContractenTable
           rijen={rijen}
           nu={nu.toISOString()}
-          salarisVerborgen={!magSalaris}
+          salarisVerborgen={!beheerder}
+          magImporteren={beheerder}
           beginZoek={q?.trim() ?? ""}
-          beginMap={isMap(map) ? map : null}
+          beginMap={mapUitUrl(map)}
           beginWeergave={isWeergave(weergave) ? weergave : "alle"}
         />
       )}

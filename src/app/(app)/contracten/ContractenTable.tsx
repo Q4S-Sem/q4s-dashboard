@@ -6,7 +6,7 @@ import { usePathname, useRouter } from "next/navigation";
 import {
   Search, Plus, ArrowRight, ArrowDown, ArrowUp, FileText, ExternalLink, Printer, AlertTriangle,
   Upload, Hash, Building2, CalendarDays, CalendarClock, Wallet, Briefcase, FilePlus2, Landmark,
-  Percent, Files, FileSignature, Receipt, BriefcaseBusiness, type LucideIcon,
+  Percent, Files, Receipt, Users, Archive, FolderInput, type LucideIcon,
 } from "lucide-react";
 import { cn, formatDate } from "@/lib/utils";
 import { buttonVariants } from "@/components/ui/button";
@@ -19,19 +19,20 @@ import { sinds } from "@/lib/lijst";
 import {
   WEERGAVEN, MAPPEN, SOORT_LABEL, SOORT_BADGE, inWeergave, statusPil, vervalPil, dossierSignaal,
   ontbreekt, zoekTekst, vervalRang, totalen, mapVan, mapTellers, vervalTellers, groepVan, tariefLabel,
-  type ContractMap, type ContractRij, type Weergave,
+  dekkingPil, plaatsingGaten, type ContractMap, type ContractRij, type PlaatsingDekking, type Weergave,
 } from "@/lib/contracten-lijst";
 
 type Sleutel = "naam" | "nummer" | "status" | "vervalt" | "laatsteWijziging";
 
 /** Het aantal kolommen — de groepskop loopt er in één cel onderdoor. */
-const KOLOMMEN = 9;
+const KOLOMMEN = 10;
 
-/** Het icoon per map, hetzelfde als op "Nieuw contract". */
+/** Het icoon per map: waar het stuk hoort, niet wat voor soort het is. */
 const MAP_ICOON: Record<ContractMap, LucideIcon> = {
-  overeenkomst: FileSignature,
-  offerte: Receipt,
-  arbeidsovereenkomst: BriefcaseBusiness,
+  personen: Users,
+  bedrijven: Building2,
+  offertes: Receipt,
+  archief: Archive,
 };
 
 function waarde(r: ContractRij, k: Sleutel, nu: Date): string | number {
@@ -53,6 +54,7 @@ export function ContractenTable({
   rijen,
   nu: nuIso,
   salarisVerborgen,
+  magImporteren,
   beginZoek,
   beginMap,
   beginWeergave,
@@ -61,6 +63,8 @@ export function ContractenTable({
   nu: string;
   /** Geen beheerder: het salaris van eigen personeel blijft afgeschermd. */
   salarisVerborgen: boolean;
+  /** Alleen een beheerder mag bestaande mappen importeren. */
+  magImporteren: boolean;
   /** ?q= uit de URL als beginstand, zodat oude links blijven werken. */
   beginZoek: string;
   /** ?map= uit de URL: de gekozen map, zodat de link deelbaar is. */
@@ -104,7 +108,7 @@ export function ContractenTable({
   }, [map, weergave, q, pathname]);
 
   const term = q.trim().toLowerCase();
-  const inMap = (r: ContractRij) => !map || mapVan(r) === map;
+  const inMap = (r: ContractRij) => !map || mapVan(r, nu) === map;
   const zichtbaar = useMemo(() => {
     const r = rijen.filter((x) => inMap(x) && inWeergave(x, weergave, nu) && (!term || zoekTekst(x).includes(term)));
     const dir = sort.op ? 1 : -1;
@@ -125,19 +129,19 @@ export function ContractenTable({
     if (!map) return null;
     const uit: { naam: string; rijen: ContractRij[] }[] = [];
     for (const r of zichtbaar) {
-      const naam = groepVan(r);
+      const naam = groepVan(r, nu);
       const bestaand = uit.find((g) => g.naam === naam);
       if (bestaand) bestaand.rijen.push(r);
       else uit.push({ naam, rijen: [r] });
     }
     return uit;
-  }, [zichtbaar, map]);
+  }, [zichtbaar, map, nu]);
 
   const open = rijen.find((r) => r.sleutel === peek) ?? null;
   const som = useMemo(() => totalen(rijen, nu), [rijen, nu]);
   const tellers = useMemo(() => mapTellers(rijen, nu), [rijen, nu]);
   const naamKop =
-    map === "arbeidsovereenkomst" ? "Persoon" : map === "offerte" ? "Offerte" : map === "overeenkomst" ? "Opdrachtnemer" : "Naam";
+    map === "bedrijven" ? "Bedrijf" : map === "offertes" ? "Offerte" : map === "personen" ? "Persoon" : "Naam";
 
   return (
     <div className="relative">
@@ -154,7 +158,12 @@ export function ContractenTable({
             {" · klik op een rij voor het snel-paneel."}
           </p>
         </div>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
+          {magImporteren && (
+            <Link href="/contracten/import" className={buttonVariants({ variant: "outline", size: "sm" })}>
+              <FolderInput className="h-4 w-4" /> Importeren
+            </Link>
+          )}
           <Link href="/contracten/timesheet" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <FileText className="h-4 w-4" /> Urenstaat
           </Link>
@@ -172,7 +181,12 @@ export function ContractenTable({
         <div className="px-6 pb-3">
           <button
             type="button"
-            onClick={() => setWeergave("vervalt")}
+            // Verlopen stukken staan in het archief: eerst terug naar "Alles",
+            // anders kijk je in een map waar ze niet meer in zitten.
+            onClick={() => {
+              setMap(null);
+              setWeergave("vervalt");
+            }}
             className={cn(
               "flex w-full items-center gap-2.5 rounded-[10px] border px-3.5 py-2.5 text-left text-[13px] font-semibold",
               som.verlopen > 0
@@ -256,6 +270,7 @@ export function ContractenTable({
               <SortKop k="naam" label={naamKop} pl6 sort={sort} setSort={setSort} />
               <SortKop k="nummer" label="Nummer" sort={sort} setSort={setSort} />
               <th className={TH}>Klant / project</th>
+              <th className={TH}>Plaatsingen</th>
               <th className={cn(TH, "text-right")}>Tarief</th>
               <SortKop k="status" label="Status" sort={sort} setSort={setSort} />
               <SortKop k="vervalt" label="Vervalt" sort={sort} setSort={setSort} />
@@ -444,6 +459,9 @@ function Rij({
       <td className={cn(TD, "max-w-[200px] truncate text-ink-700")}>
         {r.klant ?? <span className="text-ink-300">—</span>}
       </td>
+      <td className={TD}>
+        <Dekking plaatsingen={r.plaatsingen} />
+      </td>
       <td className={cn(TD, "text-right tabular-nums")}>{tarief ?? <span className="text-ink-300">—</span>}</td>
       <td className={TD}>
         <Pil toon={st.toon}>{st.label}</Pil>
@@ -482,6 +500,38 @@ function Rij({
         </span>
       </td>
     </tr>
+  );
+}
+
+/**
+ * Per lopende plaatsing twee tekens: P = de overeenkomst MET de persoon, K = die
+ * VAN de klant. Allebei nodig, dus allebei zichtbaar — ook bij iemand die bij
+ * twee klanten zit.
+ */
+function Dekking({ plaatsingen }: { plaatsingen: PlaatsingDekking[] }) {
+  if (plaatsingen.length === 0) return <span className="text-ink-300">—</span>;
+  const gaten = plaatsingGaten(plaatsingen);
+  return (
+    <span className="flex items-center gap-1.5">
+      {plaatsingen.slice(0, 2).map((p) => {
+        const persoon = dekkingPil(p.persoon);
+        const klantstuk = dekkingPil(p.klantstuk);
+        return (
+          <span
+            key={p.id}
+            className="flex items-center gap-0.5"
+            title={`${p.titel}${p.klant ? ` bij ${p.klant}` : ""} — overeenkomst met de persoon: ${persoon.label} · overeenkomst met de klant: ${klantstuk.label}`}
+          >
+            <Pil toon={persoon.toon}>P</Pil>
+            <Pil toon={klantstuk.toon}>K</Pil>
+          </span>
+        );
+      })}
+      {plaatsingen.length > 2 && (
+        <span className="text-[11.5px] font-semibold text-ink-400">+{plaatsingen.length - 2}</span>
+      )}
+      {gaten > 0 && <span className="text-[11.5px] font-semibold text-amber-700">{gaten} open</span>}
+    </span>
   );
 }
 
@@ -568,6 +618,37 @@ function SnelPaneel({
           {r.eind ? `${formatDate(r.eind)} · ${ver.label}` : r.duur?.trim() || null}
         </Eigenschap>
       </div>
+
+      {r.plaatsingen.length > 0 && (
+        <div className="@3xl:col-span-2">
+          <p className="mb-2 flex items-center gap-2 text-[14px] font-bold text-ink-900">
+            Lopende plaatsingen
+            <span className="font-semibold text-ink-400">{r.plaatsingen.length}</span>
+          </p>
+          <ul className="divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200">
+            {r.plaatsingen.map((p) => {
+              const persoon = dekkingPil(p.persoon);
+              const klantstuk = dekkingPil(p.klantstuk);
+              return (
+                <li key={p.id} className="px-3 py-2 text-[13px]">
+                  <div className="truncate font-semibold text-ink-900">
+                    {p.titel}
+                    {p.klant && <span className="font-medium text-ink-400"> · {p.klant}</span>}
+                  </div>
+                  <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-500">
+                    <span className="flex items-center gap-1.5">
+                      Met de persoon <Pil toon={persoon.toon}>{persoon.label}</Pil>
+                    </span>
+                    <span className="flex items-center gap-1.5">
+                      Met de klant <Pil toon={klantstuk.toon}>{klantstuk.label}</Pil>
+                    </span>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
 
       {(r.soort === "zzp" || r.soort === "los") && (
         <div>
