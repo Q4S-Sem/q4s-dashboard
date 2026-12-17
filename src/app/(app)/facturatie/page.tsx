@@ -1,4 +1,5 @@
-import { echteFacturatie } from "@/lib/livegang";
+import { echteFacturatie, productie } from "@/lib/livegang";
+import { currentUser } from "@/lib/session";
 import * as React from "react";
 import Link from "next/link";
 import { Upload } from "lucide-react";
@@ -91,6 +92,7 @@ export default async function DezeWeekPage({
 }) {
   const sp = await searchParams;
   const echt = echteFacturatie(sp.bron);
+  const broncontrole = productie(process.env.VERCEL_ENV) && (await currentUser())?.role === "ADMIN";
   const now = new Date();
   // Het sleepvlak staat dicht tot je op Uploaden klikt (en alleen bij echte gegevens).
   const toonUpload = echt && sp.upload === "1";
@@ -161,6 +163,7 @@ export default async function DezeWeekPage({
         description={`Week ${week.isoWeek} · ${week.bereik} · Controleer de uren en facturen per plaatsing.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {broncontrole && <Actie href="/facturatie/broncontrole">Broncontrole 2026</Actie>}
             {/* Klappt het sleepvlak open; het uitlezen zelf doet UploadPaneel. */}
             <Actie
               href={echt ? bronHref("/facturatie", echt, { week: sp.week, stap: sp.stap, upload: toonUpload ? undefined : "1" }) : null}
