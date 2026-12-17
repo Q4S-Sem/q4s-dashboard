@@ -13,7 +13,7 @@ type Size = "sm" | "md" | "lg" | "icon";
 // v2-knop: 6px hoeken, vlak (geen schaduw), focusring in de lichte merktint.
 // Bij een klik zakt de knop 1px in zodat de actie voelbaar is.
 const base =
-  "inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 whitespace-nowrap cursor-pointer active:translate-y-px [&_svg]:size-4 [&_svg]:shrink-0";
+  "q4s-mobile-control inline-flex items-center justify-center gap-2 rounded-md font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-200 focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-40 whitespace-nowrap cursor-pointer active:translate-y-px [&_svg]:size-4 [&_svg]:shrink-0";
 
 const variantClasses: Record<Variant, string> = {
   primary: "bg-brand-600 text-white hover:bg-brand-700",

@@ -64,7 +64,7 @@ export function LijstBinnen({ rijen, weekKey, echt }: { rijen: InleverRij[]; wee
   return (
     <Card className="overflow-hidden">
       <Kop titel="Nog niet binnen" aantal={mist.length} />
-      <Table>
+      <Table className="q4s-cards q4s-week">
         <THead>
           <TR>
             <TH>Persoon · klant</TH>
@@ -77,10 +77,10 @@ export function LijstBinnen({ rijen, weekKey, echt }: { rijen: InleverRij[]; wee
         <TBody>
           {mist.map((r) => (
             <TR key={r.key}>
-              <TD><Persoon naam={r.naam} sub={r.klantNaam} /></TD>
-              <TD className="hidden md:table-cell">{cadansLabel(r.cadans)}</TD>
-              <TD className="hidden md:table-cell">{r.periodeLabel}</TD>
-              <TD>
+              <TD data-label="Persoon · klant"><Persoon naam={r.naam} sub={r.klantNaam} /></TD>
+              <TD data-label="Ritme" className="hidden md:table-cell">{cadansLabel(r.cadans)}</TD>
+              <TD data-label="Periode" className="hidden md:table-cell">{r.periodeLabel}</TD>
+              <TD data-label="Mist">
                 <span className="flex flex-wrap gap-1">
                   {!r.timesheetOntvangen && <Badge color="amber">urenstaat</Badge>}
                   {!r.factuurNvt && !r.factuurOntvangen && <Badge color="amber">factuur</Badge>}
@@ -169,7 +169,7 @@ export function LijstControleren({
       <Kop titel="Afwijkingen" aantal={rijen.length}>
         <span className="text-[13px] text-ink-500">Vraag de freelancer om aan te passen, of pas het zelf aan.</span>
       </Kop>
-      <Table>
+      <Table className="q4s-cards q4s-week">
         <THead>
           <TR>
             <TH>Persoon · klant</TH>
@@ -185,10 +185,10 @@ export function LijstControleren({
             const timesheetDoc = echt && r.inboxId ? `/api/inbox/${r.inboxId}` : null;
             return (
               <TR key={r.key}>
-                <TD>
+                <TD data-label="Persoon · klant">
                   <Persoon naam={r.naam} sub={[r.klantNaam, r.locatie].filter(Boolean).join(" · ")} />
                 </TD>
-                <TD className="max-w-[30rem] whitespace-normal text-left">
+                <TD data-label="Wat klopt niet" className="max-w-[30rem] whitespace-normal text-left">
                   {r.afwijkingen.length > 0 ? (
                     // Dicht = één regel (eigenaar: anders worden de balken te lang);
                     // klik om alles met uitleg te zien. Native <details>, geen JS.
@@ -220,7 +220,7 @@ export function LijstControleren({
                     </Badge>
                   )}
                 </TD>
-                <TD className="hidden xl:table-cell">
+                <TD data-label="Wie" className="hidden xl:table-cell">
                   {(r.placementId && opgepakt[r.placementId]) ? (
                     <span className="text-[13px] text-ink-700">{opgepakt[r.placementId]}</span>
                   ) : echt && r.placementId ? (
@@ -321,7 +321,7 @@ export function LijstVersturen({
           </NogNiet>
         )}
       </Kop>
-      <Table>
+      <Table className="q4s-cards q4s-week">
         <THead>
           <TR>
             <TH className="w-10" />
@@ -337,11 +337,11 @@ export function LijstVersturen({
             const s = standen.get(c.id)!;
             return (
               <TR key={c.id}>
-                <TD><Vinkje aan={s.mag} /></TD>
-                <TD><Persoon naam={c.klantNaam} sub={c.naam} /></TD>
-                <TD className="hidden md:table-cell">{c.periodeLabel}</TD>
-                <TD className="text-right font-medium text-ink-900">{formatCurrency(c.bedrag)}</TD>
-                <TD><Badge color={kleur[s.toon]}>{s.label}</Badge></TD>
+                <TD data-label="Meenemen"><Vinkje aan={s.mag} /></TD>
+                <TD data-label="Klant · persoon"><Persoon naam={c.klantNaam} sub={c.naam} /></TD>
+                <TD data-label="Periode" className="hidden md:table-cell">{c.periodeLabel}</TD>
+                <TD data-label="Bedrag" className="text-right font-medium text-ink-900">{formatCurrency(c.bedrag)}</TD>
+                <TD data-label="Controle"><Badge color={kleur[s.toon]}>{s.label}</Badge></TD>
                 <ActieCel>
                   <Actie href={echt && c.href ? `${c.href}/mail` : null} title="Mail en bijlagen controleren zonder te versturen">
                     <Mail className="h-3.5 w-3.5" /> Conceptmail
@@ -392,7 +392,7 @@ export function LijstBetalen({ regels, aantal, totaal, echt }: { regels: BetaalR
           <Landmark className="h-3.5 w-3.5" /> SEPA-bestand maken ({aantal})
         </Actie>
       </Kop>
-      <Table>
+      <Table className="q4s-cards q4s-week">
         <THead>
           <TR>
             <TH className="w-10" />
@@ -406,11 +406,11 @@ export function LijstBetalen({ regels, aantal, totaal, echt }: { regels: BetaalR
         <TBody>
           {zichtbaar.map((r) => (
             <TR key={r.id}>
-              <TD><Vinkje aan={r.kiesbaar} /></TD>
-              <TD><Persoon naam={r.consultantName} sub={r.number} /></TD>
-              <TD className="hidden md:table-cell">{r.advies.vervaldatum ? formatDate(r.advies.vervaldatum) : "—"}</TD>
-              <TD><Badge color={kleur[r.advies.stap]}>{r.advies.reden}</Badge></TD>
-              <TD className="text-right font-medium text-ink-900">{formatCurrency(r.total)}</TD>
+              <TD data-label="Meenemen"><Vinkje aan={r.kiesbaar} /></TD>
+              <TD data-label="ZZP’er"><Persoon naam={r.consultantName} sub={r.number} /></TD>
+              <TD data-label="Vervalt" className="hidden md:table-cell">{r.advies.vervaldatum ? formatDate(r.advies.vervaldatum) : "—"}</TD>
+              <TD data-label="Waarom"><Badge color={kleur[r.advies.stap]}>{r.advies.reden}</Badge></TD>
+              <TD data-label="Bedrag" className="text-right font-medium text-ink-900">{formatCurrency(r.total)}</TD>
               <ActieCel>
                 {r.advies.stap === "blokkade" ? (
                   <Actie

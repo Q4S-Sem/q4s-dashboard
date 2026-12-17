@@ -8,10 +8,10 @@ import { cn } from "@/lib/utils";
  * niet op één regel dan breken ze af, op de telefoon onder elkaar).
  */
 export const DIALOOG = {
-  laag: "fixed inset-0 z-[100] flex items-center justify-center p-4",
+  laag: "q4s-mobile-dialog fixed inset-0 z-[100] flex items-center justify-center p-4",
   achter: "animate-overlay-in fixed inset-0 bg-ink-900/40 backdrop-blur-[2px]",
   paneel:
-    "animate-dialog-in relative z-10 w-full grid max-w-[460px] grid-cols-[40px_minmax(0,1fr)] content-start gap-x-4 overflow-hidden rounded-xl border border-ink-200 bg-white px-6 pt-6 shadow-[0_24px_60px_-16px_rgb(0_0_0/0.3)]",
+    "q4s-mobile-dialog-panel animate-dialog-in relative z-10 w-full grid max-w-[460px] grid-cols-[40px_minmax(0,1fr)] content-start gap-x-4 overflow-hidden rounded-xl border border-ink-200 bg-white px-6 pt-6 shadow-[0_24px_60px_-16px_rgb(0_0_0/0.3)]",
   titel: "col-start-2 pt-0.5 text-[15px] font-semibold leading-snug text-ink-900",
   uitleg: "col-start-2 mt-1 text-[13px] leading-relaxed text-ink-500",
   knoppen:

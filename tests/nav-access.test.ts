@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { HUBS, canAccessPath, hubForPath, migrateAccessHrefs, navTree, visibleItems } from "../src/components/nav";
+import { mobieleRoutes, HUBS, canAccessPath, hubForPath, migrateAccessHrefs, navTree, visibleItems } from "../src/components/nav";
 
 test("personal settings always available, management denied even with legacy grants", () => {
   const hub = hubForPath("/gebruikers")!;
@@ -17,6 +17,12 @@ test("personal settings always available, management denied even with legacy gra
 });
 
 const user = (pages: string[]) => ({ role: "GEBRUIKER", allowedHubs: ["/facturatie"], allowedPages: pages });
+
+test("mobiele snelkoppelingen volgen pagina- en hubrechten", () => {
+  assert.deepEqual(mobieleRoutes(null), { home: "/dashboard", personeel: "/plaatsingen", facturatie: "/facturatie" });
+  assert.deepEqual(mobieleRoutes(user(["/facturatie/inkoop"])), { home: null, personeel: null, facturatie: "/facturatie/inkoop" });
+  assert.equal(mobieleRoutes({role:"GEBRUIKER", allowedHubs:["/klanten"], allowedPages:["/medewerkers"]}).personeel, "/medewerkers");
+});
 
 test("root-item van een hub geeft geen toegang tot zusterpagina's", () => {
   const u = user(["/facturatie"]);

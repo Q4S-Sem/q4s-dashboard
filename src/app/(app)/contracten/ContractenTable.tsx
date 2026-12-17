@@ -264,7 +264,7 @@ export function ContractenTable({
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className={LIJST_TABEL}>
+        <table className={cn(LIJST_TABEL, "q4s-cards")}>
           <thead>
             <tr>
               <SortKop k="naam" label={naamKop} pl6 sort={sort} setSort={setSort} />
@@ -319,7 +319,7 @@ export function ContractenTable({
       <div className="flex h-10 items-center px-6 text-[12.5px] text-ink-500">
         {zichtbaar.length} van {rijen.length}
         {groepen && ` · ${groepen.length} ${groepen.length === 1 ? "groep" : "groepen"}`}
-        {" · dubbelklik op een rij opent het document"}
+        <span className="max-md:hidden"> · dubbelklik op een rij opent het document</span>
       </div>
 
       {open && <SnelPaneel r={open} nu={nu} salarisVerborgen={salarisVerborgen} sluit={() => setPeek(null)} />}
@@ -439,7 +439,7 @@ function Rij({
       onDoubleClick={openen}
       className={cn("group cursor-pointer", gekozen ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
     >
-      <td className={cn(TD, "pl-6")}>
+      <td data-label="Contract" className={cn(TD, "pl-6")}>
         <div className="flex items-center gap-2.5">
           <Initiaal naam={r.naam} />
           <div className="min-w-0">
@@ -455,28 +455,28 @@ function Rij({
           </div>
         </div>
       </td>
-      <td className={cn(TD, "text-ink-700")}>{r.nummer ?? <span className="text-ink-300">—</span>}</td>
-      <td className={cn(TD, "max-w-[200px] truncate text-ink-700")}>
+      <td data-label="Nummer" className={cn(TD, "text-ink-700")}>{r.nummer ?? <span className="text-ink-300">—</span>}</td>
+      <td data-label="Klant / project" className={cn(TD, "max-w-[200px] truncate text-ink-700")}>
         {r.klant ?? <span className="text-ink-300">—</span>}
       </td>
-      <td className={TD}>
+      <td data-label="Plaatsingen" className={TD}>
         <Dekking plaatsingen={r.plaatsingen} />
       </td>
-      <td className={cn(TD, "text-right tabular-nums")}>{tarief ?? <span className="text-ink-300">—</span>}</td>
-      <td className={TD}>
+      <td data-label="Tarief" className={cn(TD, "text-right tabular-nums")}>{tarief ?? <span className="text-ink-300">—</span>}</td>
+      <td data-label="Status" className={TD}>
         <Pil toon={st.toon}>{st.label}</Pil>
       </td>
       {/* Vervalt: de einddatum zelf en ernaast hoe lang het nog duurt. */}
-      <td className={TD} title={r.start ? `Vanaf ${formatDate(r.start)}` : undefined}>
+      <td data-label="Vervalt" className={TD} title={r.start ? `Vanaf ${formatDate(r.start)}` : undefined}>
         <span className="flex items-center gap-2">
           {r.eind && <span className="text-ink-700 tabular-nums">{formatDate(r.eind)}</span>}
           <Pil toon={ver.toon}>{ver.label}</Pil>
         </span>
       </td>
-      <td className={TD} title={mist.length > 0 ? `Ontbreekt: ${mist.join(", ")}` : "Dossier is compleet"}>
+      <td data-label="Dossier" className={TD} title={mist.length > 0 ? `Ontbreekt: ${mist.join(", ")}` : "Dossier is compleet"}>
         <Pil toon={dos.toon}>{dos.label}</Pil>
       </td>
-      <td className={cn(TD, "text-ink-500")}>{sinds(r.laatsteWijziging)}</td>
+      <td data-label="Laatste wijziging" className={cn(TD, "text-ink-500")}>{sinds(r.laatsteWijziging)}</td>
       <td className={cn(TD, "w-[100px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
         {/* Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets. */}
         <span className="inline-grid grid-cols-3 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

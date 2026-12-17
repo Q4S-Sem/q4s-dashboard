@@ -132,7 +132,7 @@ export function KlantenTable({ klanten, jaar }: { klanten: KlantLijstRij[]; jaar
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
               <th className={cn(TH, "w-7 pl-6")}>
@@ -164,7 +164,7 @@ export function KlantenTable({ klanten, jaar }: { klanten: KlantLijstRij[]; jaar
                   onDoubleClick={() => router.push(`/klanten/${c.id}`)}
                   className={cn("group cursor-pointer", peekId === c.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
                 >
-                  <td className={cn(TD, "w-7 pl-6")} onClick={(e) => e.stopPropagation()}>
+                  <td data-label="Selecteren" className={cn(TD, "w-7 pl-6")} onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label={`${c.companyName} selecteren`}
@@ -173,7 +173,7 @@ export function KlantenTable({ klanten, jaar }: { klanten: KlantLijstRij[]; jaar
                       className="h-[15px] w-[15px] accent-brand-600"
                     />
                   </td>
-                  <td className={TD}>
+                  <td data-label="Bedrijf" className={TD}>
                     <div className="flex items-center gap-2.5">
                       <Initiaal naam={c.companyName} />
                       <div className="min-w-0">
@@ -182,13 +182,13 @@ export function KlantenTable({ klanten, jaar }: { klanten: KlantLijstRij[]; jaar
                       </div>
                     </div>
                   </td>
-                  <td className={cn(TD, "text-ink-700")}>{c.city ?? <span className="text-ink-300">—</span>}</td>
-                  <td className={TD}>
+                  <td data-label="Plaats" className={cn(TD, "text-ink-700")}>{c.city ?? <span className="text-ink-300">—</span>}</td>
+                  <td data-label="Status" className={TD}>
                     <Pil toon={st.toon}>{st.label}</Pil>
                   </td>
-                  <td className={cn(TD, "text-right tabular-nums")}>{geld(c.omzetJaar)}</td>
-                  <td className={cn(TD, "text-right tabular-nums", c.openstaand > 0.005 && "font-semibold text-amber-700")}>{geld(c.openstaand)}</td>
-                  <td className={cn(TD, "text-ink-500")}>{sinds(c.laatsteContact)}</td>
+                  <td data-label={`Omzet ${jaar}`} className={cn(TD, "text-right tabular-nums")}>{geld(c.omzetJaar)}</td>
+                  <td data-label="Openstaand" className={cn(TD, "text-right tabular-nums", c.openstaand > 0.005 && "font-semibold text-amber-700")}>{geld(c.openstaand)}</td>
+                  <td data-label="Laatste contact" className={cn(TD, "text-ink-500")}>{sinds(c.laatsteContact)}</td>
                   <td className={cn(TD, "w-[100px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
                     {/* Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets. */}
                     <span className="inline-grid grid-cols-3 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

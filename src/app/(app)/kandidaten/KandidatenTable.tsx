@@ -184,7 +184,7 @@ export function KandidatenTable({
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
               <SortKop k="naam" label="Kandidaat" pl6 sort={sort} setSort={setSort} />
@@ -210,7 +210,7 @@ export function KandidatenTable({
                   onDoubleClick={() => router.push(`/kandidaten/${c.id}`)}
                   className={cn("group cursor-pointer", peekId === c.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
                 >
-                  <td className={cn(TD, "pl-6")}>
+                  <td data-label="Kandidaat" className={cn(TD, "pl-6")}>
                     <div className="flex items-center gap-2.5">
                       <Avatar name={c.naam} src={c.foto} size="sm" plain />
                       <div className="min-w-0">
@@ -224,29 +224,29 @@ export function KandidatenTable({
                       </div>
                     </div>
                   </td>
-                  <td className={cn(TD, "text-ink-700")}>
+                  <td data-label="Discipline" className={cn(TD, "text-ink-700")}>
                     {c.discipline ? labelFor(DISCIPLINES, c.discipline) : <span className="text-ink-300">—</span>}
                   </td>
-                  <td className={cn(TD, "max-w-[160px] truncate text-ink-700")}>
+                  <td data-label="Plaats" className={cn(TD, "max-w-[160px] truncate text-ink-700")}>
                     {c.locatie ?? <span className="text-ink-300">—</span>}
                   </td>
-                  <td className={TD}>
+                  <td data-label="Beoordeling" className={TD}>
                     <Pil toon={beoordeling.toon}>{beoordeling.label}</Pil>
                   </td>
-                  <td className={TD}>
+                  <td data-label="Beschikbaar" className={TD}>
                     <Pil toon={beschikbaar.toon}>{beschikbaar.label}</Pil>
                     {/* Binnenkort zegt niets zonder de datum erbij. */}
                     {c.availability === "BINNENKORT" && c.availableFrom && (
                       <div className="text-[11.5px] text-ink-400 tabular-nums">vanaf {formatDate(c.availableFrom)}</div>
                     )}
                   </td>
-                  <td className={TD}>
+                  <td data-label="Interview" className={TD}>
                     <Pil toon={interview.toon}>{interview.label}</Pil>
                   </td>
-                  <td className={cn(TD, "text-right tabular-nums")}>
+                  <td data-label="Sollicitaties" className={cn(TD, "text-right tabular-nums")}>
                     {c.sollicitaties > 0 ? c.sollicitaties : <span className="text-ink-300">0</span>}
                   </td>
-                  <td className={cn(TD, "text-ink-500")}>{sinds(c.aangemaakt)}</td>
+                  <td data-label="Toegevoegd" className={cn(TD, "text-ink-500")}>{sinds(c.aangemaakt)}</td>
                   <td className={cn(TD, "w-[132px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
                     {/* Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets.
                         Het telefoonnummer komt pas na een klik in beeld (persoonsgegeven). */}

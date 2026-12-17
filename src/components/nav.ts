@@ -431,6 +431,15 @@ function eigenHrefs(hub: NavHub): string[] {
 }
 
 /** De hubs die op het startscherm/menu zichtbaar zijn voor deze gebruiker. */
+export function mobieleRoutes(access: UserAccess | null) {
+  const eerste = (paden: string[]) => paden.find(pad => canAccessPath(pad, access)) ?? null;
+  return {
+    home: eerste(["/dashboard"]),
+    personeel: eerste(["/plaatsingen", "/medewerkers", "/werknemers"]),
+    facturatie: eerste(hubForPath("/facturatie")!.items.filter(i => !i.hidden && !i.elders).map(i => i.href)),
+  };
+}
+
 export function accessibleHubs(access: UserAccess | null | undefined): NavHub[] {
   if (isFullAccess(access)) return HUBS;
   return HUBS.filter((h) => canSeeHub(h, access));

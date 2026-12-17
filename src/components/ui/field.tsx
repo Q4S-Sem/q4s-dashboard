@@ -11,7 +11,7 @@ export { Select } from "./select";
 // merkkleur-rand met een lichte ring eromheen — zoals in de mockup.
 /** Basisstijl van elk invoerveld (ook voor een los native veld). */
 export const fieldBase =
-  "block w-full rounded-md border border-ink-200 bg-white px-3 py-[7px] text-[13px] text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:cursor-not-allowed disabled:bg-ink-50";
+  "q4s-mobile-control block w-full rounded-md border border-ink-200 bg-white px-3 py-[7px] text-[13px] text-ink-900 placeholder:text-ink-400 focus:border-brand-600 focus:outline-none focus:ring-2 focus:ring-brand-200 disabled:cursor-not-allowed disabled:bg-ink-50";
 
 export const Input = React.forwardRef<
   HTMLInputElement,

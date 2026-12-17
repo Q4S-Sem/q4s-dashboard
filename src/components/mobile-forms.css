@@ -1,0 +1,37 @@
+/* Shared phone treatment. app-shell imports this file. */
+@media screen and (width < 900px) {
+  .q4s-mobile-control, .q4s-mobile-tabs > * { min-height: 44px; max-width: 100%; }
+  .q4s-mobile-control { white-space: normal; }
+  :is(input,textarea,select).q4s-mobile-control { font-size: 16px; }
+  .q4s-mobile-dialog-panel.fixed { top: auto; bottom: 0; height: 90dvh; z-index: 45; }
+  .q4s-mobile-dialog-panel.relative { overflow-y: auto; }
+  .q4s-mobile-form form { padding-bottom: 1rem; }
+
+  .q4s-mobile-form input:not([type="checkbox"]):not([type="radio"]),
+  .q4s-mobile-form select,
+  .q4s-mobile-form textarea { min-height: 44px; font-size: 16px; }
+
+  .q4s-mobile-form button,
+  .q4s-mobile-form [role="button"] { min-height: 44px; }
+
+  .q4s-mobile-save {
+    bottom: var(--q4s-mobile-nav, 0px);
+    margin-left: calc(-1 * var(--q4s-content-gutter, 1rem));
+    margin-right: calc(-1 * var(--q4s-content-gutter, 1rem));
+    padding: .75rem max(1rem, var(--q4s-content-gutter, 1rem)) calc(.75rem + env(safe-area-inset-bottom));
+  }
+
+  .q4s-mobile-dialog { align-items: flex-end; padding: 0; }
+  .q4s-mobile-dialog-panel {
+    max-width: none;
+    max-height: min(90dvh, 720px);
+    border-radius: 1rem 1rem 0 0;
+    padding-top: 1.25rem;
+    padding-bottom: calc(1rem + env(safe-area-inset-bottom));
+  }
+
+  .q4s-mobile-tabs { scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .q4s-mobile-tabs::-webkit-scrollbar { display: none; }
+
+  .q4s-mobile-upload { min-height: 76px; }
+}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { Select } from "@/components/ui/field";
 import Link from "next/link";
 import { Star, MessageSquare, CalendarClock } from "lucide-react";
 import { Avatar } from "@/components/ui/avatar";
@@ -70,15 +71,19 @@ export function DealBoard({
   cards: DealCard[];
 }) {
   const [cards, setCards] = useState<DealCard[]>(initialCards);
+  const [bezig, setBezig] = useState(false);
+  const [fout, setFout] = useState(false);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overCol, setOverCol] = useState<string | null>(null);
 
   async function move(cardId: string, toColumnId: string) {
     const card = cards.find((c) => c.id === cardId);
-    if (!card || card.columnId === toColumnId) return;
+    if (bezig || !card || card.columnId === toColumnId) return;
     // Verloren = meteen naar het archief: eerst bevestigen.
     const verloren = columns.find((c) => c.id === toColumnId)?.isLost;
     if (verloren && !window.confirm(`Weet je het zeker? "${card.candidateName ?? card.title}" gaat als verloren direct naar het archief.`)) return;
+    setFout(false);
+    setBezig(true);
     const prev = cards;
     setCards((cs) =>
       verloren ? cs.filter((c) => c.id !== cardId) : cs.map((c) => (c.id === cardId ? { ...c, columnId: toColumnId } : c)),
@@ -87,6 +92,9 @@ export function DealBoard({
       await moveDeal(cardId, toColumnId);
     } catch {
       setCards(prev);
+      setFout(true);
+    } finally {
+      setBezig(false);
     }
   }
 
@@ -99,7 +107,8 @@ export function DealBoard({
   }
 
   return (
-    <div className="overflow-x-auto pb-2">
+    <div className="overflow-x-auto pb-2 max-sm:snap-x max-sm:snap-mandatory">
+      {fout && <p role="alert" className="sticky left-0 text-sm text-red-700">Fase wijzigen mislukt. Probeer opnieuw.</p>}
       {/* Kolommen vullen de hele breedte (min. 15rem, anders horizontaal scrollen) en de rest van het scherm in hoogte. */}
       <div className="flex min-h-[calc(100dvh-22rem)] gap-2.5">
       {columns.map((col) => {
@@ -122,7 +131,7 @@ export function DealBoard({
               if (id) move(id, col.id);
             }}
             className={cn(
-              "flex min-w-60 flex-1 basis-0 flex-col rounded-md border bg-ink-50/60 transition-colors",
+              "flex min-w-60 max-sm:min-w-[90%] max-sm:snap-start flex-1 basis-0 flex-col rounded-md border bg-ink-50/60 transition-colors",
               overCol === col.id ? "border-brand-400 bg-brand-50/40" : "border-ink-200",
             )}
           >
@@ -146,15 +155,15 @@ export function DealBoard({
             <div className="flex min-h-24 flex-1 flex-col gap-1.5 p-2">
               {colCards.length === 0 ? (
                 <p className="rounded-md border border-dashed border-ink-200 px-2 py-4 text-center text-[11px] text-ink-400">
-                  Sleep hier een deal
+                  <span className="sm:hidden">Geen deals in deze fase</span><span className="hidden sm:inline">Sleep hier een deal</span>
                 </p>
               ) : (
                 colCards.map((card) => {
                   const overdue = isOverdue(card.nextFollowUpAt);
                   const displayName = card.candidateName ?? card.title;
                   return (
+                    <div className="sm:contents" key={card.id}>
                     <Link
-                      key={card.id}
                       href={`/crm/deals/${card.id}`}
                       draggable
                       onDragStart={(e) => {
@@ -214,6 +223,12 @@ export function DealBoard({
                         </div>
                       )}
                     </Link>
+                    <Select key={card.columnId} className="mt-1 sm:hidden [&>button]:min-h-11"
+                      aria-label={`Fase van ${displayName}`} defaultValue={card.columnId} disabled={bezig}
+                      onValueChange={(id) => move(card.id, id)}>
+                      {columns.map((fase) => <option key={fase.id} value={fase.id}>{fase.label}</option>)}
+                    </Select>
+                    </div>
                   );
                 })
               )}

@@ -199,7 +199,7 @@ export function Lijst<T extends { id: string }, W extends string>({
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
               {kolommen.map((c, i) => (
@@ -226,6 +226,7 @@ export function Lijst<T extends { id: string }, W extends string>({
                 >
                   {kolommen.map((c, i) => (
                     <td
+                      data-label={c.label}
                       key={c.k}
                       className={cn(
                         LIJST_TD,

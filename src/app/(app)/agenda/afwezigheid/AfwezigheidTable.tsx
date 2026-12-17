@@ -94,7 +94,7 @@ export function AfwezigheidTable({ rijen, nu: nuIso }: { rijen: AfwezigRij[]; nu
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
               <SortKop k="naam" label="Collega" pl6 sort={sort} setSort={setSort} />
@@ -111,7 +111,7 @@ export function AfwezigheidTable({ rijen, nu: nuIso }: { rijen: AfwezigRij[]; nu
               const per = periodePil(r, nu);
               return (
                 <tr key={r.id} className="group hover:[&>td]:bg-ink-50">
-                  <td className={cn(TD, "pl-6")}>
+                  <td data-label="Collega" className={cn(TD, "pl-6")}>
                     <div className="flex items-center gap-2.5">
                       <Initiaal naam={r.naam} />
                       <div className="min-w-0">
@@ -120,19 +120,19 @@ export function AfwezigheidTable({ rijen, nu: nuIso }: { rijen: AfwezigRij[]; nu
                       </div>
                     </div>
                   </td>
-                  <td className={TD}>
+                  <td data-label="Soort" className={TD}>
                     <Pil toon={soort.toon}>{soort.label}</Pil>
                   </td>
-                  <td className={cn(TD, "text-ink-700 tabular-nums")}>
+                  <td data-label="Periode" className={cn(TD, "text-ink-700 tabular-nums")}>
                     <span className="flex items-center gap-1.5">
                       <CalendarRange className="h-3.5 w-3.5 shrink-0 text-ink-400" />
                       {formatDate(r.van)} – {formatDate(r.tot)}
                     </span>
                   </td>
-                  <td className={TD}>
+                  <td data-label="Status" className={TD}>
                     <Pil toon={per.toon}>{per.label}</Pil>
                   </td>
-                  <td className={cn(TD, "text-right tabular-nums")}>
+                  <td data-label="Dagen" className={cn(TD, "text-right tabular-nums")}>
                     {r.dagen > 0 ? `${formatHours(r.dagen)} dg` : <span className="text-ink-300">—</span>}
                   </td>
                   <td className={cn(TD, "w-[64px] pr-6 text-right")}>

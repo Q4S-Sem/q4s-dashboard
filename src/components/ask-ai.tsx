@@ -72,14 +72,14 @@ export function AskAi() {
       setMessages(m=>[...m,{role:"assistant",text:err instanceof Error && err.message==="401" ? "Je sessie is verlopen. Log opnieuw in." : "Geen antwoord ontvangen. Probeer het opnieuw."}]);
     } finally {setPending(false);}
   }
-  return <dialog ref={dialog} aria-label="Q4S Assistent" onCancel={ev=>{ev.preventDefault();setMode("small");}}
+  return <dialog ref={dialog} aria-label="Q4S Assistent" onCancel={ev=>{ev.preventDefault();setMode(window.matchMedia("(width < 900px)").matches ? "closed" : "small");}}
     onKeyDown={ev=>{if(!full && ev.key==="Escape") setMode("closed");}}
     className={cn("no-print fixed m-0 max-h-none max-w-none flex-col overflow-hidden bg-white text-ink-900 open:flex",
-      full ? "inset-0 h-dvh w-full" : "inset-auto right-2 bottom-2 z-50 h-[min(38rem,85dvh)] w-[min(26rem,calc(100vw-1rem))] rounded-2xl border border-ink-200 shadow-xl")}>
+      full ? "inset-0 h-dvh w-full" : "inset-auto right-2 bottom-2 max-[900px]:bottom-[var(--q4s-mobile-nav)] z-50 h-[min(38rem,85dvh)] w-[min(26rem,calc(100vw-1rem))] rounded-2xl border border-ink-200 shadow-xl")}>
     <header className="flex shrink-0 items-center gap-1 border-b border-ink-100 p-3 sm:px-5 [&_button]:rounded-xl [&_button]:p-2 [&_button]:hover:bg-ink-100">
       <img src="/logo/cv/q4s-logo.png" alt="Q4S Project Partners" width={900} height={652} className="mr-auto h-10 w-auto" />
       <button title="Nieuw gesprek" aria-label="Nieuw gesprek" disabled={pending} onClick={()=>{setMessages([]);setCopied(null);setInput("");field.current?.focus();}}><SquarePen size={18}/></button>
-      <button aria-label={full?"Verkleinen":"Vergroten"} title={full?"Verkleinen":"Vergroten"} onClick={()=>setMode(full?"small":"full")}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button>
+      <button className={full ? "max-[900px]:hidden" : undefined} aria-label={full?"Verkleinen":"Vergroten"} title={full?"Verkleinen":"Vergroten"} onClick={()=>setMode(full?"small":"full")}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button>
       <button aria-label="Sluiten" title="Sluiten" onClick={()=>setMode("closed")}><X size={19}/></button>
     </header>
     <div ref={scroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4">

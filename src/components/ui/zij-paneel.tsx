@@ -47,7 +47,7 @@ function bewaarGroot(groot: boolean) {
 }
 
 const BASIS =
-  "animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-ink-200 bg-white outline-none min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border";
+  "q4s-mobile-dialog-panel animate-dialog-in fixed inset-y-0 right-0 z-40 flex w-full flex-col border-l border-ink-200 bg-white outline-none min-[900px]:inset-y-2.5 min-[900px]:right-2.5 min-[900px]:rounded-xl min-[900px]:border";
 const SMAL = "max-w-[440px] shadow-[-16px_0_40px_rgb(0_0_0/0.08)]";
 // Breed: 10px marge rondom het werkvlak, maar de app-zijbalk (de 236px-kolom
 // van de app-schil) blijft links in beeld staan — je ziet nog waar je bent.

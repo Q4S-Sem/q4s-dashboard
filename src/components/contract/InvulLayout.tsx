@@ -26,7 +26,7 @@ export function InvulKop({
   acties?: React.ReactNode;
 }) {
   return (
-    <div className="no-print">
+    <div className="q4s-mobile-form no-print">
       {terug && <BackLink href={terug.href}>{terug.label}</BackLink>}
       <div className={cn("flex flex-wrap items-end gap-3", terug && "mt-2.5")}>
         <div className="min-w-0">
@@ -75,7 +75,7 @@ export function InvulSectie({
  */
 export function InvulBalk({ children }: { children: React.ReactNode }) {
   return (
-    <div className="no-print sticky bottom-0 z-10 -mb-2 flex flex-wrap items-center justify-end gap-3 border-t border-ink-200 bg-white/95 py-3 backdrop-blur-sm">
+    <div className="q4s-mobile-save no-print sticky bottom-0 z-10 -mb-2 flex flex-wrap items-center justify-end gap-3 border-t border-ink-200 bg-white/95 py-3 backdrop-blur-sm">
       {children}
     </div>
   );

@@ -132,7 +132,7 @@ export function MedewerkersTable({ medewerkers, jaar }: { medewerkers: Medewerke
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
               <th className={cn(TH, "w-7 pl-6")}>
@@ -172,7 +172,7 @@ export function MedewerkersTable({ medewerkers, jaar }: { medewerkers: Medewerke
                     !m.actief && "opacity-60",
                   )}
                 >
-                  <td className={cn(TD, "w-7 pl-6")} onClick={(e) => e.stopPropagation()}>
+                  <td data-label="Selecteren" className={cn(TD, "w-7 pl-6")} onClick={(e) => e.stopPropagation()}>
                     <input
                       type="checkbox"
                       aria-label={`${m.naam} selecteren`}
@@ -181,7 +181,7 @@ export function MedewerkersTable({ medewerkers, jaar }: { medewerkers: Medewerke
                       className="h-[15px] w-[15px] accent-brand-600"
                     />
                   </td>
-                  <td className={TD}>
+                  <td data-label="Medewerker" className={TD}>
                     <div className="flex items-center gap-2.5">
                       <Initiaal naam={m.naam} />
                       <div className="min-w-0">
@@ -190,17 +190,17 @@ export function MedewerkersTable({ medewerkers, jaar }: { medewerkers: Medewerke
                       </div>
                     </div>
                   </td>
-                  <td className={cn(TD, "text-ink-700")}>{labelFor(EMPLOYEE_DEPARTMENTS, m.department)}</td>
-                  <td className={TD}>
+                  <td data-label="Afdeling" className={cn(TD, "text-ink-700")}>{labelFor(EMPLOYEE_DEPARTMENTS, m.department)}</td>
+                  <td data-label="Status" className={TD}>
                     <Pil toon={st.toon}>{st.label}</Pil>
                   </td>
-                  <td className={cn(TD, "max-w-[200px] truncate text-ink-700")}>
+                  <td data-label="Huidige klant" className={cn(TD, "max-w-[200px] truncate text-ink-700")}>
                     {klant ?? <span className="text-ink-300">—</span>}
                   </td>
-                  <td className={TD}>
+                  <td data-label="Documenten" className={TD}>
                     <Pil toon={doc.toon}>{doc.label}</Pil>
                   </td>
-                  <td className={TD}>
+                  <td data-label={`Vakantie ${jaar}`} className={TD}>
                     <div className="flex items-center gap-2">
                       <span className="h-1.5 w-16 overflow-hidden rounded-full bg-ink-100">
                         <span className="block h-full rounded-full bg-emerald-500" style={{ width: `${vakantiePct(m)}%` }} />
@@ -210,11 +210,11 @@ export function MedewerkersTable({ medewerkers, jaar }: { medewerkers: Medewerke
                       </span>
                     </div>
                   </td>
-                  <td className={cn(TD, "text-right tabular-nums")}>{geld(m.bonusJaar)}</td>
-                  <td className={cn(TD, "text-right font-semibold tabular-nums")}>
+                  <td data-label={`Bonus ${jaar}`} className={cn(TD, "text-right tabular-nums")}>{geld(m.bonusJaar)}</td>
+                  <td data-label="Beoordeling" className={cn(TD, "text-right font-semibold tabular-nums")}>
                     {m.beoordeling === null ? <span className="font-normal text-ink-300">—</span> : `${Math.round(m.beoordeling)}%`}
                   </td>
-                  <td className={cn(TD, "text-ink-500")}>{sinds(m.laatsteActiviteit)}</td>
+                  <td data-label="Laatste activiteit" className={cn(TD, "text-ink-500")}>{sinds(m.laatsteActiviteit)}</td>
                   <td className={cn(TD, "w-[100px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
                     {/* Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets. */}
                     <span className="inline-grid grid-cols-3 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

@@ -170,7 +170,7 @@ export function EvaluatiesTable({
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
               <SortKop k="naam" label="Medewerker" pl6 sort={sort} setSort={setSort} />
@@ -193,7 +193,7 @@ export function EvaluatiesTable({
                   onDoubleClick={() => router.push(`/evaluaties/${r.id}`)}
                   className={cn("group cursor-pointer", peek === r.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
                 >
-                  <td className={cn(TD, "pl-6")}>
+                  <td data-label="Medewerker" className={cn(TD, "pl-6")}>
                     <div className="flex items-center gap-2.5">
                       <Initiaal naam={r.naam} />
                       <div className="min-w-0">
@@ -202,19 +202,19 @@ export function EvaluatiesTable({
                       </div>
                     </div>
                   </td>
-                  <td className={cn(TD, "text-ink-700 tabular-nums")} title={r.periode ?? undefined}>
+                  <td data-label="Periode" className={cn(TD, "text-ink-700 tabular-nums")} title={r.periode ?? undefined}>
                     {periodeLabel(r)}
                   </td>
-                  <td className={cn(TD, "max-w-[220px] truncate text-ink-700")}>
+                  <td data-label="Inlener" className={cn(TD, "max-w-[220px] truncate text-ink-700")}>
                     {r.inlener ?? <span className="text-ink-300">—</span>}
                   </td>
-                  <td className={TD}>
+                  <td data-label="Score" className={TD}>
                     <Pil toon={score.toon}>{score.label}</Pil>
                   </td>
-                  <td className={TD}>
+                  <td data-label="Status" className={TD}>
                     <Pil toon={st.toon}>{st.label}</Pil>
                   </td>
-                  <td className={cn(TD, "text-ink-500")}>{sinds(r.bijgewerkt)}</td>
+                  <td data-label="Laatste wijziging" className={cn(TD, "text-ink-500")}>{sinds(r.bijgewerkt)}</td>
                   <td className={cn(TD, "w-[100px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
                     {/* Vaste plekken: printen, PDF, openen. */}
                     <span className="inline-grid grid-cols-3 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

@@ -17,6 +17,7 @@ const STRIPES =
 export function Dropzone({
   name = "file",
   accept,
+  capture,
   multiple = false,
   label = "Sleep je bestanden hierheen of klik om te selecteren",
   hint,
@@ -26,6 +27,7 @@ export function Dropzone({
 }: {
   name?: string;
   accept?: string;
+  capture?: "user" | "environment";
   multiple?: boolean;
   label?: string;
   hint?: string;
@@ -168,7 +170,7 @@ export function Dropzone({
         }}
         style={dragOver ? undefined : { backgroundImage: STRIPES }}
         className={cn(
-          "flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 text-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-400",
+        "q4s-mobile-upload flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border-2 border-dashed px-6 text-center transition-colors focus:outline-none focus:ring-2 focus:ring-brand-400",
           compact ? "py-5" : "py-10",
           dragOver
             ? "border-brand-400 bg-brand-50"
@@ -187,11 +189,23 @@ export function Dropzone({
           type="file"
           multiple={multiple}
           accept={accept}
+          capture={capture}
           className="hidden"
           onChange={(e) => update(e.target.files ? Array.from(e.target.files) : [])}
         />
       </div>
 
+      {!capture && /image\/(?:\*|jpeg)|\.jpe?g/i.test(accept ?? "") && (
+        <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-ink-200 text-sm font-semibold min-[900px]:hidden">
+          Foto maken
+          <input type="file" className="sr-only" accept="image/jpeg" capture="environment"
+            onChange={(e) => {
+              const photo = e.target.files?.[0];
+              if (photo) applyFiles(multiple ? [...files, photo] : [photo]);
+              e.target.value = "";
+            }} />
+        </label>
+      )}
       {files.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-xs font-medium text-ink-500">

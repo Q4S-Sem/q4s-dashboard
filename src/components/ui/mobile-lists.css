@@ -1,0 +1,26 @@
+@media screen and (width < 768px) {
+  .q4s-cards, .q4s-cards > tbody { display: block; width: 100%; }
+  .q4s-cards > thead { display: block; overflow-x: auto; }
+  .q4s-cards > thead > tr { display: flex; width: max-content; }
+  .q4s-cards > thead th { position: static; height: auto; padding: 0 .75rem; }
+  .q4s-cards > thead th:not(:has(button, input)), .q4s-week > thead { display: none; }
+  .q4s-cards th :is(button, label) { min-height: 44px; }
+  .q4s-cards > tbody > tr {
+    display: flex; flex-wrap: wrap; align-items: center; gap: .5rem;
+    margin: .625rem; padding: .75rem; border: 1px solid var(--color-ink-200); border-radius: .75rem;
+  }
+  .q4s-cards > tbody > tr > td {
+    display: block; min-width: 0; max-width: 100%; width: auto; height: auto;
+    padding: 0; border: 0; white-space: normal; overflow-wrap: anywhere; text-align: left;
+  }
+  .q4s-cards td[data-label] { flex: 1 1 8rem; }
+  .q4s-cards td:first-child, .q4s-cards td:has(input[type=checkbox]) + td,
+  .q4s-week td[data-label] { flex-basis: 100%; }
+  .q4s-cards td[data-label]::before {
+    display: block; content: attr(data-label); font-size: .75rem; color: var(--color-ink-600); font-weight: 600;
+  }
+  .q4s-cards td :is(a,button) { min-height: 44px; white-space: normal; max-width: 100%; }
+  .q4s-cards td .opacity-0 { opacity: 1; }
+  .q4s-cards td .truncate { white-space: normal; }
+  .q4s-cards input[type=checkbox] { width: 22px; height: 22px; margin: 11px; }
+}

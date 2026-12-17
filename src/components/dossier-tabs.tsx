@@ -36,7 +36,7 @@ export function FolderTabBar({
   return (
     <nav
       aria-label={label}
-      className="flex items-end gap-1 overflow-x-auto overflow-y-hidden"
+      className="q4s-mobile-tabs flex items-end gap-1 overflow-x-auto overflow-y-hidden"
     >
       {children}
     </nav>
@@ -110,7 +110,19 @@ export function DossierTabs({
 }) {
   const pathname = usePathname();
 
+  const current = tabs.find((t) => t.seg ? pathname.startsWith(`${base}/${t.seg}`) : pathname === base);
   return (
+    <>
+    <details key={pathname} className="md:hidden">
+      <summary className="cursor-pointer py-3 text-sm font-semibold">{label} · {current?.label ?? "Onderdelen"}</summary>
+      {tabs.map((t) => (
+        <Link key={t.seg} href={t.seg ? `${base}/${t.seg}` : base} aria-current={current === t ? "page" : undefined}
+          className="flex min-h-11 items-center gap-2 border-t border-ink-100 text-sm aria-[current=page]:font-bold">
+          {t.icon} {t.label} {t.count != null && `(${t.count})`}
+        </Link>
+      ))}
+    </details>
+    <div className="hidden md:contents">
     <FolderTabBar label={label}>
       {tabs.map((t) => {
         const href = t.seg ? `${base}/${t.seg}` : base;
@@ -127,5 +139,7 @@ export function DossierTabs({
         );
       })}
     </FolderTabBar>
+    </div>
+    </>
   );
 }

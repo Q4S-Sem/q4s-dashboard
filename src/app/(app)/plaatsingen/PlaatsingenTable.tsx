@@ -174,7 +174,7 @@ export function PlaatsingenTable({
       ) : (
         <>
           <div className="overflow-x-auto">
-            <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+            <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
               <thead>
                 <tr>
                   <th className={cn(TH, "w-7 pl-6")}>
@@ -210,7 +210,7 @@ export function PlaatsingenTable({
                       onDoubleClick={() => router.push(`/plaatsingen/${p.id}`)}
                       className={cn("group cursor-pointer", peekId === p.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
                     >
-                      <td className={cn(TD, "w-7 pl-6")} onClick={(e) => e.stopPropagation()}>
+                      <td data-label="Selecteren" className={cn(TD, "w-7 pl-6")} onClick={(e) => e.stopPropagation()}>
                         <input
                           type="checkbox"
                           aria-label={`${p.naam} selecteren`}
@@ -219,7 +219,7 @@ export function PlaatsingenTable({
                           className="h-[15px] w-[15px] accent-brand-600"
                         />
                       </td>
-                      <td className={TD}>
+                      <td data-label="Werknemer" className={TD}>
                         <div className="flex items-center gap-2.5">
                           <Initiaal naam={p.naam} />
                           <div className="min-w-0">
@@ -228,18 +228,18 @@ export function PlaatsingenTable({
                           </div>
                         </div>
                       </td>
-                      <td className={cn(TD, "max-w-[220px] truncate text-ink-700")}>
+                      <td data-label="Klant" className={cn(TD, "max-w-[220px] truncate text-ink-700")}>
                         {p.klant ?? <span className="text-ink-300">geen klant</span>}
                       </td>
-                      <td className={TD}>
+                      <td data-label="Status" className={TD}>
                         <Pil toon={st.toon}>{st.label}</Pil>
                       </td>
-                      <td className={TD} title={p.ontbreekt.length > 0 ? `Nog invullen: ${p.ontbreekt.join(", ")}` : undefined}>
+                      <td data-label="Gegevens" className={TD} title={p.ontbreekt.length > 0 ? `Nog invullen: ${p.ontbreekt.join(", ")}` : undefined}>
                         <Pil toon={geg.toon}>{geg.label}</Pil>
                       </td>
-                      <td className={cn(TD, "text-right tabular-nums")}>{tarief(p.inkoop, p)}</td>
-                      <td className={cn(TD, "text-right tabular-nums")}>{tarief(p.verkoop, p)}</td>
-                      <td className={cn(TD, "text-right")}>
+                      <td data-label="Inkoop" className={cn(TD, "text-right tabular-nums")}>{tarief(p.inkoop, p)}</td>
+                      <td data-label="Verkoop" className={cn(TD, "text-right tabular-nums")}>{tarief(p.verkoop, p)}</td>
+                      <td data-label="Marge" className={cn(TD, "text-right")}>
                         <span className="font-semibold text-emerald-700 tabular-nums">{tarief(marge(p), p)}</span>
                         {afwijkendeOveruren(p) && (
                           <span className="block text-[11px] text-ink-400 tabular-nums">
@@ -247,8 +247,8 @@ export function PlaatsingenTable({
                           </span>
                         )}
                       </td>
-                      <td className={cn(TD, "text-ink-500 tabular-nums")}>{formatDate(p.start)}</td>
-                      <td className={cn(TD, "tabular-nums")}>
+                      <td data-label="Start" className={cn(TD, "text-ink-500 tabular-nums")}>{formatDate(p.start)}</td>
+                      <td data-label="Eind" className={cn(TD, "tabular-nums")}>
                         {eind ? (
                           <span title={eind.titel}>
                             <Pil toon={eind.toon}>{eind.label}</Pil>
@@ -334,7 +334,7 @@ function ConceptenTabel({ concepten }: { concepten: ConceptRij[] }) {
   }
   return (
     <div className="overflow-x-auto">
-      <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+      <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
         <thead>
           <tr>
             <th className={cn(TH, "pl-6")}>Werknemer</th>
@@ -360,7 +360,7 @@ function ConceptenTabel({ concepten }: { concepten: ConceptRij[] }) {
               );
             return (
               <tr key={c.id} className="hover:[&>td]:bg-ink-50">
-                <td className={cn(TD, "pl-6")}>
+                <td data-label="Werknemer" className={cn(TD, "pl-6")}>
                   <div className="flex items-center gap-2.5">
                     <Initiaal naam={c.naam} />
                     <Link href={`/plaatsingen/nieuw?draft=${c.id}`} className="truncate font-semibold text-ink-900 hover:underline">
@@ -368,14 +368,14 @@ function ConceptenTabel({ concepten }: { concepten: ConceptRij[] }) {
                     </Link>
                   </div>
                 </td>
-                <td className={cn(TD, "text-ink-700")}>{c.klant || <span className="text-ink-300">—</span>}</td>
-                <td className={cn(TD, "text-ink-700")}>{c.functie || <span className="text-ink-300">—</span>}</td>
-                <td className={cn(TD, "text-right tabular-nums")}>{geld(c.inkoop)}</td>
-                <td className={cn(TD, "text-right tabular-nums")}>{geld(c.verkoop)}</td>
-                <td className={cn(TD, "text-right font-semibold text-emerald-700 tabular-nums")}>
+                <td data-label="Klant" className={cn(TD, "text-ink-700")}>{c.klant || <span className="text-ink-300">—</span>}</td>
+                <td data-label="Functie" className={cn(TD, "text-ink-700")}>{c.functie || <span className="text-ink-300">—</span>}</td>
+                <td data-label="Inkoop" className={cn(TD, "text-right tabular-nums")}>{geld(c.inkoop)}</td>
+                <td data-label="Verkoop" className={cn(TD, "text-right tabular-nums")}>{geld(c.verkoop)}</td>
+                <td data-label="Marge" className={cn(TD, "text-right font-semibold text-emerald-700 tabular-nums")}>
                   {c.inkoop > 0 && c.verkoop > 0 ? geld(c.verkoop - c.inkoop) : <span className="font-normal text-ink-300">—</span>}
                 </td>
-                <td className={cn(TD, "text-ink-500")}>{sinds(c.bijgewerkt)}</td>
+                <td data-label="Bijgewerkt" className={cn(TD, "text-ink-500")}>{sinds(c.bijgewerkt)}</td>
                 <td className={cn(TD, "pr-6 text-right")}>
                   {/* Vaste plekken: verder gaan is een gewone pagina, weggooien vraagt eerst. */}
                   <span className="inline-flex items-center gap-1.5">

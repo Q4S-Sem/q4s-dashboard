@@ -21,6 +21,7 @@ export function FileInput({
   name,
   required,
   accept,
+  capture,
   hint = "PDF, Word, Excel of afbeelding",
   className,
 }: {
@@ -28,6 +29,7 @@ export function FileInput({
   name: string;
   required?: boolean;
   accept?: string;
+  capture?: "user" | "environment";
   hint?: string;
   className?: string;
 }) {
@@ -80,7 +82,7 @@ export function FileInput({
       onDragLeave={() => setDrag(false)}
       onDrop={onDrop}
       className={cn(
-        "relative flex cursor-pointer items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40",
+        "q4s-mobile-upload relative flex cursor-pointer items-center gap-3 rounded-xl border border-dashed px-3.5 py-3 text-sm transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500/40",
         drag
           ? "border-brand-500 bg-brand-50"
           : "border-ink-300 bg-white hover:border-brand-400 hover:bg-brand-50/40",
@@ -94,6 +96,7 @@ export function FileInput({
         type="file"
         required={required}
         accept={accept}
+        capture={capture}
         onChange={(e) => read(e.target.files)}
         className="sr-only"
       />

@@ -137,7 +137,7 @@ export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij
 
       {/* Tabel */}
       <div className="overflow-x-auto">
-        <table className="w-full border-separate border-spacing-0 text-[13.5px]">
+        <table className="q4s-cards w-full border-separate border-spacing-0 text-[13.5px]">
           <thead>
             <tr>
               <SortKop k="naam" label="Medewerker" pl6 sort={sort} setSort={setSort} />
@@ -161,7 +161,7 @@ export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij
                   onDoubleClick={() => router.push(m.href)}
                   className={cn("group cursor-pointer", peekId === m.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
                 >
-                  <td className={cn(TD, "pl-6")}>
+                  <td data-label="Medewerker" className={cn(TD, "pl-6")}>
                     <div className="flex items-center gap-2.5">
                       <Initiaal naam={m.naam} />
                       <div className="min-w-0">
@@ -177,13 +177,13 @@ export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij
                       </div>
                     </div>
                   </td>
-                  <td className={cn(TD, "text-right tabular-nums")}>
+                  <td data-label="Certificaten" className={cn(TD, "text-right tabular-nums")}>
                     {m.certificaten.length > 0 ? m.certificaten.length : <span className="text-ink-300">0</span>}
                   </td>
-                  <td className={TD} title={eerst?.vervalt ? `${eerst.naam} · ${formatDate(eerst.vervalt)}` : undefined}>
+                  <td data-label="Eerstvolgende vervaldatum" className={TD} title={eerst?.vervalt ? `${eerst.naam} · ${formatDate(eerst.vervalt)}` : undefined}>
                     <Pil toon={pil.toon}>{pil.label}</Pil>
                   </td>
-                  <td className={cn(TD, "max-w-[280px]")}>
+                  <td data-label="Soorten" className={cn(TD, "max-w-[280px]")}>
                     {soort.chips.length === 0 ? (
                       <span className="text-ink-300">—</span>
                     ) : (
@@ -195,7 +195,7 @@ export function CertificeringenTable({ mappen, nu: nuIso }: { mappen: CertMapRij
                       </span>
                     )}
                   </td>
-                  <td className={cn(TD, "text-ink-500")}>{sinds(m.laatsteWijziging)}</td>
+                  <td data-label="Laatste wijziging" className={cn(TD, "text-ink-500")}>{sinds(m.laatsteWijziging)}</td>
                   <td className={cn(TD, "w-[100px] pr-6 text-right")} onClick={(e) => e.stopPropagation()}>
                     {/* Vaste plekken: ontbreekt een actie, dan blijft de cel leeg en schuift er niets. */}
                     <span className="inline-grid grid-cols-3 gap-0.5 opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100">

@@ -3,13 +3,17 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { LogOut, ChevronDown, LayoutGrid, Check, Sparkles, Plus, WifiOff } from "lucide-react";
+import "./mobile-forms.css";
+import "./mobile-nav.css";
+import "./ui/mobile-lists.css";
+import { House, Users, Receipt, LogOut, ChevronDown, LayoutGrid, Sparkles, Plus, WifiOff } from "lucide-react";
 import { cn } from "@/lib/utils";
 import {
   hubForPath,
   itemIsActive,
   visibleItems,
   accessibleHubs,
+  mobieleRoutes,
   canAccessPath,
   type NavHub,
   type NavItem,
@@ -137,12 +141,18 @@ function AppKiezer({ hub, hubs }: { hub: NavHub | null; hubs: NavHub[] }) {
 
 /** De pagina's van de huidige app als tabs; groepen (bv. "Meer", "Beheer") na een dun streepje. */
 function AppTabs({ hub, badges, access }: { hub: NavHub; badges?: Record<string, number>; access: UserAccess | null }) {
+  const tabs = useRef<HTMLElement>(null);
   const pathname = usePathname();
+  useEffect(() => {
+    const balk = tabs.current;
+    const actueel = balk?.querySelector<HTMLElement>("[aria-current]");
+    if (balk && actueel) balk.scrollLeft = actueel.offsetLeft - (balk.clientWidth - actueel.offsetWidth) / 2;
+  }, [pathname]);
   const actief = actiefItem(pathname, hub);
   const items = visibleItems(hub, access).filter((it) => !it.hidden);
 
   return (
-    <nav aria-label={`Pagina's in ${hub.label}`} className="no-print -mb-px flex gap-0.5 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5">
+    <nav ref={tabs} aria-label={`Pagina's in ${hub.label}`} className="no-print relative -mb-px flex gap-0.5 overflow-x-auto px-3 [scrollbar-width:none] sm:px-5">
       {items.map((item, i) => {
         const aan = item.href === actief?.href;
         const Icon = item.icon;
@@ -224,7 +234,7 @@ const NIEUW_ITEMS: { href: string; label: string; ico: AppIconName }[] = [
   { href: "/klanten/nieuw", label: "Klant", ico: "building" },
 ];
 
-function NieuwKnop({ access, breed }: { access: UserAccess | null; breed?: boolean }) {
+function NieuwKnop({ access, breed, mobiel }: { access: UserAccess | null; breed?: boolean; mobiel?: boolean }) {
   const [open, setOpen] = useState(false);
   const ref = useSluitBuiten(open, () => setOpen(false));
   const items = NIEUW_ITEMS.filter((it) => canAccessPath(it.href, access));
@@ -237,12 +247,12 @@ function NieuwKnop({ access, breed }: { access: UserAccess | null; breed?: boole
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Nieuw"
-        className={buttonVariants({ size: "sm", className: breed ? "w-full" : "rounded-full px-3 sm:px-3.5" })}
+        className={mobiel ? "q4s-nieuw" : buttonVariants({ size: "sm", className: breed ? "w-full" : "rounded-full px-3 sm:px-3.5" })}
       >
-        <Plus className="h-4 w-4" /> <span className={breed ? undefined : "hidden sm:inline"}>Nieuw</span>
+        <Plus className="h-4 w-4" /> <span className={breed || mobiel ? undefined : "hidden sm:inline"}>Nieuw</span>
       </button>
       {open && (
-        <div role="menu" className={cn(MENU, breed ? "left-0 w-64" : "right-0 w-64")}>
+        <div role="menu" className={cn(MENU, mobiel ? "q4s-nieuw-menu" : breed ? "left-0 w-64" : "right-0 w-64")}>
           {items.map((it) => (
             <Link key={it.href} href={it.href} role="menuitem" onClick={() => setOpen(false)} className={cn(MENU_ITEM, "group p-1.5")}>
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md border border-ink-100 bg-white">
@@ -332,6 +342,25 @@ function TopActies({ notifications, user }: { notifications?: Notifications; use
   );
 }
 
+function TelefoonBalk({ access }: { access: UserAccess | null }) {
+  const pad = usePathname();
+  const { home, personeel, facturatie } = mobieleRoutes(access);
+  function link(href: string | null, naam: string, Icon: typeof House, actief: boolean) {
+    return href && <Link href={href} aria-current={actief ? "location" : undefined}>
+      <Icon aria-hidden size={21} strokeWidth={actief ? 2.4 : 1.8} />{naam}
+    </Link>;
+  }
+  return (
+    <nav className="no-print q4s-telefoon" aria-label="Hoofdnavigatie">
+      {link(home, "Home", House, pad.startsWith("/dashboard"))}
+      {link(personeel, "Personeel", Users, /^\/(plaatsingen|werknemers|medewerkers)(\/|$)/.test(pad))}
+      <NieuwKnop key={pad} access={access} mobiel />
+      {link(facturatie, "Facturatie", Receipt, pad.startsWith("/facturatie"))}
+      {link("/", "Alle apps", LayoutGrid, pad === "/")}
+    </nav>
+  );
+}
+
 export function AppShell({
   children,
   badges,
@@ -376,7 +405,7 @@ export function AppShell({
         <div className="q4s-paneel-wrap min-w-0 min-[900px]:h-screen min-[900px]:py-2.5 min-[900px]:pr-2.5">
           <div data-scroll-paneel className="q4s-paneel min-h-screen bg-white min-[900px]:h-full min-[900px]:min-h-0 min-[900px]:overflow-y-auto min-[900px]:rounded-xl min-[900px]:border min-[900px]:border-ink-200">
             <header className="no-print sticky top-0 z-30 flex h-12 items-center gap-2 border-b border-ink-100 bg-white px-3 sm:gap-3 sm:px-5 min-[900px]:rounded-t-xl">
-              <div className="min-[900px]:hidden">
+              <div className="min-w-0 min-[900px]:hidden">
                 <AppKiezer hub={hub} hubs={hubs} />
               </div>
               <p className="hidden min-w-0 truncate text-[13px] text-ink-500 min-[900px]:block">
@@ -389,9 +418,7 @@ export function AppShell({
                 )}
               </p>
               <div className="ml-auto flex items-center gap-1 sm:gap-2">
-                <div className="min-[900px]:hidden">
-                  {hub.href !== "/gebruikers" && <NieuwKnop access={access} />}
-                </div>
+
                 <TopActies notifications={notifications} user={user} />
               </div>
             </header>
@@ -402,6 +429,7 @@ export function AppShell({
           </div>
         </div>
 
+        <TelefoonBalk access={access} />
         <AskAi key={user?.id} />
       </div>
     );
@@ -418,7 +446,7 @@ export function AppShell({
               {/* Logo alleen op de hub; in een app staat links direct de app-kiezer. */}
               {hub ? <AppKiezer hub={hub} hubs={hubs} /> : <Merk />}
               <div className="ml-auto flex items-center gap-1 sm:gap-2">
-                <NieuwKnop access={access} />
+                <div className="hidden min-[900px]:block"><NieuwKnop access={access} /></div>
                 <TopActies notifications={notifications} user={user} />
               </div>
           </header>
@@ -432,7 +460,7 @@ export function AppShell({
         </div>
       </div>
 
-      {/* Globale AI-assistent */}
+      <TelefoonBalk access={access} />
       <AskAi key={user?.id} />
     </div>
   );
