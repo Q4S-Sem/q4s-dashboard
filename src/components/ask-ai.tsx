@@ -76,7 +76,7 @@ export function AskAi() {
     onKeyDown={ev=>{if(!full && ev.key==="Escape") setMode("closed");}}
     className={cn("no-print fixed m-0 max-h-none max-w-none flex-col overflow-hidden bg-white text-ink-900 open:flex",
       full ? "inset-0 h-dvh w-full" : "inset-auto right-2 bottom-2 z-50 h-[min(38rem,85dvh)] w-[min(26rem,calc(100vw-1rem))] rounded-2xl border border-ink-200 shadow-xl")}>
-    <header className="flex shrink-0 items-center gap-1 border-b border-ink-100 p-3 sm:px-5 [&_button]:rounded-xl [&_button]:p-2 hover:[&_button]:bg-ink-100">
+    <header className="flex shrink-0 items-center gap-1 border-b border-ink-100 p-3 sm:px-5 [&_button]:rounded-xl [&_button]:p-2 [&_button]:hover:bg-ink-100">
       <img src="/logo/cv/q4s-logo.png" alt="Q4S Project Partners" width={900} height={652} className="mr-auto h-10 w-auto" />
       <button title="Nieuw gesprek" aria-label="Nieuw gesprek" disabled={pending} onClick={()=>{setMessages([]);setCopied(null);setInput("");field.current?.focus();}}><SquarePen size={18}/></button>
       <button aria-label={full?"Verkleinen":"Vergroten"} title={full?"Verkleinen":"Vergroten"} onClick={()=>setMode(full?"small":"full")}>{full?<Minimize2 size={18}/>:<Maximize2 size={18}/>}</button>
