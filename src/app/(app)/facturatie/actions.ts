@@ -8,6 +8,7 @@ import { isAdminSession } from "@/lib/session";
 import { isAIConfigured, isVisionConfigured } from "@/lib/ai";
 import { ensureAiKeysLoaded } from "@/lib/ai-keys";
 import { runInboxExtraction } from "@/lib/inbox-extract";
+import { matchPersoon, runExpenseExtraction } from "@/lib/expense-extract";
 import {
   extractReceivedInvoiceFromFile,
   toReceivedInvoiceFormValues,
@@ -34,6 +35,7 @@ import {
   deleteReceivedUpload,
   saveInboxBytes,
   saveReceivedBytes,
+  saveExpenseBytes,
 } from "@/lib/uploads";
 
 // ---------------------------------------------------------------------------
@@ -756,7 +758,8 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
   if (!(file instanceof File) || file.size === 0) return { status: "fout", tekst: "Geen bestand ontvangen." };
   if (file.size > MAX_UPLOAD_BYTES) return { status: "overgeslagen", tekst: "te groot" };
   const nogFactureren = tekst(formData, "nogFactureren") === "1";
-  const sleutel = `${file.name}:${file.size}`;
+  const bon = tekst(formData, "soort") === "bon";
+  const sleutel = `${bon ? "bon:" : ""}${file.name}:${file.size}`;
   const gedaan = await db.activity.findFirst({
     where: { entityType: HISTORIE_ENTITY, sourceKey: sleutel, NOT: { body: { startsWith: "geen week herkend" } } },
     select: { id: true },
@@ -764,6 +767,8 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
   if (gedaan) {
     return { status: "overgeslagen", tekst: "al eerder ingelezen" };
   }
+
+  if (bon) return importeerHistorischeBon(file, sleutel);
 
   const start = new Date();
   const weken = new Map<string, { placementId: string; weekKey: string }>();
@@ -880,4 +885,40 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
   }
   herlaad();
   return { status: weken.size ? "ok" : "overgeslagen", tekst: samenvatting };
+}
+
+/**
+ * Historische bon/declaratie: uitlezen, bij de persoon zetten wiens volledige
+ * naam in de bestandsnaam of op de bon staat, anders als eigen kosten van Q4S
+ * (extern). Status PAID (al afgehandeld) en nooit doorbelasten.
+ */
+async function importeerHistorischeBon(file: File, sleutel: string): Promise<HistorieUitslag> {
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  const exp = await db.expense.create({
+    data: {
+      source: "UPLOAD",
+      status: "PAID",
+      fileName: await saveExpenseBytes(bytes, file.name),
+      originalName: file.name,
+      mimeType: file.type || "application/octet-stream",
+      size: bytes.length,
+    },
+  });
+  await ensureAiKeysLoaded();
+  try {
+    await runExpenseExtraction(exp.id);
+  } catch (e) {
+    // Niet uitgelezen: weer weg, dan mag hij bij een volgende run opnieuw.
+    await db.expense.delete({ where: { id: exp.id } });
+    return { status: "fout", tekst: `uitlezen mislukt: ${(e as Error).message}` };
+  }
+  const gelezen = await db.expense.findUnique({ where: { id: exp.id }, select: { vendor: true, description: true, amount: true } });
+  const personen = await db.consultant.findMany({ select: { id: true, firstName: true, lastName: true, email: true } });
+  const consultantId = matchPersoon({ tekst: [file.name, gelezen?.vendor, gelezen?.description].join(" ") }, personen);
+  await db.expense.update({ where: { id: exp.id }, data: { consultantId, forQ4S: !consultantId, rebill: false } });
+  const wie = consultantId ? personen.find((p) => p.id === consultantId) : null;
+  const tekstUit = `${gelezen?.vendor ?? "bon"} € ${gelezen?.amount ?? 0} → ${wie ? `declaratie ${wie.firstName} ${wie.lastName}` : "eigen kosten Q4S"}`;
+  await db.activity.create({ data: { entityType: HISTORIE_ENTITY, entityId: sleutel, sourceKey: sleutel, body: tekstUit } });
+  revalidatePath("/facturatie/inkoop");
+  return { status: "ok", tekst: tekstUit };
 }

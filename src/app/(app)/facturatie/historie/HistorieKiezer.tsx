@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Select } from "@/components/ui/field";
 import { historieBestand } from "@/lib/historie-import";
 import { importeerHistorisch, type HistorieUitslag } from "../actions";
 
@@ -16,6 +17,7 @@ const TEGELIJK = 3;
 export function HistorieKiezer() {
   const [regels, setRegels] = useState<Regel[]>([]);
   const [allesNogFactureren, setAllesNogFactureren] = useState(false);
+  const [soort, setSoort] = useState<"werk" | "bon">("werk");
   const [bezig, setBezig] = useState(false);
   const mapRef = useRef<HTMLInputElement>(null);
   // `webkitdirectory` staat niet in de React-typen (zelfde aanpak als de contractimport).
@@ -41,6 +43,7 @@ export function HistorieKiezer() {
         if (regels[i].uitslag) continue;
         const fd = new FormData();
         fd.set("file", regels[i].file);
+        fd.set("soort", soort);
         if (allesNogFactureren || regels[i].nogFactureren) fd.set("nogFactureren", "1");
         const uitslag = await importeerHistorisch(fd).catch(
           (e): HistorieUitslag => ({ status: "fout", tekst: e instanceof Error ? e.message : "mislukt" }),
@@ -59,6 +62,19 @@ export function HistorieKiezer() {
     <Card>
       <CardContent className="space-y-4 pt-5">
         <div className="flex flex-wrap items-center gap-3">
+          <label className="text-[13px] font-semibold text-ink-900">
+            Soort
+            <Select
+              aria-label="Soort"
+              defaultValue="werk"
+              disabled={bezig}
+              onValueChange={(v) => setSoort(v as "werk" | "bon")}
+              className="mt-1 w-64 font-normal"
+            >
+              <option value="werk">Urenstaten en ZZP-facturen</option>
+              <option value="bon">Bonnetjes en declaraties</option>
+            </Select>
+          </label>
           <label className="text-[13px] font-semibold text-ink-900">
             Map kiezen
             <input
