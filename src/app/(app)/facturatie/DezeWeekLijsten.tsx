@@ -57,13 +57,25 @@ const Vinkje = ({ aan }: { aan: boolean }) => (
 
 // --- 1. Binnen --------------------------------------------------------------
 
-export function LijstBinnen({ rijen, weekKey, echt }: { rijen: InleverRij[]; weekKey: string; echt: boolean }) {
+/** `eerder` = weken vóór deze periode die nog niet zijn vastgelegd (opgespaard insturen). */
+export function LijstBinnen({ rijen, eerder = [], weekKey, echt }: { rijen: InleverRij[]; eerder?: InleverRij[]; weekKey: string; echt: boolean }) {
+  return (
+    <div className="space-y-5">
+      {rijen.length === 0 ? (
+        <EmptyState icon={<AppIcon name="tray" size={28} />} title="Niemand te verwachten" description="Er loopt deze periode geen plaatsing waarvoor iets binnen moet komen." />
+      ) : (
+        <InleverKaart titel="Inleveren" rijen={rijen} weekKey={weekKey} echt={echt} />
+      )}
+      {eerder.length > 0 && <InleverKaart titel="Eerdere open weken" rijen={eerder} weekKey={weekKey} echt={echt} />}
+    </div>
+  );
+}
+
+function InleverKaart({ titel, rijen, weekKey, echt }: { titel: string; rijen: InleverRij[]; weekKey: string; echt: boolean }) {
   const open = rijen.filter((r) => !inleverKleur(r)).length;
-  if (rijen.length === 0)
-    return <EmptyState icon={<AppIcon name="tray" size={28} />} title="Niemand te verwachten" description="Er loopt deze periode geen plaatsing waarvoor iets binnen moet komen." />;
   return (
     <Card className="overflow-hidden">
-      <Kop titel="Inleveren" aantal={rijen.length}>
+      <Kop titel={titel} aantal={rijen.length}>
         <span className="text-[13px] text-ink-500">{open === 0 ? "Alles is binnen" : `${open} nog niet binnen`}</span>
       </Kop>
       <Table className="q4s-cards q4s-week">
@@ -118,7 +130,7 @@ export function LijstBinnen({ rijen, weekKey, echt }: { rijen: InleverRij[]; wee
                       en vanuit zijn eigen mailclient verstuurt. */}
                   {!kleur && (
                     <Actie
-                      href={echt && r.consultantId ? `/facturatie/herinnering?persoon=${r.consultantId}&week=${weekKey}&bron=echt` : null}
+                      href={echt && r.consultantId ? `/facturatie/herinnering?persoon=${r.consultantId}&week=${r.weekKey ?? weekKey}&bron=echt` : null}
                       title={`Herinnering voor ${r.naam} klaarzetten — je verstuurt hem zelf`}
                     >
                       <BellRing className="h-3.5 w-3.5" /> Herinneren

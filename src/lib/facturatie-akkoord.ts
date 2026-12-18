@@ -5,7 +5,8 @@ import { groupVerkoopByClient, type VerkoopbareWeek } from "./verkoop-groepering
 import { beoordeelBestaandeUrenstaat, BESTAANDE_URENSTAAT_NOTITIE } from "./urenstaat-hergebruik";
 import { formatHours, round2 } from "./utils";
 import { wekenInPeriode } from "./facturatie-volgende";
-import { getWeekDossier, getWeekOverview, type WeekDossier } from "./facturatie-week";
+import { getWeekDossier, getWeekOverview, resolveWeek, type WeekDossier } from "./facturatie-week";
+import { HISTORIE_NOTITIE } from "./historie-import";
 import { isoMaandag, periodeStand, periodeVan, weekStand, type FactuurPeriode } from "./factuur-periode";
 
 // ---------------------------------------------------------------------------
@@ -185,6 +186,39 @@ async function keurInkoopGoed(dossier: WeekDossier): Promise<string[]> {
     },
   });
   return [];
+}
+
+/**
+ * Historische import (beheerder): een AFGELOPEN week vastleggen als al
+ * afgehandeld. Geen controle-blokkade, geen verkoopfactuur, geen betaling.
+ * Een urenstaat die hier NIEUW ontstaat gaat op INVOICED (buiten het systeem
+ * gefactureerd), of APPROVED als hij nog naar de klant moet. Een ZZP-factuur die
+ * deze import nieuw registreerde (`betaald`) gaat op PAID. Wat al in het systeem
+ * stond houdt zijn eigen status. Geeft de reden terug als er geen urenstaat is.
+ */
+export async function legHistorischVast(
+  placementId: string,
+  weekKey: string,
+  opts: { betaald: ReadonlySet<string>; nogFactureren: boolean; now?: Date },
+): Promise<string | null> {
+  const now = opts.now ?? new Date();
+  const dossier = await getWeekDossier(placementId, weekKey, now);
+  if (!dossier) return "plaatsing niet gevonden";
+  if (dossier.week.monday >= resolveWeek(null, now).monday) return "deze week loopt nog — gewone verwerking";
+  const nieuw = !dossier.row.timesheetId;
+  const uren = await zorgVoorUrenstaat(dossier);
+  if (uren.ok && nieuw) {
+    await db.timesheet.update({
+      where: { id: uren.timesheetId },
+      data: { status: opts.nogFactureren ? "APPROVED" : "INVOICED", note: HISTORIE_NOTITIE },
+    });
+  }
+  const factuurId = dossier.row.receivedInvoiceId;
+  if (factuurId && opts.betaald.has(factuurId)) {
+    await keurInkoopGoed(dossier);
+    await db.receivedInvoice.update({ where: { id: factuurId }, data: { status: "PAID" } });
+  }
+  return uren.ok ? null : uren.reden;
 }
 
 /**

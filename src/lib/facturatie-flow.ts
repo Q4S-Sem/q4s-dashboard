@@ -443,6 +443,8 @@ export type InleverRij = {
   factuurOntvangen: boolean;
   /** Iemand in loondienst stuurt geen eigen factuur. */
   factuurNvt: boolean;
+  /** Alleen bij een eerdere open week: de week van deze regel ("2026-W45"). */
+  weekKey?: string;
   /** Fouten + opmerkingen uit de controle van wat binnen is; > 0 = oranje. */
   opmerkingen: number;
   /** Voornaam voor de herinneringsmail. */

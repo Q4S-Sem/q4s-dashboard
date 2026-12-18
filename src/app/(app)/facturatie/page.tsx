@@ -86,6 +86,30 @@ async function echteInleverRijen(rows: WeekRow[], monday: Date): Promise<Inlever
   });
 }
 
+/** Weken terugkijken naar wat nog niet is vastgelegd (opgespaard insturen). */
+const EERDER_WEKEN = 6;
+
+/** Eerdere weken met een plaatsing die nog niet zijn vastgelegd of gefactureerd. */
+async function eerdereOpenWeken(monday: Date, now: Date): Promise<InleverRij[]> {
+  // ponytail: één weekoverzicht per week (6 zware queries); één gerichte query als dit traag wordt.
+  const weken = await Promise.all(
+    Array.from({ length: EERDER_WEKEN }, (_, i) =>
+      getWeekOverview(resolveWeek(null, new Date(monday.getTime() - (i + 1) * 7 * 86_400_000)).key, now),
+    ),
+  );
+  const rijen = await Promise.all(
+    weken.map(async ({ week, rows }) =>
+      (await echteInleverRijen(rows.filter((r) => !r.vastgelegd && !r.gefactureerd), week.monday)).map((r) => ({
+        ...r,
+        key: `${week.key}:${r.key}`,
+        periodeLabel: `week ${week.isoWeek}`,
+        weekKey: week.key,
+      })),
+    ),
+  );
+  return rijen.flat();
+}
+
 export default async function DezeWeekPage({
   searchParams,
 }: {
@@ -142,6 +166,7 @@ export default async function DezeWeekPage({
   }).filter((s): s is typeof s & { key: Stap } => s.key !== "openstaand");
 
   const gekozen: Stap = STAPPEN.includes(sp.stap as Stap) ? (sp.stap as Stap) : (eersteStap(stappen)?.key as Stap) ?? "inleveren";
+  const eerder = echt && gekozen === "inleveren" ? await eerdereOpenWeken(week.monday, now) : [];
   const stand = inleverStand(inleverRijen);
   const sub: Record<Stap, string> = {
     inleveren: stand.verwacht === 0 ? "niemand verwacht" : `van ${stand.verwacht} binnen`,
@@ -226,7 +251,7 @@ export default async function DezeWeekPage({
         })}
       </nav>
 
-      {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} weekKey={week.key} echt={echt} />}
+      {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} eerder={eerder} weekKey={week.key} echt={echt} />}
       {gekozen === "uitzonderingen" && <LijstControleren rijen={controle} weekKey={week.key} echt={echt} opgepakt={opgepakt} />}
       {gekozen === "versturen" && <LijstVersturen concepten={concepten} standen={standen} weekKey={week.key} echt={echt} />}
       {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} echt={echt} />}

@@ -13,7 +13,8 @@ import {
   toReceivedInvoiceFormValues,
   type InvoiceExtracted,
 } from "@/lib/invoice-extract";
-import { akkoordWeken } from "@/lib/facturatie-akkoord";
+import { akkoordWeken, legHistorischVast } from "@/lib/facturatie-akkoord";
+import { HISTORIE_ENTITY } from "@/lib/historie-import";
 import {
   FACTURATIE_ENTITY,
   OPPAK_KEY,
@@ -713,4 +714,138 @@ export async function zetHerinnering(formData: FormData) {
     create: { id: "default", timesheetReminderEnabled: aan },
   });
   revalidatePath("/facturatie");
+}
+
+// ===========================================================================
+// Historie importeren (beheerder) — /facturatie/historie
+// ===========================================================================
+
+export type HistorieUitslag = { status: "ok" | "overgeslagen" | "fout"; tekst: string };
+
+/** De plaatsing van deze persoon die in die week liep (ook als hij nu is afgelopen). */
+async function plaatsingInWeek(consultantId: string, weekKey: string): Promise<string | null> {
+  const slot = weekSlotVanKey(weekKey);
+  if (!slot) return null;
+  const maandag = new Date(`${slot.monday}T00:00:00`);
+  const zondag = new Date(maandag.getTime() + 7 * 86_400_000 - 1);
+  const p = await db.placement.findFirst({
+    where: { consultantId, startDate: { lte: zondag }, OR: [{ endDate: null }, { endDate: { gte: maandag } }] },
+    orderBy: { startDate: "desc" },
+    select: { id: true },
+  });
+  return p?.id ?? null;
+}
+
+/**
+ * Eén archiefbestand (oude urenstaat en/of ZZP-factuur) inlezen via de gewone
+ * uitleespaden en de afgelopen weken die het raakt vastleggen als afgehandeld
+ * (legHistorischVast): niets gemaild, betaald of op een verkoopfactuur gezet.
+ * Geen ZZP'er of plaatsing herkend (bv. een leveranciersfactuur) → overgeslagen,
+ * er blijft niets van achter. Per bestand een Activity, dus opnieuw draaien is veilig.
+ */
+export async function importeerHistorisch(formData: FormData): Promise<HistorieUitslag> {
+  if (!(await isAdminSession())) return { status: "fout", tekst: "Alleen voor beheerders." };
+  const file = formData.get("file");
+  if (!(file instanceof File) || file.size === 0) return { status: "fout", tekst: "Geen bestand ontvangen." };
+  if (file.size > MAX_UPLOAD_BYTES) return { status: "overgeslagen", tekst: "te groot" };
+  const nogFactureren = tekst(formData, "nogFactureren") === "1";
+  const sleutel = `${file.name}:${file.size}`;
+  if (await db.activity.findFirst({ where: { entityType: HISTORIE_ENTITY, sourceKey: sleutel }, select: { id: true } })) {
+    return { status: "overgeslagen", tekst: "al eerder ingelezen" };
+  }
+
+  const start = new Date();
+  const weken = new Map<string, { placementId: string; weekKey: string }>();
+  const betaald = new Set<string>();
+  const meldingen: string[] = [];
+  const week = (placementId: string, weekKey: string) =>
+    weken.set(`${placementId}|${weekKey}`, { placementId, weekKey });
+
+  const urenstaat = async (deel: File): Promise<boolean> => {
+    await voegUrenstaatToe(deel).catch((e) => meldingen.push(`urenstaat: ${(e as Error).message}`));
+    // Ook de kopieën van een verzamelstaat ("… (week van YYYY-MM-DD)").
+    const items = await db.timesheetInbox.findMany({
+      where: { createdAt: { gte: start }, originalName: { startsWith: deel.name }, timesheetId: null },
+      select: { id: true, fileName: true, consultantId: true, extractedWeekStart: true, extractedJson: true },
+    });
+    let bevatFactuur = false;
+    for (const item of items) {
+      const weekKey = weekSlotVanDatum(item.extractedWeekStart)?.key;
+      const placementId = item.consultantId && weekKey ? await plaatsingInWeek(item.consultantId, weekKey) : null;
+      if (!item.consultantId || !weekKey || !placementId) {
+        await db.timesheetInbox.delete({ where: { id: item.id } });
+        await deleteInboxUpload(item.fileName).catch(() => {});
+        meldingen.push(`urenstaat ${weekKey ?? "zonder week"}: geen ZZP'er met plaatsing herkend — overgeslagen`);
+        continue;
+      }
+      week(placementId, weekKey);
+      try {
+        bevatFactuur ||= Boolean(item.extractedJson && JSON.parse(item.extractedJson).bevatFactuur === true);
+      } catch {}
+    }
+    return bevatFactuur;
+  };
+
+  const factuur = async (deel: File): Promise<boolean> => {
+    const bytes = new Uint8Array(await deel.arrayBuffer());
+    const mimeType = deel.type || "application/octet-stream";
+    const fileName = await saveReceivedBytes(bytes, deel.name);
+    const gelezen = await extractReceivedInvoiceFromFile({
+      base64: Buffer.from(bytes).toString("base64"),
+      originalName: deel.name,
+      mimeType,
+    });
+    if (!gelezen.ok || !gelezen.matchedConsultantId) {
+      await deleteReceivedUpload(fileName).catch(() => {});
+      meldingen.push(`factuur${gelezen.ok && gelezen.data.name ? ` van ${gelezen.data.name}` : ""}: geen ZZP'er herkend — overgeslagen`);
+      return gelezen.ok && gelezen.data.bevatUrenstaat === true;
+    }
+    const consultantId = gelezen.matchedConsultantId;
+    const datumWeek = weekSlotVanDatum(toReceivedInvoiceFormValues(gelezen.data, new Date()).issueDate)?.key;
+    const id = await registreerOntvangenFactuur({
+      consultantId,
+      weekKey: datumWeek ?? resolveWeek(null, new Date()).key,
+      data: gelezen.data,
+      bestand: { fileName, originalName: deel.name, mimeType, size: bytes.length },
+    });
+    const inv = await db.receivedInvoice.findUnique({
+      where: { id },
+      select: { createdAt: true, weekKey: true, periodStart: true, periodEnd: true },
+    });
+    if (inv && inv.createdAt >= start) betaald.add(id);
+    for (const weekKey of inv?.weekKey ? [inv.weekKey] : wekenInPeriode(inv?.periodStart, inv?.periodEnd)) {
+      const placementId = await plaatsingInWeek(consultantId, weekKey);
+      if (placementId) week(placementId, weekKey);
+    }
+    return gelezen.data.bevatUrenstaat === true;
+  };
+
+  await ensureAiKeysLoaded();
+  const rij: { file: File; soort: UploadSoort; extra?: boolean }[] = await soortenVan(formData, (naam) => (naam === "factuur" ? [file] : []));
+  await inRondes(rij, async ({ file: deel, soort, extra }) => {
+    try {
+      if (soort === "TIMESHEET") {
+        if (await urenstaat(deel)) ookAls(rij, deel, "FACTUUR");
+      } else if (await factuur(deel)) ookAls(rij, deel, "TIMESHEET");
+    } catch (e) {
+      if (!extra) meldingen.push(`${deel.name}: ${(e as Error).message}`);
+    }
+  });
+
+  let vastgelegd = 0;
+  for (const { placementId, weekKey } of weken.values()) {
+    const reden = await legHistorischVast(placementId, weekKey, { betaald, nogFactureren });
+    if (reden) meldingen.push(`${weekKey}: ${reden}`);
+    else vastgelegd++;
+  }
+
+  const samenvatting = [
+    weken.size ? `${vastgelegd} van ${weken.size} ${weken.size === 1 ? "week" : "weken"} vastgelegd` : "geen week herkend",
+    ...meldingen,
+  ].join(" · ");
+  await db.activity.create({
+    data: { entityType: HISTORIE_ENTITY, entityId: sleutel, sourceKey: sleutel, body: samenvatting },
+  });
+  herlaad();
+  return { status: weken.size ? "ok" : "overgeslagen", tekst: samenvatting };
 }
