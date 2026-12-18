@@ -5,12 +5,12 @@ import { Badge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
 import { AppIcon } from "@/components/ui/app-icon";
 import { PersoonVierkant } from "@/components/ui/persoon-vierkant";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
+import { RowLink, Table, TBody, TD, TH, THead, TR } from "@/components/ui/table";
 import { ActieCel, ActieKop } from "@/components/ui/acties";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { afwijkingSamenvatting, type Afwijking } from "@/lib/afwijking-tekst";
-import type { ConceptFactuur, InleverRij } from "@/lib/facturatie-flow";
+import { inleverKleur, type ConceptFactuur, type InleverRij } from "@/lib/facturatie-flow";
 import type { VerzendStand } from "@/lib/facturatie-flow";
 import type { WeekRow } from "@/lib/facturatie-week";
 import type { BetaalAdvies } from "@/lib/zzp-betalen";
@@ -58,51 +58,76 @@ const Vinkje = ({ aan }: { aan: boolean }) => (
 // --- 1. Binnen --------------------------------------------------------------
 
 export function LijstBinnen({ rijen, weekKey, echt }: { rijen: InleverRij[]; weekKey: string; echt: boolean }) {
-  const mist = rijen.filter((r) => !r.timesheetOntvangen || (!r.factuurNvt && !r.factuurOntvangen));
-  if (mist.length === 0)
-    return <EmptyState icon={<AppIcon name="tray" size={28} />} title="Alles is binnen" description="Van iedereen zijn de urenstaat en (waar nodig) de factuur ontvangen." />;
+  const open = rijen.filter((r) => !inleverKleur(r)).length;
+  if (rijen.length === 0)
+    return <EmptyState icon={<AppIcon name="tray" size={28} />} title="Niemand te verwachten" description="Er loopt deze periode geen plaatsing waarvoor iets binnen moet komen." />;
   return (
     <Card className="overflow-hidden">
-      <Kop titel="Nog niet binnen" aantal={mist.length} />
+      <Kop titel="Inleveren" aantal={rijen.length}>
+        <span className="text-[13px] text-ink-500">{open === 0 ? "Alles is binnen" : `${open} nog niet binnen`}</span>
+      </Kop>
       <Table className="q4s-cards q4s-week">
         <THead>
           <TR>
             <TH>Persoon · klant</TH>
             <TH className="hidden md:table-cell">Ritme</TH>
             <TH className="hidden md:table-cell">Periode</TH>
-            <TH>Mist</TH>
+            <TH>Status</TH>
             <ActieKop aantal={2} />
           </TR>
         </THead>
         <TBody>
-          {mist.map((r) => (
-            <TR key={r.key}>
-              <TD data-label="Persoon · klant"><Persoon naam={r.naam} sub={r.klantNaam} /></TD>
-              <TD data-label="Ritme" className="hidden md:table-cell">{cadansLabel(r.cadans)}</TD>
-              <TD data-label="Periode" className="hidden md:table-cell">{r.periodeLabel}</TD>
-              <TD data-label="Mist">
-                <span className="flex flex-wrap gap-1">
-                  {!r.timesheetOntvangen && <Badge color="amber">urenstaat</Badge>}
-                  {!r.factuurNvt && !r.factuurOntvangen && <Badge color="amber">factuur</Badge>}
-                </span>
-              </TD>
-              <ActieCel>
-                <Actie href={echt ? r.href : null} title="Urenstaat of factuur zelf toevoegen in het dossier">
-                  <Upload className="h-3.5 w-3.5" /> Uploaden
-                </Actie>
-              </ActieCel>
-              <ActieCel>
-                {/* Nooit zelf mailen: dit opent het CONCEPT, dat de mens naleest
-                    en vanuit zijn eigen mailclient verstuurt. */}
-                <Actie
-                  href={echt && r.consultantId ? `/facturatie/herinnering?persoon=${r.consultantId}&week=${weekKey}&bron=echt` : null}
-                  title={`Herinnering voor ${r.naam} klaarzetten — je verstuurt hem zelf`}
-                >
-                  <BellRing className="h-3.5 w-3.5" /> Herinneren
-                </Actie>
-              </ActieCel>
-            </TR>
-          ))}
+          {rijen.map((r) => {
+            const kleur = inleverKleur(r);
+            return (
+              <TR
+                key={r.key}
+                className={cn(
+                  kleur === "groen" && "bg-emerald-100 hover:bg-emerald-200",
+                  kleur === "oranje" && "bg-orange-100 hover:bg-orange-200",
+                )}
+              >
+                <TD data-label="Persoon · klant">
+                  {echt && r.href ? (
+                    <RowLink href={r.href} className="block">
+                      <Persoon naam={r.naam} sub={r.klantNaam} />
+                    </RowLink>
+                  ) : (
+                    <Persoon naam={r.naam} sub={r.klantNaam} />
+                  )}
+                </TD>
+                <TD data-label="Ritme" className="hidden md:table-cell">{cadansLabel(r.cadans)}</TD>
+                <TD data-label="Periode" className="hidden md:table-cell">{r.periodeLabel}</TD>
+                <TD data-label="Status">
+                  <span className="flex flex-wrap gap-1">
+                    {!r.timesheetOntvangen && <Badge color="amber">urenstaat</Badge>}
+                    {!r.factuurNvt && !r.factuurOntvangen && <Badge color="amber">factuur</Badge>}
+                    {kleur === "groen" && <Badge color="green">compleet</Badge>}
+                    {kleur === "oranje" && (
+                      <Badge color="amber">{r.opmerkingen === 1 ? "1 opmerking" : `${r.opmerkingen} opmerkingen`}</Badge>
+                    )}
+                  </span>
+                </TD>
+                <ActieCel>
+                  <Actie href={echt ? r.href : null} title="Urenstaat of factuur bekijken of toevoegen in het dossier">
+                    <Upload className="h-3.5 w-3.5" /> {kleur ? "Openen" : "Uploaden"}
+                  </Actie>
+                </ActieCel>
+                <ActieCel>
+                  {/* Nooit zelf mailen: dit opent het CONCEPT, dat de mens naleest
+                      en vanuit zijn eigen mailclient verstuurt. */}
+                  {!kleur && (
+                    <Actie
+                      href={echt && r.consultantId ? `/facturatie/herinnering?persoon=${r.consultantId}&week=${weekKey}&bron=echt` : null}
+                      title={`Herinnering voor ${r.naam} klaarzetten — je verstuurt hem zelf`}
+                    >
+                      <BellRing className="h-3.5 w-3.5" /> Herinneren
+                    </Actie>
+                  )}
+                </ActieCel>
+              </TR>
+            );
+          })}
         </TBody>
       </Table>
     </Card>

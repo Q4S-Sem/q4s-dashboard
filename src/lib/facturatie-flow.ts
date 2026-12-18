@@ -443,6 +443,8 @@ export type InleverRij = {
   factuurOntvangen: boolean;
   /** Iemand in loondienst stuurt geen eigen factuur. */
   factuurNvt: boolean;
+  /** Fouten + opmerkingen uit de controle van wat binnen is; > 0 = oranje. */
+  opmerkingen: number;
   /** Voornaam voor de herinneringsmail. */
   voornaam: string;
   isZZP: boolean;
@@ -451,6 +453,12 @@ export type InleverRij = {
   /** Wie er herinnerd moet worden; null = Testmodus (de knop blijft dan dood). */
   consultantId: string | null;
 };
+
+/** Wit (null) = er mist nog iets; groen = alles binnen en klopt; oranje = alles binnen maar met opmerkingen. */
+export function inleverKleur(r: InleverRij): "groen" | "oranje" | null {
+  if (!r.timesheetOntvangen || (!r.factuurNvt && !r.factuurOntvangen)) return null;
+  return r.opmerkingen > 0 ? "oranje" : "groen";
+}
 
 /**
  * Het inleverritme dat bij een klant hoort. De klant bepaalt wanneer er

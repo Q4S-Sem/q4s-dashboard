@@ -9,6 +9,7 @@ import {
   eersteStap,
   geldTegels,
   groepeerOpenstaand,
+  inleverKleur,
   inleverStand,
   landCode,
   openstaandTotaal,
@@ -364,6 +365,7 @@ test("teBeslissen: alleen fouten die nog niemand geaccepteerd heeft", () => {
 
 test("inleverStand: pas binnen als álles binnen is", () => {
   assert.deepEqual(inleverStand(TEST_INLEVER_ROWS), { verwacht: 5, binnen: 2 });
+  assert.deepEqual(TEST_INLEVER_ROWS.map(inleverKleur), [null, null, null, "oranje", "groen"]);
   // Loondienst: alleen de urenstaat, geen eigen factuur.
   assert.deepEqual(
     inleverStand([{ timesheetOntvangen: true, factuurOntvangen: false, factuurNvt: true }]),

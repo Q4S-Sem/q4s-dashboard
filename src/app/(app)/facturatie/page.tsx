@@ -77,6 +77,7 @@ async function echteInleverRijen(rows: WeekRow[], monday: Date): Promise<Inlever
         timesheetOntvangen: r.timesheetOntvangen,
         factuurOntvangen: r.factuurOntvangen,
         factuurNvt: r.factuurNvt,
+        opmerkingen: r.aantalFouten + r.aantalWaarschuwingen,
         isZZP: r.isZZP,
         href: r.href,
         consultantId: r.consultantId,
