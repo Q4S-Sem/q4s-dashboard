@@ -722,7 +722,12 @@ export async function zetHerinnering(formData: FormData) {
 
 export type HistorieUitslag = { status: "ok" | "overgeslagen" | "fout"; tekst: string };
 
-/** De plaatsing van deze persoon die in die week liep (ook als hij nu is afgelopen). */
+/**
+ * De plaatsing van deze persoon die in die week liep (ook als hij nu is afgelopen).
+ * ponytail: liep er volgens het dashboard nog geen (plaatsing later ingevoerd dan
+ * de echte start), dan zijn eerste plaatsing; per klant kiezen als iemand vóór
+ * zijn eerste plaatsing bij een andere klant werkte.
+ */
 async function plaatsingInWeek(consultantId: string, weekKey: string): Promise<string | null> {
   const slot = weekSlotVanKey(weekKey);
   if (!slot) return null;
@@ -733,7 +738,9 @@ async function plaatsingInWeek(consultantId: string, weekKey: string): Promise<s
     orderBy: { startDate: "desc" },
     select: { id: true },
   });
-  return p?.id ?? null;
+  if (p) return p.id;
+  const eerste = await db.placement.findFirst({ where: { consultantId }, orderBy: { startDate: "asc" }, select: { id: true } });
+  return eerste?.id ?? null;
 }
 
 /**
@@ -750,7 +757,11 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
   if (file.size > MAX_UPLOAD_BYTES) return { status: "overgeslagen", tekst: "te groot" };
   const nogFactureren = tekst(formData, "nogFactureren") === "1";
   const sleutel = `${file.name}:${file.size}`;
-  if (await db.activity.findFirst({ where: { entityType: HISTORIE_ENTITY, sourceKey: sleutel }, select: { id: true } })) {
+  const gedaan = await db.activity.findFirst({
+    where: { entityType: HISTORIE_ENTITY, sourceKey: sleutel, NOT: { body: { startsWith: "geen week herkend" } } },
+    select: { id: true },
+  });
+  if (gedaan) {
     return { status: "overgeslagen", tekst: "al eerder ingelezen" };
   }
 
@@ -797,8 +808,8 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
     });
     if (!gelezen.ok || !gelezen.matchedConsultantId) {
       await deleteReceivedUpload(fileName).catch(() => {});
-      meldingen.push(`factuur${gelezen.ok && gelezen.data.name ? ` van ${gelezen.data.name}` : ""}: geen ZZP'er herkend — overgeslagen`);
-      return gelezen.ok && gelezen.data.bevatUrenstaat === true;
+      meldingen.push(`factuur${gelezen.ok && gelezen.data.name ? ` van ${gelezen.data.name}` : ""}: geen ZZP'er herkend`);
+      return true; // geen ZZP-factuur → misschien een losse urenstaat
     }
     const consultantId = gelezen.matchedConsultantId;
     const datumWeek = weekSlotVanDatum(toReceivedInvoiceFormValues(gelezen.data, new Date()).issueDate)?.key;
@@ -810,12 +821,22 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
     });
     const inv = await db.receivedInvoice.findUnique({
       where: { id },
-      select: { createdAt: true, weekKey: true, periodStart: true, periodEnd: true },
+      select: { createdAt: true, status: true, weekKey: true, periodStart: true, periodEnd: true, fileName: true },
     });
-    if (inv && inv.createdAt >= start) betaald.add(id);
+    // Nog niet goedgekeurd = historisch afgehandeld → betaald. APPROVED laat de mens zelf betalen.
+    if (inv?.status === "NEW") betaald.add(id);
+    let gekoppeld = 0;
     for (const weekKey of inv?.weekKey ? [inv.weekKey] : wekenInPeriode(inv?.periodStart, inv?.periodEnd)) {
       const placementId = await plaatsingInWeek(consultantId, weekKey);
-      if (placementId) week(placementId, weekKey);
+      if (!placementId) continue;
+      week(placementId, weekKey);
+      gekoppeld++;
+    }
+    if (!gekoppeld && inv && inv.createdAt >= start) {
+      // Geen week of plaatsing: niet als losse open factuur laten slingeren.
+      await db.receivedInvoice.delete({ where: { id } });
+      if (inv.fileName) await deleteReceivedUpload(inv.fileName).catch(() => {});
+      meldingen.push("factuur: geen week of plaatsing herkend — overgeslagen");
     }
     return gelezen.data.bevatUrenstaat === true;
   };
@@ -843,9 +864,12 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
     weken.size ? `${vastgelegd} van ${weken.size} ${weken.size === 1 ? "week" : "weken"} vastgelegd` : "geen week herkend",
     ...meldingen,
   ].join(" · ");
-  await db.activity.create({
-    data: { entityType: HISTORIE_ENTITY, entityId: sleutel, sourceKey: sleutel, body: samenvatting },
-  });
+  // Alleen onthouden als er iets is vastgelegd; een overgeslagen bestand mag opnieuw.
+  if (weken.size) {
+    await db.activity.create({
+      data: { entityType: HISTORIE_ENTITY, entityId: sleutel, sourceKey: sleutel, body: samenvatting },
+    });
+  }
   herlaad();
   return { status: weken.size ? "ok" : "overgeslagen", tekst: samenvatting };
 }
