@@ -539,7 +539,8 @@ export async function runInboxExtraction(id: string, alleenWeek?: string): Promi
     const andere = [...new Set((data.andereWeken ?? []).filter((d) => /^\d{4}-\d{2}-\d{2}$/.test(d) && d !== eigen))].slice(0, 8);
     if (andere.length) {
       const bytes = await readInboxBuffer(item.fileName);
-      for (const maandag of andere) {
+      // Tegelijk, niet na elkaar: een bundel van 5-6 weken past anders niet binnen de tijdslimiet.
+      await Promise.all(andere.map(async (maandag) => {
         const kopie = await saveInboxBytes(new Uint8Array(bytes), item.originalName);
         const extra = await db.timesheetInbox.create({
           data: {
@@ -556,7 +557,7 @@ export async function runInboxExtraction(id: string, alleenWeek?: string): Promi
           },
         });
         await runInboxExtraction(extra.id, maandag).catch((e) => fouten.push(`week van ${maandag}: ${(e as Error).message}`));
-      }
+      }));
     }
   }
 
