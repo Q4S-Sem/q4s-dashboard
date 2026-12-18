@@ -27,7 +27,7 @@ export function Werkweek({ rijen, week, echt, pad }: {
   const href = (k: string) =>
     `/facturatie/${pad}?${new URLSearchParams({ ...(echt ? { bron: "echt" } : {}), ...(k ? { week: k } : {}) })}`;
   const opties = [
-    { key: "", label: `Alle weken · ${rijen.length}`, href: href("") },
+    { key: "alle", label: `Alle weken · ${rijen.length}`, href: href("") },
     ...keys.map((k) => ({ key: k, label: `${weekNaam(k)} · ${telling.get(k)}`, href: href(k) })),
   ];
 
@@ -47,7 +47,7 @@ export function Werkweek({ rijen, week, echt, pad }: {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-ink-200 px-4 py-2.5 text-[13px]">
       <span className="font-semibold text-ink-900">{pad === "bonnetjes" ? "Bonweek" : "Werkweek"}</span>
-      <WeekKeuze opties={opties} gekozen={week ?? ""} />
+      <WeekKeuze opties={opties} gekozen={week || "alle"} />
       <div className={SEGMENT_GROEP}>
         {pijl(ouder, "Oudere week", <ChevronLeft />)}
         {pijl(nieuwer, "Nieuwere week", <ChevronRight />)}
