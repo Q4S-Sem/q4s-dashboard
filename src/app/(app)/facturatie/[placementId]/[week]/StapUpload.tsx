@@ -77,6 +77,7 @@ export function StapUpload({
         <Dropzone
           name={soort}
           compact
+          groot
           accept={soort === "file" ? ".pdf,.png,.jpg,.jpeg,.webp,.gif,.xlsx,.xls,.csv" : ".pdf,.png,.jpg,.jpeg,.webp,.gif"}
           label={soort === "file" ? "Sleep de urenstaat hier" : "Sleep de factuur hier"}
           hint="of klik om te kiezen · urenstaat + factuur in één bestand mag ook"

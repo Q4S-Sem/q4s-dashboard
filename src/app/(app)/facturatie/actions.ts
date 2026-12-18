@@ -16,6 +16,7 @@ import {
 } from "@/lib/invoice-extract";
 import { akkoordWeken, legHistorischVast } from "@/lib/facturatie-akkoord";
 import { HISTORIE_ENTITY } from "@/lib/historie-import";
+import { vulGroteBestanden } from "@/lib/groot-bestand-server";
 import {
   FACTURATIE_ENTITY,
   OPPAK_KEY,
@@ -151,6 +152,11 @@ export async function uploadBestanden(
   _prev: UploadState,
   formData: FormData,
 ): Promise<UploadState> {
+  try {
+    await vulGroteBestanden(formData);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   const weekKey = resolveWeek(tekst(formData, "week"), new Date()).key;
   // Twee sleepvlakken in één formulier: "file" = urenstaten, "factuur" = ZZP-facturen.
   // Elk bestand wordt op de naam die de AI leest aan de juiste persoon gekoppeld.
@@ -230,6 +236,11 @@ async function voegUrenstaatToe(
  * Daarna draait de controle vanzelf opnieuw (de pagina rendert vers).
  */
 export async function uploadVoorPersoon(_prev: UploadState, formData: FormData): Promise<UploadState> {
+  try {
+    await vulGroteBestanden(formData);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
   const consultantId = tekst(formData, "consultantId");
   const placementId = tekst(formData, "placementId") || null;
   const weekKey = resolveWeek(tekst(formData, "week"), new Date()).key;
@@ -754,6 +765,11 @@ async function plaatsingInWeek(consultantId: string, weekKey: string): Promise<s
  */
 export async function importeerHistorisch(formData: FormData): Promise<HistorieUitslag> {
   if (!(await isAdminSession())) return { status: "fout", tekst: "Alleen voor beheerders." };
+  try {
+    await vulGroteBestanden(formData);
+  } catch (e) {
+    return { status: "fout", tekst: (e as Error).message };
+  }
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { status: "fout", tekst: "Geen bestand ontvangen." };
   if (file.size > MAX_UPLOAD_BYTES) return { status: "overgeslagen", tekst: "te groot" };

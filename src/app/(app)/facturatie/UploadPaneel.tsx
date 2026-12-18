@@ -43,6 +43,7 @@ export function UploadPaneel({ week }: { week: string }) {
                 name="file"
                 multiple
                 compact
+                groot
                 accept=".pdf,.png,.jpg,.jpeg,.webp,.gif,.xlsx,.xls,.csv"
                 label="Sleep urenstaten hier"
                 hint="PDF, scan, foto of Excel"
@@ -57,6 +58,7 @@ export function UploadPaneel({ week }: { week: string }) {
                 name="factuur"
                 multiple
                 compact
+                groot
                 accept=".pdf,.png,.jpg,.jpeg,.webp,.gif"
                 label="Sleep facturen hier"
                 hint="Wordt direct als inkoopfactuur geregistreerd"

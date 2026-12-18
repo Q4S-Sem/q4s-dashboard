@@ -1,8 +1,10 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UploadCloud, FileText, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { GROOT_VANAF } from "@/lib/groot-bestand";
+import { naarOpslag } from "./groot-upload";
 
 // Subtiele schuine streepjes op de grijze box (lichte hatch).
 const STRIPES =
@@ -24,6 +26,7 @@ export function Dropzone({
   className,
   onFilesChange,
   compact = false,
+  groot = false,
 }: {
   name?: string;
   accept?: string;
@@ -35,14 +38,55 @@ export function Dropzone({
   onFilesChange?: (files: File[]) => void;
   /** Lager sleepvlak, voor twee naast elkaar. */
   compact?: boolean;
+  /** Bestanden boven ±3,5 MB in stukken via de opslag sturen. De actie moet
+   *  dan eerst `vulGroteBestanden(formData)` aanroepen. */
+  groot?: boolean;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [files, setFiles] = useState<File[]>([]);
   const [dragOver, setDragOver] = useState(false);
+  const [refs, setRefs] = useState<string[]>([]);
+  const [bezig, setBezig] = useState(false);
+  const [fout, setFout] = useState<string | null>(null);
+  const ronde = useRef(0);
+  const wachtend = useRef<File[] | null>(null);
+
+  // Pas melden als de verwijzingen in het formulier staan (na de render), zodat
+  // een ouder die direct verstuurt (StapUpload) het grote bestand meestuurt.
+  useEffect(() => {
+    if (refs.length && wachtend.current) {
+      onFilesChange?.(wachtend.current);
+      wachtend.current = null;
+    }
+  }, [refs, onFilesChange]);
 
   function update(list: File[]) {
     setFiles(list);
-    onFilesChange?.(list);
+    const metGroot = groot && list.some((f) => f.size > GROOT_VANAF);
+    wachtend.current = metGroot ? list : null;
+    if (!metGroot) onFilesChange?.(list);
+    if (groot) void stuurGroot(list);
+  }
+
+  /** Grote bestanden uit het file-veld halen en in stukken naar de opslag sturen. */
+  async function stuurGroot(list: File[]) {
+    const deze = ++ronde.current;
+    const groteLijst = list.filter((f) => f.size > GROOT_VANAF);
+    setRefs([]);
+    setFout(null);
+    if (groteLijst.length === 0) return;
+    const dt = new DataTransfer();
+    for (const f of list) if (f.size <= GROOT_VANAF) dt.items.add(f);
+    if (inputRef.current) inputRef.current.files = dt.files;
+    setBezig(true);
+    try {
+      const nieuw = await Promise.all(groteLijst.map(naarOpslag));
+      if (deze === ronde.current) setRefs(nieuw);
+    } catch {
+      if (deze === ronde.current) setFout("Het grote bestand kon niet worden geüpload. Kies het opnieuw.");
+    } finally {
+      if (deze === ronde.current) setBezig(false);
+    }
   }
 
   function applyFiles(list: FileList | File[]) {
@@ -194,6 +238,26 @@ export function Dropzone({
           onChange={(e) => update(e.target.files ? Array.from(e.target.files) : [])}
         />
       </div>
+
+      {refs.map((r) => (
+        <input key={r} type="hidden" name={name} value={r} />
+      ))}
+      {bezig && (
+        <>
+          {/* Houdt het formulier tegen tot het grote bestand in de opslag staat. */}
+          <input
+            required
+            tabIndex={-1}
+            aria-hidden
+            value=""
+            onChange={() => {}}
+            className="sr-only"
+            ref={(el) => el?.setCustomValidity("Even wachten: het grote bestand wordt nog geüpload.")}
+          />
+          <p className="text-xs text-ink-500" role="status">Groot bestand wordt geüpload…</p>
+        </>
+      )}
+      {fout && <p className="text-xs text-red-700" role="alert">{fout}</p>}
 
       {!capture && /image\/(?:\*|jpeg)|\.jpe?g/i.test(accept ?? "") && (
         <label className="flex min-h-11 cursor-pointer items-center justify-center rounded-lg border border-ink-200 text-sm font-semibold min-[900px]:hidden">

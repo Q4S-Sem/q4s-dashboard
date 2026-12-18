@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Select } from "@/components/ui/field";
 import { historieBestand } from "@/lib/historie-import";
+import { GROOT_VANAF } from "@/lib/groot-bestand";
+import { naarOpslag } from "@/components/ui/groot-upload";
 import { importeerHistorisch, type HistorieUitslag } from "../actions";
 
 type Regel = { pad: string; file: File; nogFactureren: boolean; uitslag?: HistorieUitslag };
@@ -41,11 +43,14 @@ export function HistorieKiezer() {
       while (volgende < regels.length) {
         const i = volgende++;
         if (regels[i].uitslag) continue;
-        const fd = new FormData();
-        fd.set("file", regels[i].file);
-        fd.set("soort", soort);
-        if (allesNogFactureren || regels[i].nogFactureren) fd.set("nogFactureren", "1");
-        const uitslag = await importeerHistorisch(fd).catch(
+        const { file } = regels[i];
+        const uitslag = await (async () => {
+          const fd = new FormData();
+          fd.set("file", file.size > GROOT_VANAF ? await naarOpslag(file) : file);
+          fd.set("soort", soort);
+          if (allesNogFactureren || regels[i].nogFactureren) fd.set("nogFactureren", "1");
+          return importeerHistorisch(fd);
+        })().catch(
           (e): HistorieUitslag => ({ status: "fout", tekst: e instanceof Error ? e.message : "mislukt" }),
         );
         setRegels((r) => r.map((x, j) => (j === i ? { ...x, uitslag } : x)));

@@ -102,7 +102,8 @@ function pickVision(value: string | undefined, fallback: VisionProvider): Vision
  * een sleutel heeft maar HERMES_API_KEY wél, OpenRouter.
  */
 export function visionProvider(): VisionProvider {
-  if (viaOpenRouter()) return "openrouter";
+  // Een eigen Gemini-sleutel gaat vóór OpenRouter: zelfde modellen, zonder tussenpersoon/tegoed.
+  if (viaOpenRouter() && !process.env.GEMINI_API_KEY) return "openrouter";
   const fallback: VisionProvider = process.env.GEMINI_API_KEY
     ? "gemini"
     : process.env.ANTHROPIC_API_KEY
