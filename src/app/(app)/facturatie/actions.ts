@@ -813,12 +813,20 @@ export async function importeerHistorisch(formData: FormData): Promise<HistorieU
     }
     const consultantId = gelezen.matchedConsultantId;
     const datumWeek = weekSlotVanDatum(toReceivedInvoiceFormValues(gelezen.data, new Date()).issueDate)?.key;
-    const id = await registreerOntvangenFactuur({
-      consultantId,
-      weekKey: datumWeek ?? resolveWeek(null, new Date()).key,
-      data: gelezen.data,
-      bestand: { fileName, originalName: deel.name, mimeType, size: bytes.length },
-    });
+    let id: string;
+    try {
+      id = await registreerOntvangenFactuur({
+        consultantId,
+        weekKey: datumWeek ?? resolveWeek(null, new Date()).key,
+        data: gelezen.data,
+        bestand: { fileName, originalName: deel.name, mimeType, size: bytes.length },
+      });
+    } catch (e) {
+      // Urenstaat met de Q4S-voet (KvK/IBAN) leest als factuur zonder nummer/bedrag.
+      await deleteReceivedUpload(fileName).catch(() => {});
+      meldingen.push(`factuur: ${(e as Error).message}`);
+      return true;
+    }
     const inv = await db.receivedInvoice.findUnique({
       where: { id },
       select: { createdAt: true, status: true, weekKey: true, periodStart: true, periodEnd: true, fileName: true },
