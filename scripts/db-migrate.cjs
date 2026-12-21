@@ -20,7 +20,9 @@ if (!process.env.DIRECT_URL) {
 
 console.log("[db-migrate] DIRECT_URL aanwezig — prisma db push draait...");
 try {
-  execSync("prisma db push --skip-generate --accept-data-loss", { stdio: "inherit" });
+  // Bewust ZONDER --accept-data-loss: meldt Prisma dataverlies (kolom/tabel weg,
+  // unieke index op bestaande rijen), dan faalt de build i.p.v. stil te wissen.
+  execSync("prisma db push --skip-generate", { stdio: "inherit" });
   console.log("[db-migrate] Database in sync met het schema.");
 } catch (e) {
   console.error("[db-migrate] db push FAALT — build gestopt om een niet-gemigreerde deploy te voorkomen.");
