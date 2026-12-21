@@ -2450,3 +2450,18 @@ model ClientDocument {
 
   @@index([clientId])
 }
+
+/// Inschrijvingen via de footer van q4s.nl: vacature-alerts en/of nieuwsbrief.
+/// Eén rij per e-mailadres; opnieuw aanmelden werkt de keuzes bij.
+model NewsletterSubscriber {
+  id             String    @id @default(cuid())
+  email          String    @unique
+  alerts         Boolean   @default(false)
+  newsletter     Boolean   @default(false)
+  source         String    @default("q4s.nl")
+  unsubscribedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@index([createdAt])
+}

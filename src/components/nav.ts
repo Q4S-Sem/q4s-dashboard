@@ -226,6 +226,7 @@ const HUB_LIST: NavHub[] = [
       { href: "/website/linkedin-afbeelding", label: "LinkedIn-afbeelding", icon: Sparkles, hidden: true },
       { href: "/online/kanalen", label: "Kanalen", icon: TrendingUp, section: "Meten" },
       { href: "/socials/talentpool", label: "Campagnelinks", icon: Share2, section: "Meten" },
+      { href: "/online/inschrijvingen", label: "Inschrijvingen", icon: Mail, section: "Meten" },
       // Hoort bij deze werkplek (zijbalk + rechten), niet in het menu zelf:
       { href: "/socials/vakproef", label: "Vakproef", icon: ClipboardCheck, hidden: true },
     ],
