@@ -302,8 +302,11 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
             <strong className="font-semibold">
               {blokkeert.length ? "Kan nog niet op de factuur. Eerst oplossen:" : letOp.length ? "Factureren kan. Nog aanvullen:" : "Compleet, deze persoon kan gefactureerd worden."}
             </strong>
-            {[...blokkeert, ...letOp].map((x) => (
-              <button key={x} type="button" onClick={() => spring(PLEK[x] ?? "")} className="font-medium underline underline-offset-2">{x}</button>
+            {[...blokkeert, ...letOp].map((x, i) => (
+              <React.Fragment key={x}>
+                {i > 0 && i === blokkeert.length && <span>Mag later:</span>}
+                <button type="button" onClick={() => spring(PLEK[x] ?? "")} className="font-medium underline underline-offset-2">{x}</button>
+              </React.Fragment>
             ))}
           </div>
           <h2 className="px-4 pt-3 text-[15px] font-semibold text-ink-900">Dit moet kloppen voor de factuur</h2>
