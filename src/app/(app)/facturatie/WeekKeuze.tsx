@@ -3,19 +3,21 @@
 import { useRouter } from "next/navigation";
 import { Select } from "@/components/ui/field";
 
-/** Zoekbare weekkeuze; navigeert zonder naar boven te springen. */
-export function WeekKeuze({ opties, gekozen }: { opties: { href: string; label: string; key: string }[]; gekozen: string }) {
+/** Zoekbare filterkeuze; navigeert zonder naar boven te springen. */
+export function WeekKeuze({ label, opties, gekozen, className }: {
+  label: string; opties: { href: string; label: string; key: string }[]; gekozen: string; className?: string;
+}) {
   const router = useRouter();
   return (
     <Select
       key={gekozen}
-      aria-label="Werkweek kiezen"
+      aria-label={label}
       defaultValue={gekozen}
       onValueChange={(k) => {
         const o = opties.find((x) => x.key === k);
         if (o) router.push(o.href, { scroll: false });
       }}
-      className="w-72 max-w-full"
+      className={className}
     >
       {opties.map((o) => (
         <option key={o.key} value={o.key}>

@@ -119,8 +119,8 @@ const HUB_LIST: NavHub[] = [
     items: [
       // Geen `exact`: de tabbalk kiest altijd de MEEST SPECIFIEKE treffer, dus
       // het dossier (/facturatie/<plaatsing>/<week>) laat hier netjes
-      // "Deze week" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
-      { href: "/facturatie", label: "Deze week", icon: CalendarClock, badge: "verwerken" },
+      // "Weekverwerker" oplichten terwijl /facturatie/verkoop zijn eigen item pakt.
+      { href: "/facturatie", label: "Weekverwerker", icon: CalendarClock, badge: "verwerken" },
       { href: "/facturatie/inkoop", label: "Inkoop", icon: Wallet },
       { href: "/facturatie/verkoop", label: "Verkoop", icon: Files },
       { href: "/facturatie/bonnetjes", label: "Bonnetjes", icon: ReceiptText },

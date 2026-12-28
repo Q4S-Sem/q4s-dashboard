@@ -57,8 +57,7 @@ const Vinkje = ({ aan }: { aan: boolean }) => (
 
 // --- 1. Binnen --------------------------------------------------------------
 
-/** `eerder` = weken vóór deze periode die nog niet zijn vastgelegd (opgespaard insturen). */
-export function LijstBinnen({ rijen, eerder = [], weekKey, echt }: { rijen: InleverRij[]; eerder?: InleverRij[]; weekKey: string; echt: boolean }) {
+export function LijstBinnen({ rijen, weekKey, echt }: { rijen: InleverRij[]; weekKey: string; echt: boolean }) {
   return (
     <div className="space-y-5">
       {rijen.length === 0 ? (
@@ -66,7 +65,6 @@ export function LijstBinnen({ rijen, eerder = [], weekKey, echt }: { rijen: Inle
       ) : (
         <InleverKaart titel="Inleveren" rijen={rijen} weekKey={weekKey} echt={echt} />
       )}
-      {eerder.length > 0 && <InleverKaart titel="Eerdere open weken" rijen={eerder} weekKey={weekKey} echt={echt} />}
     </div>
   );
 }
@@ -130,7 +128,7 @@ function InleverKaart({ titel, rijen, weekKey, echt }: { titel: string; rijen: I
                       en vanuit zijn eigen mailclient verstuurt. */}
                   {!kleur && (
                     <Actie
-                      href={echt && r.consultantId ? `/facturatie/herinnering?persoon=${r.consultantId}&week=${r.weekKey ?? weekKey}&bron=echt` : null}
+                      href={echt && r.consultantId ? `/facturatie/herinnering?persoon=${r.consultantId}&week=${weekKey}&bron=echt` : null}
                       title={`Herinnering voor ${r.naam} klaarzetten — je verstuurt hem zelf`}
                     >
                       <BellRing className="h-3.5 w-3.5" /> Herinneren

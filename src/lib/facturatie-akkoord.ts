@@ -5,7 +5,8 @@ import { groupVerkoopByClient, type VerkoopbareWeek } from "./verkoop-groepering
 import { beoordeelBestaandeUrenstaat, BESTAANDE_URENSTAAT_NOTITIE } from "./urenstaat-hergebruik";
 import { formatHours, round2 } from "./utils";
 import { wekenInPeriode } from "./facturatie-volgende";
-import { getWeekDossier, getWeekOverview, resolveWeek, type WeekDossier } from "./facturatie-week";
+import { getWeekDossier, getWeekOverview, resolveWeek, vrijeWeken, type WeekDossier } from "./facturatie-week";
+import { weekSlotVanKey } from "./wizard-weeknav";
 import { HISTORIE_NOTITIE } from "./historie-import";
 import { isoMaandag, periodeStand, periodeVan, weekStand, type FactuurPeriode } from "./factuur-periode";
 
@@ -305,8 +306,7 @@ export async function akkoordWeken(opts: {
     });
   }
 
-  // Eén concept-verkoopfactuur per klant (dezelfde bundeling als de bestaande
-  // auto-doorloop gebruikt), nooit één factuur per week per persoon.
+  // Per klant de complete periodes nalopen; daarbinnen krijgt elke persoon zijn eigen factuur.
   const facturen: AkkoordSamenvatting["facturen"] = [];
   const { groups, skipped } = groupVerkoopByClient(verkoopbaar);
   if (skipped > 0) {
@@ -326,9 +326,10 @@ export async function akkoordWeken(opts: {
   return { verwerkt, overgeslagen, facturen, verzameld, waarschuwingen };
 }
 
-/** Goedgekeurde, nog niet gefactureerde weken van één klant, per factuurperiode. */
+/** Goedgekeurde, nog niet gefactureerde weken van één klant, per persoon en factuurperiode:
+ *  één verkoopfactuur gaat altijd over één persoon. */
 export async function openPeriodes(clientId: string) {
-  const client = await db.client.findUnique({
+  const [client, vrij] = await Promise.all([db.client.findUnique({
     where: { id: clientId },
     select: {
       companyName: true,
@@ -336,6 +337,9 @@ export async function openPeriodes(clientId: string) {
       placements: {
         where: { status: { not: "ARCHIVED" } },
         select: {
+          id: true,
+          consultantId: true,
+          consultant: { select: { firstName: true, lastName: true } },
           startDate: true,
           endDate: true,
           status: true,
@@ -343,19 +347,25 @@ export async function openPeriodes(clientId: string) {
         },
       },
     },
-  });
+  }), vrijeWeken()]);
   if (!client) return null;
-  const periodes = new Map<string, { periode: FactuurPeriode; timesheetIds: string[] }>();
+  const periodes = new Map<string, { periode: FactuurPeriode; consultantId: string; naam: string; timesheetIds: string[] }>();
   for (const pl of client.placements) {
     for (const t of pl.timesheets) {
       if (t.status !== "APPROVED" || t.invoiceLine) continue;
       const periode = periodeVan(t.weekStart, client.billingCycle);
-      const p = periodes.get(periode.key) ?? { periode, timesheetIds: [] };
+      const key = `${periode.key}|${pl.consultantId}`;
+      const naam = `${pl.consultant.firstName} ${pl.consultant.lastName}`.trim();
+      const p = periodes.get(key) ?? { periode, consultantId: pl.consultantId, naam, timesheetIds: [] };
       p.timesheetIds.push(t.id);
-      periodes.set(periode.key, p);
+      periodes.set(key, p);
     }
   }
   const plaatsingen = client.placements.map((pl) => ({
+    consultantId: pl.consultantId,
+    vrij: new Set(
+      [...vrij].filter((id) => id.startsWith(`${pl.id}:`)).flatMap((id) => weekSlotVanKey(id.slice(pl.id.length + 1))?.monday ?? []),
+    ),
     startDate: pl.startDate,
     // Beëindigd zonder einddatum: loopt tot zijn laatste urenstaat (anders nooit compleet).
     endDate:
@@ -370,16 +380,15 @@ export async function openPeriodes(clientId: string) {
   return {
     klant: client.companyName,
     cycle: client.billingCycle,
-    periodes: [...periodes.values()].map((p) => ({
-      ...p,
-      ...periodeStand(p.periode, plaatsingen),
-      perWeek: weekStand(p.periode, plaatsingen),
-    })),
+    periodes: [...periodes.values()].map((p) => {
+      const eigen = plaatsingen.filter((pl) => pl.consultantId === p.consultantId);
+      return { ...p, ...periodeStand(p.periode, eigen), perWeek: weekStand(p.periode, eigen) };
+    }),
   };
 }
 
 /**
- * Maak de verkoopfactuur voor elke COMPLETE periode van deze klant (of, met
+ * Maak per persoon de verkoopfactuur voor elke COMPLETE periode van deze klant (of, met
  * `forceer`, voor die ene periode ook als hij nog niet compleet is — bv. iemand
  * is halverwege gestopt). Incomplete periodes blijven verzamelen.
  */
@@ -396,30 +405,23 @@ export async function factureerCompletePeriodes(
   const open = await openPeriodes(clientId);
   if (!open) return { facturen, verzameld, waarschuwingen };
   for (const p of open.periodes) {
-    if (persoon && p.periode.key !== forceer) continue; // per persoon: alleen die ene periode
+    if (persoon && (p.consultantId !== persoon || p.periode.key !== forceer)) continue; // alleen die ene periode
     const nu = open.cycle === "WEEK" || p.compleet || p.periode.key === forceer;
     if (!nu) {
-      verzameld.push(`${open.klant}: ${p.periode.label} — ${p.binnen} van ${p.nodig} weken binnen, de factuur volgt als alles compleet is.`);
+      verzameld.push(`${p.naam} (${open.klant}): ${p.periode.label} — ${p.binnen} van ${p.nodig} weken binnen, de factuur volgt als alles compleet is.`);
       continue;
     }
-    const ids = persoon
-      ? (await db.timesheet.findMany({
-          where: { id: { in: p.timesheetIds }, placement: { consultantId: persoon } },
-          select: { id: true },
-        })).map((t) => t.id)
-      : p.timesheetIds;
-    if (ids.length === 0) continue;
     try {
-      const res = await createSalesInvoice({ clientId, timesheetIds: ids, issueDate: now, notes: null });
+      const res = await createSalesInvoice({ clientId, timesheetIds: p.timesheetIds, issueDate: now, notes: null });
       if (!res.ok) {
-        waarschuwingen.push(`De verkoopfactuur voor ${open.klant} (${p.periode.label}) is niet gemaakt: ${res.error}`);
+        waarschuwingen.push(`De verkoopfactuur voor ${p.naam} (${open.klant}, ${p.periode.label}) is niet gemaakt: ${res.error}`);
         continue;
       }
       const inv = await db.invoice.findUnique({ where: { id: res.invoiceId }, select: { number: true } });
-      facturen.push({ id: res.invoiceId, nummer: inv?.number ?? null, klant: `${open.klant} · ${p.periode.label}` });
+      facturen.push({ id: res.invoiceId, nummer: inv?.number ?? null, klant: `${open.klant} · ${p.naam} · ${p.periode.label}` });
     } catch (e) {
       waarschuwingen.push(
-        `De verkoopfactuur voor ${open.klant} is niet gemaakt (${e instanceof Error ? e.message : "onbekende fout"}). De uren staan wel vast.`,
+        `De verkoopfactuur voor ${p.naam} (${open.klant}) is niet gemaakt (${e instanceof Error ? e.message : "onbekende fout"}). De uren staan wel vast.`,
       );
     }
   }

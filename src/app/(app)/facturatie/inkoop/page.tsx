@@ -1,6 +1,7 @@
 import { echteFacturatie } from "@/lib/livegang";
 import { Werkweek } from "../Werkweek";
 import { werkweken } from "@/lib/weekcijfers";
+import { inWeekFilter, leesWeekFilter } from "@/lib/week-filter";
 import { Upload } from "lucide-react";
 import { inkoopVergelijking, koppelAlle } from "@/lib/factuur-koppel";
 import { testInkoop, testVerkoop } from "@/lib/facturatie-testdata";
@@ -26,7 +27,7 @@ export const dynamic = "force-dynamic";
 export default async function InkoopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string; week?: string; upload?: string; bank?: string }>;
+  searchParams: Promise<{ bron?: string; week?: string; tot?: string; klant?: string; persoon?: string; upload?: string; bank?: string }>;
 }) {
   const sp = await searchParams;
   const echt = echteFacturatie(sp.bron);
@@ -62,10 +63,13 @@ export default async function InkoopPage({
     verkoopHref: echt && r.koppel.tegen ? `/facturatie/verkoop/${r.koppel.tegen.id}` : null,
   }));
 
+  const filter = leesWeekFilter(sp);
+  const filterRij = (r: InkoopRegel) => ({ weken: werkweken(r), klant: r.klantNaam, persoon: r.naam });
+
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
       <InkoopTable
-        rijen={sp.week ? regels.filter(r => werkweken(r).includes(sp.week!)) : regels}
+        rijen={regels.filter((r) => inWeekFilter(filterRij(r), filter))}
         nu={now.toISOString()}
         echt={echt}
         acties={
@@ -81,6 +85,7 @@ export default async function InkoopPage({
             >
               <Upload className="h-3.5 w-3.5" /> Factuur inlezen
             </Actie>
+            <Actie href={echt ? "/facturatie?toon=mist" : null} title="Wie moet nog een timesheet of factuur sturen, per week">Wat ontbreekt er?</Actie>
             <BronSchakelaar basePath="/facturatie/inkoop" echt={echt} extra={{ week: sp.week, upload: sp.upload, bank: sp.bank }} />
           </>
         }
@@ -95,7 +100,9 @@ export default async function InkoopPage({
                 Bankafschrift inlezen
               </NogNiet>
             ))}
-          <Werkweek pad="inkoop" week={sp.week} echt={echt} rijen={regels} />
+          <Werkweek basis="/facturatie/inkoop" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} eenheid="facturen" nu={now}>
+            {regels.length >= 400 && <p className="w-full text-xs text-ink-500">Alleen de laatste 400 documenten zichtbaar.</p>}
+          </Werkweek>
         </>}
       />
     </div>

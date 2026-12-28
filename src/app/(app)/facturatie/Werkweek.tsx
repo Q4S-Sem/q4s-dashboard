@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, X } from "lucide-react";
 import { SEGMENT_GROEP, segmentVariants } from "@/components/ui/button";
-import { werkweken } from "@/lib/weekcijfers";
-import { weekBereikLabel, weekSlotVanKey } from "@/lib/wizard-weeknav";
+import { inWeekFilter, maandReeks, type FilterRij, type WeekFilter } from "@/lib/week-filter";
+import { shiftWeek } from "@/lib/week-nav";
+import { weekBereikLabel, weekKeyVanDatum, weekSlotVanKey } from "@/lib/wizard-weeknav";
 import { WeekKeuze } from "./WeekKeuze";
 
 export function weekNaam(key: string) {
@@ -10,62 +11,106 @@ export function weekNaam(key: string) {
   return slot ? `Week ${slot.key.slice(-2)} · ${weekBereikLabel(slot)}` : "Zonder week";
 }
 
+const namen = (rijen: readonly FilterRij[], veld: "klant" | "persoon") =>
+  [...new Set(rijen.flatMap((r) => r[veld] ?? []))].sort((a, b) => a.localeCompare(b, "nl"));
+
 /**
- * Weekfilter boven Inkoop, Verkoop en Bonnetjes: één rij met een zoekbare
- * weekkeuze (alleen weken met documenten, met aantal), ‹ › naar de vorige/
- * volgende week mét documenten en een wis-knop. Filtert via `?week=`.
+ * De filterbalk van Weekverwerker, Inkoop, Verkoop en Bonnetjes: week (tot en met
+ * week), klant en persoon. Alles staat in de URL, dus een filter is te delen en
+ * blijft staan bij terug. De aantallen per week tellen klant en persoon al mee.
  */
-export function Werkweek({ rijen, week, echt, pad }: {
-  rijen: Parameters<typeof werkweken>[0][]; week?: string; echt: boolean; pad: string;
+export function Werkweek({ rijen, filter, basis, extra, weekParam = "week", eenheid, nu, children }: {
+  rijen: readonly FilterRij[];
+  filter: WeekFilter;
+  /** De pagina zelf, bv. "/facturatie/inkoop". */
+  basis: string;
+  /** Parameters die moeten blijven staan (bron, toon). */
+  extra?: Record<string, string | undefined>;
+  /** De Weekverwerker gebruikt "van": `?week=` opent daar het scherm van die ene week. */
+  weekParam?: "week" | "van";
+  /** Wat het getal achter een week telt. */
+  eenheid: string;
+  nu: Date;
+  children?: React.ReactNode;
 }) {
+  const { week, tot, klant, persoon } = filter;
+  const href = (f: WeekFilter) => {
+    const q = new URLSearchParams();
+    for (const [k, v] of Object.entries({
+      ...extra, [weekParam]: f.week, tot: f.tot !== f.week ? f.tot : undefined, klant: f.klant, persoon: f.persoon,
+    })) if (v) q.set(k, v);
+    const qs = q.toString();
+    return qs ? `${basis}?${qs}` : basis;
+  };
+
   const telling = new Map<string, number>();
-  for (const r of rijen) for (const k of werkweken(r)) telling.set(k, (telling.get(k) ?? 0) + 1);
-  if (week && (week === "onbekend" || weekSlotVanKey(week)?.key === week) && !telling.has(week)) telling.set(week, 0);
+  for (const r of rijen) {
+    if (!inWeekFilter(r, { klant, persoon })) continue;
+    for (const k of r.weken) telling.set(k, (telling.get(k) ?? 0) + 1);
+  }
+  for (const k of [week, tot]) if (k && !telling.has(k)) telling.set(k, 0);
   // Nieuwste eerst; "Zonder week" achteraan.
   const keys = [...telling.keys()].sort((a, b) => (a === "onbekend" ? 1 : b === "onbekend" ? -1 : b.localeCompare(a)));
-
-  const href = (k: string) =>
-    `/facturatie/${pad}?${new URLSearchParams({ ...(echt ? { bron: "echt" } : {}), ...(k ? { week: k } : {}) })}`;
-  const opties = [
-    { key: "alle", label: `Alle weken · ${rijen.length}`, href: href("") },
-    ...keys.map((k) => ({ key: k, label: `${weekNaam(k)} · ${telling.get(k)}`, href: href(k) })),
-  ];
-
   const weken = keys.filter((k) => k !== "onbekend");
-  const i = week ? weken.indexOf(week) : -1;
-  const ouder = week ? weken[i + 1] : weken[0];
-  const nieuwer = i > 0 ? weken[i - 1] : undefined;
-  const pijl = (k: string | undefined, label: string, icoon: React.ReactNode) =>
-    k ? (
-      <Link href={href(k)} scroll={false} aria-label={label} title={weekNaam(k)} className={segmentVariants(false, "px-2")}>
-        {icoon}
-      </Link>
-    ) : (
-      <span aria-hidden className={segmentVariants(false, "px-2 opacity-30")}>{icoon}</span>
-    );
+  const reeks = week && week !== "onbekend" ? { week, tot: tot! } : null;
+
+  const schuif = (delta: number) => {
+    if (!reeks) return href({ ...filter, week: weekKeyVanDatum(shiftWeek(nu, delta))!, tot: undefined });
+    const stap = (k: string) => weekKeyVanDatum(shiftWeek(weekSlotVanKey(k)!.monday, delta))!;
+    return href({ ...filter, week: stap(reeks.week), tot: stap(reeks.tot) });
+  };
+  const snel = [
+    { label: "Deze maand", ...maandReeks(nu) },
+    { label: "Vorige maand", ...maandReeks(nu, -1) },
+  ];
+  const lijst = (veld: "klant" | "persoon", alle: string) => [
+    { key: "", label: alle, href: href({ ...filter, [veld]: undefined }) },
+    ...namen(rijen, veld).map((n) => ({ key: n, label: n, href: href({ ...filter, [veld]: n }) })),
+  ];
+  const klanten = lijst("klant", "Alle klanten");
+  const personen = lijst("persoon", "Alle personen");
 
   return (
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-ink-200 px-4 py-2.5 text-[13px]">
-      <span className="font-semibold text-ink-900">{pad === "bonnetjes" ? "Bonweek" : "Werkweek"}</span>
-      <WeekKeuze opties={opties} gekozen={week || "alle"} />
+    <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 px-4 py-2.5 text-[13px]">
+      <WeekKeuze
+        label="Week kiezen"
+        className="w-64 max-w-full"
+        gekozen={week ?? ""}
+        opties={[
+          { key: "", label: "Alle weken", href: href({ klant, persoon }) },
+          ...keys.map((k) => ({ key: k, label: `${weekNaam(k)} · ${telling.get(k)} ${eenheid}`, href: href({ week: k, klant, persoon }) })),
+        ]}
+      />
+      {reeks && (
+        <>
+          <span className="text-ink-500">t/m</span>
+          <WeekKeuze
+            label="Tot en met week"
+            className="w-32"
+            gekozen={reeks.tot}
+            opties={weken.filter((k) => k >= reeks.week).map((k) => ({ key: k, label: `Week ${k.slice(-2)}`, href: href({ ...filter, tot: k }) }))}
+          />
+        </>
+      )}
       <div className={SEGMENT_GROEP}>
-        {pijl(ouder, "Oudere week", <ChevronLeft />)}
-        {pijl(nieuwer, "Nieuwere week", <ChevronRight />)}
+        <Link href={schuif(-1)} scroll={false} aria-label="Week terug" className={segmentVariants(false, "px-2")}><ChevronLeft /></Link>
+        <Link href={schuif(1)} scroll={false} aria-label="Week vooruit" className={segmentVariants(false, "px-2")}><ChevronRight /></Link>
       </div>
-      {week && (
-        <Link href={href("")} scroll={false} className={segmentVariants(false, "text-ink-500")}>
-          <X /> Wis weekfilter
+      <div className={SEGMENT_GROEP}>
+        {snel.map((s) => (
+          <Link key={s.label} href={href({ ...filter, week: s.week, tot: s.tot })} scroll={false} className={segmentVariants(week === s.week && tot === s.tot)}>
+            {s.label}
+          </Link>
+        ))}
+      </div>
+      {klanten.length > 1 && <WeekKeuze label="Klant kiezen" className="w-48 max-w-full" gekozen={klant ?? ""} opties={klanten} />}
+      {personen.length > 1 && <WeekKeuze label="Persoon kiezen" className="w-48 max-w-full" gekozen={persoon ?? ""} opties={personen} />}
+      {(week || klant || persoon) && (
+        <Link href={href({})} scroll={false} className={segmentVariants(false, "text-ink-500")}>
+          <X /> Wis filters
         </Link>
       )}
-      <span className="flex-1" />
-      <Link
-        className="font-medium text-ink-600 hover:text-ink-900"
-        href={`/facturatie/cijfers?tab=weken${week ? `&week=${encodeURIComponent(week)}` : ""}${echt ? "&bron=echt" : ""}`}
-      >
-        Weekcijfers →
-      </Link>
-      {week && pad !== "bonnetjes" && <p className="w-full text-xs text-ink-500">De lijst toont hele facturen. Weekcijfers telt alleen het aandeel van deze week.</p>}
-      {rijen.length >= 400 && <p className="w-full text-xs text-ink-500">Alleen de laatste 400 documenten zichtbaar.</p>}
+      {children}
     </div>
   );
 }

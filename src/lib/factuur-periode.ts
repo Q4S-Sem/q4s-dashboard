@@ -87,7 +87,11 @@ export type PeriodePlaatsing = {
   endDate: Date | null;
   /** "YYYY-MM-DD" van de maandag van elke week met een goedgekeurde/gefactureerde urenstaat. */
   goedgekeurd: Set<string>;
+  /** Maandagen van weken die als "niet gewerkt" zijn gemarkeerd: daar komt niets van. */
+  vrij?: Set<string>;
 };
+
+const nietGewerkt = (pl: PeriodePlaatsing, ma: Date) => Boolean(pl.vrij?.has(iso(ma))) && !pl.goedgekeurd.has(iso(ma));
 
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -102,7 +106,7 @@ export function periodeStand(p: FactuurPeriode, plaatsingen: PeriodePlaatsing[])
     const start = maandagVan(pl.startDate).getTime();
     const eind = pl.endDate ? pl.endDate.getTime() : Infinity;
     for (const ma of p.weken) {
-      if (ma.getTime() < start || ma.getTime() > eind) continue; // liep die week niet
+      if (ma.getTime() < start || ma.getTime() > eind || nietGewerkt(pl, ma)) continue; // liep of werkte die week niet
       nodig++;
       if (pl.goedgekeurd.has(iso(ma))) binnen++;
     }
@@ -114,7 +118,7 @@ export function periodeStand(p: FactuurPeriode, plaatsingen: PeriodePlaatsing[])
 export function weekStand(p: FactuurPeriode, plaatsingen: PeriodePlaatsing[]) {
   return p.weken.map((ma) => {
     const lopend = plaatsingen.filter(
-      (pl) => ma.getTime() >= maandagVan(pl.startDate).getTime() && ma.getTime() <= (pl.endDate?.getTime() ?? Infinity),
+      (pl) => ma.getTime() >= maandagVan(pl.startDate).getTime() && ma.getTime() <= (pl.endDate?.getTime() ?? Infinity) && !nietGewerkt(pl, ma),
     );
     return { maandag: iso(ma), binnen: lopend.filter((pl) => pl.goedgekeurd.has(iso(ma))).length, nodig: lopend.length };
   });

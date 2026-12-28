@@ -10,7 +10,7 @@ import { RAILKOP } from "@/components/ui/lijst-shell";
 import { OkIcoon, Vergelijking } from "@/components/ui/vergelijking";
 import { Textarea } from "@/components/ui/field";
 import { DocumentViewer } from "@/components/document-viewer";
-import { getWeekDossier } from "@/lib/facturatie-week";
+import { getWeekDossier, vrijeWeken, weekEntityId } from "@/lib/facturatie-week";
 import { db } from "@/lib/db";
 import { weekSlotVanDatum } from "@/lib/week-koppeling";
 import { afwijkingen, type Afwijking } from "@/lib/afwijking-tekst";
@@ -18,7 +18,7 @@ import { cn, formatCurrency, formatHours } from "@/lib/utils";
 import { StapUpload } from "./StapUpload";
 import { CorrectieFormulier } from "./CorrectieFormulier";
 import { DossierDocument } from "./DossierDocument";
-import { akkoordNaarVerkoopfactuur, naarWachtkamer, uitWachtkamer, verwijderEnOpnieuw } from "./actions";
+import { akkoordNaarVerkoopfactuur, zetNietGewerkt, naarWachtkamer, uitWachtkamer, verwijderEnOpnieuw } from "./actions";
 
 // ---------------------------------------------------------------------------
 // DE WEEKPAGINA van één persoon in één week, in twee fases:
@@ -72,6 +72,9 @@ export default async function DossierPage({
   // het document zelf) bij een ANDERE week horen? Dan staan ze daar — wijs de weg.
   const elders = !documentenBinnen ? await documentenElders(row.consultantId, wk) : [];
 
+  const leeg = !row.timesheetOntvangen && !row.factuurOntvangen;
+  const nietGewerkt = leeg && (await vrijeWeken()).has(weekEntityId(placementId, wk));
+
   const afwijkend = comparison.filter((r) => !r.ok);
   const akkoordSet = new Set(akkoorden);
   const fouten = checks.filter((c) => c.level === "error");
@@ -113,7 +116,7 @@ export default async function DossierPage({
       {/* Sticky kop: wie/welke week, de 2 fases en de vier vaste acties. */}
       <div className="sticky top-12 z-20 border-b border-ink-200 bg-white/95 px-6 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <Link href={`/facturatie?week=${wk}`} className={ICOON_KNOP} aria-label="Terug naar Deze week" title="Terug naar Deze week">
+          <Link href="/facturatie" className={ICOON_KNOP} aria-label="Terug naar Weekverwerker" title="Terug naar Weekverwerker">
             <ArrowLeft />
           </Link>
           <Initiaal naam={row.naam} groot />
@@ -158,6 +161,16 @@ export default async function DossierPage({
               </ConfirmSubmit>
             </div>
 
+            {leeg && (
+              <form action={zetNietGewerkt}>
+                <input type="hidden" name="placementId" value={placementId} />
+                <input type="hidden" name="week" value={wk} />
+                <input type="hidden" name="aan" value={nietGewerkt ? "0" : "1"} />
+                <SubmitButton size="sm" variant="outline" pendingLabel="Opslaan…">
+                  {nietGewerkt ? "Toch gewerkt" : "Niet gewerkt"}
+                </SubmitButton>
+              </form>
+            )}
             {fase === "documenten" && documentenBinnen && (
               <Link href={`/facturatie/${placementId}/${wk}`} className={buttonVariants({ size: "sm" })}>
                 Naar controle <ArrowRight className="h-3.5 w-3.5" />
@@ -249,6 +262,7 @@ export default async function DossierPage({
           )}
           {sp.geblokkeerd && <Melding toon="rood">{sp.geblokkeerd === "1" ? "Deze week kon niet vastgelegd worden." : sp.geblokkeerd}</Melding>}
           {sp.fout === "reset" && <Melding toon="oranje">Er was niets te verwijderen voor deze week.</Melding>}
+          {nietGewerkt && <Melding toon="groen">Deze week staat op niet gewerkt. Er wordt geen timesheet of factuur verwacht.</Melding>}
           {sp.wachtkamer && <Melding toon="oranje">De week staat in de wachtkamer en is van het weekoverzicht verdwenen tot je hem terugzet.</Melding>}
           {row.vastgelegd && (
             <Melding toon={row.gefactureerd ? "violet" : "groen"}>

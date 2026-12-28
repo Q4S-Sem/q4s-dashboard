@@ -26,6 +26,7 @@ import { cn, formatCurrency } from "@/lib/utils";
 import { ymd } from "@/lib/week-nav";
 import { Weekcontrole } from "./Weekcontrole";
 import { WeekStrip } from "./WeekStrip";
+import { Weekverwerker } from "./Weekverwerker";
 import { Actie, BronSchakelaar, TestmodusBalk, bronHref } from "./TestBron";
 import { UploadPaneel } from "./UploadPaneel";
 import { conceptFacturen } from "./concepten";
@@ -43,7 +44,7 @@ import { LijstBetalen, LijstBinnen, LijstControleren, LijstVersturen } from "./D
 // nog steeds alleen lezen (v2: ALLEEN_LEZEN in src/proxy.ts).
 // ---------------------------------------------------------------------------
 
-export const metadata = { title: "Deze week" };
+export const metadata = { title: "Weekverwerker" };
 export const dynamic = "force-dynamic";
 
 type Stap = keyof typeof STAP_LABEL;
@@ -86,30 +87,6 @@ async function echteInleverRijen(rows: WeekRow[], monday: Date): Promise<Inlever
   });
 }
 
-/** Weken terugkijken naar wat nog niet is vastgelegd (opgespaard insturen). */
-const EERDER_WEKEN = 6;
-
-/** Eerdere weken met een plaatsing die nog niet zijn vastgelegd of gefactureerd. */
-async function eerdereOpenWeken(monday: Date, now: Date): Promise<InleverRij[]> {
-  // ponytail: één weekoverzicht per week (6 zware queries); één gerichte query als dit traag wordt.
-  const weken = await Promise.all(
-    Array.from({ length: EERDER_WEKEN }, (_, i) =>
-      getWeekOverview(resolveWeek(null, new Date(monday.getTime() - (i + 1) * 7 * 86_400_000)).key, now),
-    ),
-  );
-  const rijen = await Promise.all(
-    weken.map(async ({ week, rows }) =>
-      (await echteInleverRijen(rows.filter((r) => !r.vastgelegd && !r.gefactureerd), week.monday)).map((r) => ({
-        ...r,
-        key: `${week.key}:${r.key}`,
-        periodeLabel: `week ${week.isoWeek}`,
-        weekKey: week.key,
-      })),
-    ),
-  );
-  return rijen.flat();
-}
-
 export default async function DezeWeekPage({
   searchParams,
 }: {
@@ -117,6 +94,8 @@ export default async function DezeWeekPage({
 }) {
   const sp = await searchParams;
   const echt = echteFacturatie(sp.bron);
+  // Zonder gekozen week of stap: het overzicht van alle personen en weken.
+  if (echt && !sp.week && !sp.stap) return <Weekverwerker sp={sp} nu={new Date()} />;
   const broncontrole = productie(process.env.VERCEL_ENV) && (await currentUser())?.role === "ADMIN";
   const now = new Date();
   // Het sleepvlak staat dicht tot je op Uploaden klikt (en alleen bij echte gegevens).
@@ -166,7 +145,6 @@ export default async function DezeWeekPage({
   }).filter((s): s is typeof s & { key: Stap } => s.key !== "openstaand");
 
   const gekozen: Stap = STAPPEN.includes(sp.stap as Stap) ? (sp.stap as Stap) : (eersteStap(stappen)?.key as Stap) ?? "inleveren";
-  const eerder = echt && gekozen === "inleveren" ? await eerdereOpenWeken(week.monday, now) : [];
   const stand = inleverStand(inleverRijen);
   const sub: Record<Stap, string> = {
     inleveren: stand.verwacht === 0 ? "niemand verwacht" : `van ${stand.verwacht} binnen`,
@@ -185,10 +163,11 @@ export default async function DezeWeekPage({
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Deze week"
-        description={`Week ${week.isoWeek} · ${week.bereik} · Controleer de uren en facturen per plaatsing.`}
+        title={`Week ${week.isoWeek}`}
+        description={`${week.bereik} · Controleer de uren en facturen per plaatsing.`}
         actions={
           <div className="flex flex-wrap items-center gap-2">
+            {echt && <Actie href={bronHref("/facturatie", false, { bron: sp.bron })}>Alle weken</Actie>}
             {broncontrole && <Actie href="/facturatie/broncontrole">Broncontrole 2026</Actie>}
             {/* Klappt het sleepvlak open; het uitlezen zelf doet UploadPaneel. */}
             <Actie
@@ -251,7 +230,7 @@ export default async function DezeWeekPage({
         })}
       </nav>
 
-      {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} eerder={eerder} weekKey={week.key} echt={echt} />}
+      {gekozen === "inleveren" && <LijstBinnen rijen={inleverRijen} weekKey={week.key} echt={echt} />}
       {gekozen === "uitzonderingen" && <LijstControleren rijen={controle} weekKey={week.key} echt={echt} opgepakt={opgepakt} />}
       {gekozen === "versturen" && <LijstVersturen concepten={concepten} standen={standen} weekKey={week.key} echt={echt} />}
       {gekozen === "betalen" && <LijstBetalen regels={betalen.regels} aantal={betalen.aantal} totaal={betalen.totaal} echt={echt} />}

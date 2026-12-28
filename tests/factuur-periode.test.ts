@@ -49,3 +49,10 @@ test("mapje per week: hoeveel personen liepen er en hoeveel zijn er binnen", () 
     { maandag: "2026-10-26", binnen: 0, nodig: 1 },
   ]);
 });
+
+test("een week die niet gewerkt is houdt de maandfactuur niet tegen", () => {
+  const p = periodeVan(d("2026-10-07"), "FOUR_WEEKS"); // 5, 12, 19, 26 okt
+  const pl = { startDate: d("2026-01-01"), endDate: null, goedgekeurd: new Set(["2026-10-05", "2026-10-12", "2026-10-26"]), vrij: new Set(["2026-10-19", "2026-10-05"]) };
+  assert.deepEqual(periodeStand(p, [pl]), { binnen: 3, nodig: 3, compleet: true });
+  assert.equal(weekStand(p, [pl])[2].nodig, 0);
+});

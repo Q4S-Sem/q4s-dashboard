@@ -3,10 +3,11 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { akkoordWeek } from "@/lib/facturatie-akkoord";
+import { akkoordWeek, factureerCompletePeriodes } from "@/lib/facturatie-akkoord";
 import {
   ACCEPT_KEY,
   FACTURATIE_ENTITY,
+  VRIJ_KEY,
   getWeekDossier,
   getWeekOverview,
   resolveWeek,
@@ -363,6 +364,29 @@ export async function verwijderStuk(formData: FormData) {
 // ===========================================================================
 // Akkoord → verkoopfactuur
 // ===========================================================================
+
+/** Vinkje "niet gewerkt" aan of uit; alleen voor een week waarvan nog niets binnen is. */
+export async function zetNietGewerkt(formData: FormData) {
+  const { placementId, weekKey } = sleutels(formData);
+  const dossier = await getWeekDossier(placementId, weekKey);
+  if (!dossier) return;
+  const entityId = weekEntityId(placementId, dossier.week.key);
+  await db.activity.deleteMany({ where: { entityType: FACTURATIE_ENTITY, entityId, sourceKey: VRIJ_KEY } });
+  if (tekst(formData, "aan") === "1") {
+    if (dossier.row.timesheetOntvangen || dossier.row.factuurOntvangen) {
+      redirect(dossierPad(placementId, weekKey, { geblokkeerd: "Er zijn al stukken van deze week, dus hij kan niet op niet gewerkt." }));
+    }
+    const user = await currentUser();
+    await db.activity.create({
+      data: { entityType: FACTURATIE_ENTITY, entityId, kind: "LOG", type: "NOTE", body: "Niet gewerkt", sourceKey: VRIJ_KEY, authorId: user?.id ?? null },
+    });
+    // Was dit de laatste open week van de maand, dan kan de conceptfactuur nu gemaakt worden.
+    const p = await db.placement.findUnique({ where: { id: placementId }, select: { clientId: true } });
+    if (p?.clientId) await factureerCompletePeriodes(p.clientId);
+  }
+  herlaad(placementId, weekKey);
+  redirect("/facturatie");
+}
 
 /**
  * De primaire knop. Legt deze ene week vast: urenstaat bevestigen, zijn factuur

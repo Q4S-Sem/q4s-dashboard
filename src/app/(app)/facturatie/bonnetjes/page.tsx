@@ -1,6 +1,7 @@
 import { echteFacturatie } from "@/lib/livegang";
 import { Werkweek } from "../Werkweek";
 import { werkweken } from "@/lib/weekcijfers";
+import { inWeekFilter, leesWeekFilter } from "@/lib/week-filter";
 import { Upload } from "lucide-react";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { db } from "@/lib/db";
@@ -29,6 +30,9 @@ export default async function BonnetjesPage({
   searchParams: Promise<{
     bron?: string;
     week?: string;
+    tot?: string;
+    klant?: string;
+    persoon?: string;
     opgehaald?: string;
     mails?: string;
     toegewezen?: string;
@@ -59,10 +63,13 @@ export default async function BonnetjesPage({
     detailHref: echt ? `/facturatie/inkoop/declaraties/${b.id}` : null,
   }));
 
+  const filter = leesWeekFilter(sp);
+  const filterRij = (r: BonRegel) => ({ weken: werkweken(r), persoon: r.voorQ4S ? "Q4S zelf" : r.naam });
+
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
       <BonnetjesTable
-        rijen={sp.week ? regels.filter(r => werkweken(r).includes(sp.week!)) : regels}
+        rijen={regels.filter((r) => inWeekFilter(filterRij(r), filter))}
         personen={personen}
         echt={echt}
         acties={
@@ -100,7 +107,9 @@ export default async function BonnetjesPage({
             </Melding>
           )}
           {sp.fout === "toewijzen" && <Melding toon="rood">Kies eerst een persoon (of Q4S zelf) — er is niets gewijzigd.</Melding>}
-          <Werkweek pad="bonnetjes" week={sp.week} echt={echt} rijen={regels} />
+          <Werkweek basis="/facturatie/bonnetjes" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} eenheid="bonnen" nu={new Date()}>
+            {regels.length >= 400 && <p className="w-full text-xs text-ink-500">Alleen de laatste 400 documenten zichtbaar.</p>}
+          </Werkweek>
         </>}
       />
     </div>

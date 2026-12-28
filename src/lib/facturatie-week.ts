@@ -54,6 +54,14 @@ export const ACK_PREFIX = "ack:";
 export const ACCEPT_KEY = "accept";
 /** Wie deze afwijking heeft opgepakt (de naam staat in `body`). */
 export const OPPAK_KEY = "oppak";
+/** Deze persoon heeft deze week niet gewerkt: er komt geen timesheet of factuur. */
+export const VRIJ_KEY = "niet-gewerkt";
+
+/** Alle als "niet gewerkt" gemarkeerde weken, als weekEntityId ("<plaatsing>:2027-W03"). */
+export async function vrijeWeken(): Promise<Set<string>> {
+  const rijen = await db.activity.findMany({ where: { entityType: FACTURATIE_ENTITY, sourceKey: VRIJ_KEY }, select: { entityId: true } });
+  return new Set(rijen.map((r) => r.entityId));
+}
 
 /** De id waaronder een week zijn aantekeningen (akkoord/geaccepteerd) krijgt. */
 export function weekEntityId(placementId: string, weekKey: string): string {
@@ -829,6 +837,7 @@ export async function getWeekOverview(
   const geaccepteerd = new Set(
     notities.filter((n) => n.sourceKey === ACCEPT_KEY).map((n) => n.entityId),
   );
+  const vrij = new Set(notities.filter((n) => n.sourceKey === VRIJ_KEY).map((n) => n.entityId));
 
   const company = { companyName: settings.companyName || "Q4S", aliases: ["Q4S", "Q4Solutions"] };
 
@@ -878,6 +887,8 @@ export async function getWeekOverview(
       alleFacturen,
       geaccepteerd: geaccepteerd.has(weekEntityId(p.id, week.key)),
     });
+    // Niet gewerkt en niets binnen: niet verwachten, dus ook niet herinneren.
+    if (vrij.has(weekEntityId(p.id, week.key)) && !row.timesheetOntvangen && !row.factuurOntvangen) continue;
     rows.push(row);
   }
 

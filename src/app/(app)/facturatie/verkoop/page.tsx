@@ -1,6 +1,7 @@
 import { echteFacturatie } from "@/lib/livegang";
 import { Werkweek } from "../Werkweek";
 import { werkweken } from "@/lib/weekcijfers";
+import { inWeekFilter, leesWeekFilter } from "@/lib/week-filter";
 import { Plus } from "lucide-react";
 import { Select } from "@/components/ui/select";
 import { SubmitButton } from "@/components/ui/submit-button";
@@ -27,7 +28,7 @@ export const dynamic = "force-dynamic";
 export default async function VerkoopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string; week?: string; fout?: string }>;
+  searchParams: Promise<{ bron?: string; week?: string; tot?: string; klant?: string; persoon?: string; fout?: string }>;
 }) {
   const sp = await searchParams;
   const echt = echteFacturatie(sp.bron);
@@ -48,10 +49,13 @@ export default async function VerkoopPage({
     inkoopHref: echt && r.koppel.tegen ? `/facturatie/inkoop/${r.koppel.tegen.id}` : null,
   }));
 
+  const filter = leesWeekFilter(sp);
+  const filterRij = (r: VerkoopRegel) => ({ weken: werkweken(r), klant: r.klantNaam, persoon: r.persoonNaam });
+
   return (
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
       <VerkoopTable
-        rijen={sp.week ? regels.filter(r => werkweken(r).includes(sp.week!)) : regels}
+        rijen={regels.filter((r) => inWeekFilter(filterRij(r), filter))}
         nu={now.toISOString()}
         echt={echt}
         acties={
@@ -89,7 +93,9 @@ export default async function VerkoopPage({
         balk={<>
           {!echt && <TestmodusBalk />}
           {sp.fout === "geen-klant" && <Melding toon="rood">Kies eerst een klant — er is geen factuur aangemaakt.</Melding>}
-          <Werkweek pad="verkoop" week={sp.week} echt={echt} rijen={regels} />
+          <Werkweek basis="/facturatie/verkoop" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} eenheid="facturen" nu={now}>
+            {regels.length >= 400 && <p className="w-full text-xs text-ink-500">Alleen de laatste 400 documenten zichtbaar.</p>}
+          </Werkweek>
         </>}
       />
     </div>
