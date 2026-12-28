@@ -1,4 +1,5 @@
 import type { Contract } from "@prisma/client";
+import { Q4S_ADRES, Q4S_ADRES_REGEL } from "./bedrijfsadres";
 import type { CompanySettings } from "./settings";
 
 /**
@@ -92,7 +93,7 @@ export function zonderOudeStandaard(v: string | null | undefined): string {
 export function contractFooterLine(settings: CompanySettings): string {
   const companyName = settings.companyName || "Q4S B.V.";
   return [
-    `${companyName}, ${settings.address || "Driemanssteeweg 412"}, ${settings.postalCode || "3084 CB"} ${settings.city || "Rotterdam"}, the Netherlands`,
+    `${companyName}, ${settings.address || Q4S_ADRES.address}, ${settings.postalCode || Q4S_ADRES.postalCode} ${settings.city || Q4S_ADRES.city}, the Netherlands`,
     settings.website || "www.q4s.nl",
     settings.email || "info@q4s.nl",
     settings.phone ? `Tel: ${settings.phone}` : "Tel: +31 (0) 85 782 6818",
@@ -106,7 +107,7 @@ export function buildContractDoc(contract: Contract, settings: CompanySettings):
   const companyName = settings.companyName || "Q4S B.V.";
   const clientAddress = [settings.address, [settings.postalCode, settings.city].filter(Boolean).join(" ")]
     .filter(Boolean)
-    .join(", ") || "Driemanssteeweg 412, 3084 CB Rotterdam";
+    .join(", ") || Q4S_ADRES_REGEL;
 
   const footerLine = contractFooterLine(settings);
 

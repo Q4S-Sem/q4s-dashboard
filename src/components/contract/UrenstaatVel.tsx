@@ -1,4 +1,5 @@
 import { ovCss, type Taal } from "./ContractVel";
+import { Q4S_ADRES } from "@/lib/bedrijfsadres";
 import { getISOWeek } from "@/lib/utils";
 
 /**
@@ -107,8 +108,8 @@ export function UrenstaatVel({
           )}
           <div className="ts-co">
             <b>Q4S B.V.</b>
-            <span>Driemanssteeweg 412</span>
-            <span>3084 CB Rotterdam</span>
+            <span>{Q4S_ADRES.address}</span>
+            <span>{Q4S_ADRES.postalCode} {Q4S_ADRES.city}</span>
             <span>www.q4s.nl</span>
             <span>FO-Q4S-18</span>
           </div>
@@ -253,7 +254,7 @@ export function UrenstaatVel({
         </div>
         <p className="ts-note">{t.note}</p>
         <div className="ts-footer">
-          <p>Q4S B.V., Driemanssteeweg 412, 3084 CB, Rotterdam, the Netherlands, www.q4s.nl, email: info@q4s.nl</p>
+          <p>Q4S B.V., {Q4S_ADRES.address}, {Q4S_ADRES.postalCode}, {Q4S_ADRES.city}, the Netherlands, www.q4s.nl, email: info@q4s.nl</p>
           <p>Tel: +31 (0) 85 782 6818, KvK:69073287, Btw: NL857718137B01, IBAN: NL96INGB0007873625</p>
         </div>
       </article>

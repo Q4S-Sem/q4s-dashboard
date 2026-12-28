@@ -11,6 +11,7 @@ import {
   renderSignatureHtml,
   renderSignatureText,
 } from "@/lib/email-signature";
+import { metAdres } from "@/lib/bedrijfsadres";
 import { CopySignatureButton } from "./CopySignatureButton";
 
 export const metadata = { title: "E-mailhandtekening" };
@@ -54,7 +55,7 @@ export default async function HandtekeningPage() {
     email: account?.email || "",
   };
 
-  const sig = signatureFromSettings(settings ?? {}, logo, signer);
+  const sig = signatureFromSettings(settings ? metAdres(settings) : {}, logo, signer);
   // Standaard staan de Q4S-keurmerken (DNV/VCU/SNA) al ingebed. Heeft het bedrijf
   // eigen badge-URL's ingevuld, dan winnen die; anders tonen we de ingebedde set.
   const customBadges = sig.badges;

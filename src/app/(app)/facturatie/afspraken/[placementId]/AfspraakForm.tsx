@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import Link from "next/link";
-import { AlertTriangle, Check, CheckCircle2 } from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, ChevronDown } from "lucide-react";
 import { Button, SEGMENT_GROEP, segmentVariants } from "@/components/ui/button";
 import { DateInput } from "@/components/ui/date-input";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
@@ -18,6 +18,9 @@ import type { AfspraakDossier } from "../data";
 const VINK = "mt-0.5 h-4 w-4 shrink-0 rounded border-ink-300 accent-brand-600";
 const RIJ = "grid gap-x-4 gap-y-2 border-b border-ink-100 px-4 py-3 last:border-b-0 md:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)_minmax(0,1fr)_5.5rem] md:items-center";
 
+/** Velden in het ingeklapte blok Persoonsgegevens; mist er een, dan staat het open. */
+const PERSOON_VELDEN = ["bill_phone", "bill_email", "bill_address", "bill_postalCode", "bill_dateOfBirth", "bill_nationality", "bill_bsn"];
+
 /** Waar je heen springt als je op een ontbrekend gegeven klikt. */
 const PLEK: Record<string, string> = {
   Klant: "clientId", Inkooptarief: "inkoop", Verkooptarief: "verkoop", "Verkoop lager dan inkoop": "verkoop",
@@ -27,7 +30,25 @@ const PLEK: Record<string, string> = {
   Bedrijfsnaam: "bill_companyName", "KvK-nummer": "bill_kvkNumber", "BTW-nummer": "bill_vatNumber", BSN: "bill_bsn",
 };
 
-function Blok({ titel, uitleg, children }: { titel: string; uitleg?: string; children: React.ReactNode }) {
+function Blok({ titel, uitleg, inklap, children }: {
+  titel: string; uitleg?: string;
+  /** Minder belangrijk voor de factuur: dicht te klappen, met de beginstand erbij. */
+  inklap?: "open" | "dicht"; children: React.ReactNode;
+}) {
+  if (inklap) {
+    return (
+      <details open={inklap === "open"} className="group rounded-lg border border-ink-200 bg-white">
+        <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-semibold text-ink-900">{titel}</span>
+            {uitleg && <span className="mt-0.5 block text-[13px] text-ink-500">{uitleg}</span>}
+          </span>
+          <ChevronDown className="h-4 w-4 shrink-0 text-ink-500 transition-transform group-open:rotate-180" />
+        </summary>
+        <div className="border-t border-ink-100">{children}</div>
+      </details>
+    );
+  }
   return (
     <section className="rounded-lg border border-ink-200 bg-white">
       <div className="border-b border-ink-100 px-4 py-3">
@@ -76,6 +97,9 @@ const Marge = ({ koop, verkoop, toon }: { koop: number; verkoop: number; toon: b
   );
 };
 
+/** Eén punt uit "Dit moet kloppen". Klikken springt naar het veld. */
+type Punt = { label: string; waarde: string; sub?: string; veld: string; stand?: "mist" | "let op" };
+
 const GEWONE_WEEK = [8, 8, 8, 8, 8, 0, 0].map(String);
 const DRUKKE_WEEK = [11, 11, 10, 10, 8, 6, 0].map(String);
 const DAGEN = ["ma", "di", "wo", "do", "vr", "za", "zo"];
@@ -88,6 +112,13 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
   const [uren, setUren] = React.useState(GEWONE_WEEK);
   const [los, setLos] = React.useState("2");
   const [km, setKm] = React.useState("100");
+
+  // Wat er nu in de gewone velden staat, zodat het overzicht bovenaan direct meeloopt.
+  const [nu, setNu] = React.useState<Record<string, FormDataEntryValue>>(() => ({
+    ...d.velden,
+    ...Object.fromEntries(Object.entries(d.vinkjes).filter(([, aan]) => aan).map(([k]) => [k, "on"])),
+  }));
+  const tekst = (k: string) => String(nu[k] ?? "").trim();
 
   const zzp = soort === "ZZP";
   const inDienst = soort === "LOONDIENST";
@@ -136,10 +167,11 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
       )}
     </Field>
   );
-  const vink = (naam: string, label: string, sub: string) => <Vinkje name={naam} defaultChecked={d.vinkjes[naam]} label={label} sub={sub} />;
+  const vink = (naam: string, label: string, sub: string) => <Vinkje id={naam} name={naam} defaultChecked={d.vinkjes[naam]} label={label} sub={sub} />;
 
   const toeslagRij = (k: SurchargeKind, titel: string, uitleg: string) => {
     const t = g.toeslagen[k];
+    if (!t.aan) return null;
     const kant = (zijde: "buy" | "sell") => {
       const x = t[zijde];
       const basis = zijde === "buy" ? g.inkoop : g.verkoop;
@@ -161,24 +193,18 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
         </div>
       );
     };
-    const dubbel = t.aan && ((!inDienst && isDubbel(g.inkoop, t.buy)) || isDubbel(g.verkoop, t.sell));
+    const dubbel = (!inDienst && isDubbel(g.inkoop, t.buy)) || isDubbel(g.verkoop, t.sell);
     const hersteld = { buy: maakVol(g.inkoop, t.buy), sell: maakVol(g.verkoop, t.sell) };
     return (
-      <div key={k} id={`toeslag-${k}`} tabIndex={-1} className={cn(RIJ, !t.aan && "bg-ink-50/60")}>
+      <div key={k} id={`toeslag-${k}`} tabIndex={-1} className={RIJ}>
         <Vinkje checked={t.aan} onChange={(e) => zetToeslag(k, { aan: e.target.checked })} label={titel} sub={uitleg} />
-        {t.aan ? (
-          <>
-            {inDienst ? <span className="text-[13px] text-ink-500">via zijn loon</span> : kant("buy")}
-            {kant("sell")}
-            <Marge koop={volTarief(g.inkoop, t.buy)} verkoop={volTarief(g.verkoop, t.sell)} toon={!inDienst} />
-          </>
-        ) : (
-          <span className="hidden text-[13px] text-ink-400 md:col-span-3 md:block">niet afgesproken</span>
-        )}
+        {inDienst ? <span className="text-[13px] text-ink-500">via zijn loon</span> : kant("buy")}
+        {kant("sell")}
+        <Marge koop={volTarief(g.inkoop, t.buy)} verkoop={volTarief(g.verkoop, t.sell)} toon={!inDienst} />
         {dubbel && (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800 md:col-span-4">
             <span>
-              Nu komt er {formatCurrency(volTarief(g.verkoop, t.sell))} per {per} op de factuur: het tarief is opgeteld bij het gewone tarief.
+              Nu {isDubbel(g.verkoop, t.sell) ? `betaalt de klant ${formatCurrency(volTarief(g.verkoop, t.sell))}` : `betalen wij ${formatCurrency(volTarief(g.inkoop, t.buy))}`} per {per}: het tarief is opgeteld bij het gewone tarief.
             </span>
             <Button type="button" size="sm" variant="outline" onClick={() => zetToeslag(k, hersteld)}>
               Maak er {inDienst ? "" : `${formatCurrency(volTarief(g.inkoop, hersteld.buy))} inkoop en `}{formatCurrency(volTarief(g.verkoop, hersteld.sell))} verkoop van
@@ -191,32 +217,58 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
 
   const bedragRij = (k: "overuren" | "km", titel: string, uitleg: string, achter: string) => {
     const x: BedragInvoer = g[k];
+    if (!x.aan) return null;
     return (
-      <div className={cn(RIJ, !x.aan && "bg-ink-50/60")}>
+      <div className={RIJ}>
         <Vinkje checked={x.aan} onChange={(e) => zet({ [k]: { ...x, aan: e.target.checked } })} label={titel} sub={uitleg} />
-        {x.aan ? (
-          <>
-            {inDienst ? (
-              <span className="text-[13px] text-ink-500">via zijn loon</span>
-            ) : (
-              <div><Kant>Wij betalen</Kant><Getal className="w-32" waarde={x.buy} zet={(buy) => zet({ [k]: { ...x, buy } })} label={`${titel}, wij betalen`} achter={achter} /></div>
-            )}
-            <div><Kant>Klant betaalt</Kant><Getal className="w-32" waarde={x.sell} zet={(sell) => zet({ [k]: { ...x, sell } })} label={`${titel}, klant betaalt`} achter={achter} /></div>
-            <Marge koop={getal(x.buy)} verkoop={getal(x.sell)} toon={!inDienst} />
-          </>
+        {inDienst ? (
+          <span className="text-[13px] text-ink-500">via zijn loon</span>
         ) : (
-          <span className="hidden text-[13px] text-ink-400 md:col-span-3 md:block">niet afgesproken</span>
+          <div><Kant>Wij betalen</Kant><Getal className="w-32" waarde={x.buy} zet={(buy) => zet({ [k]: { ...x, buy } })} label={`${titel}, wij betalen`} achter={achter} /></div>
         )}
+        <div><Kant>Klant betaalt</Kant><Getal className="w-32" waarde={x.sell} zet={(sell) => zet({ [k]: { ...x, sell } })} label={`${titel}, klant betaalt`} achter={achter} /></div>
+        <Marge koop={getal(x.buy)} verkoop={getal(x.sell)} toon={!inDienst} />
       </div>
     );
   };
 
-  const spring = (naam: string) => {
-    const el = document.getElementById(PLEK[naam] ?? "");
+  // Wat (nog) niet is afgesproken, om alsnog aan te vinken.
+  const over: { naam: string; aan: () => void }[] = [
+    ...(g.allIn ? [] : TOESLAG_SOORTEN)
+      .filter((k) => !g.toeslagen[k].aan && (g.eenheid === "HOUR" || (k !== "weekday" && k !== "weekday2")))
+      .map((k) => ({ naam: TOESLAG_NAAM[k], aan: () => zetToeslag(k, { aan: true }) })),
+    ...(g.allIn || g.overuren.aan ? [] : [{ naam: "Losse overuren", aan: () => zet({ overuren: { ...g.overuren, aan: true } }) }]),
+    ...(g.km.aan ? [] : [{ naam: "Kilometers", aan: () => zet({ km: { ...g.km, aan: true } }) }]),
+  ];
+
+  const spring = (id: string) => {
+    const el = document.getElementById(id);
+    const dicht = el?.closest("details");
+    if (dicht) dicht.open = true;
     el?.scrollIntoView({ block: "center", behavior: "smooth" });
     el?.focus({ preventScroll: true });
   };
   const { blokkeert, letOp } = d.stand;
+  const persoonMist = [...blokkeert, ...letOp].some((x) => PERSOON_VELDEN.includes(PLEK[x]));
+
+  const [koop, verkoop] = [getal(g.inkoop), getal(g.verkoop)];
+  const mail = tekst("invoiceEmail") || klant?.mail || "";
+  const punten: Punt[] = [
+    { label: "Klant", waarde: klant?.naam ?? "Nog kiezen", sub: klant ? `factuur ${klant.ritme.toLowerCase()}` : undefined, veld: "clientId", stand: klant ? undefined : "mist" },
+    inDienst
+      ? { label: "Wij betalen", waarde: "Loon", sub: "stuurt geen factuur", veld: "employmentType" }
+      : { label: "Wij betalen", waarde: koop > 0 ? formatCurrency(koop) : "Nog invullen", sub: `per ${per}, zonder btw`, veld: "inkoop", stand: koop > 0 ? undefined : "mist" },
+    { label: "Klant betaalt", waarde: verkoop > 0 ? formatCurrency(verkoop) : "Nog invullen", sub: `per ${per}, zonder btw`, veld: "verkoop", stand: verkoop > 0 ? undefined : "mist" },
+    { label: "Marge", waarde: koop > 0 && verkoop > 0 ? formatCurrency(round2(verkoop - koop)) : "–", sub: `per ${per}`, veld: "verkoop", stand: koop > 0 && verkoop > 0 && verkoop < koop ? "let op" : undefined },
+    { label: "Onze factuur gaat naar", waarde: mail || "Geen e-mailadres", sub: nu.salesVatReverseCharge ? "0%, btw verlegd" : "21% btw", veld: "invoiceEmail", stand: mail ? undefined : "let op" },
+    { label: "Nummer op onze factuur", waarde: tekst("poNumber") || "Geen PO-nummer", sub: "PO of referentie", veld: "poNumber" },
+  ];
+  if (zzp) {
+    punten.push(
+      { label: "Wij betalen op", waarde: tekst("bill_iban") || "Geen IBAN", sub: `binnen ${tekst("paymentTermDays") || "30"} dagen`, veld: "bill_iban", stand: tekst("bill_iban") ? undefined : "let op" },
+      { label: "Btw op zijn factuur", waarde: nu.vatReverseCharge ? "0%, btw verlegd" : "21% btw", sub: tekst("bill_vatNumber") || "geen btw-nummer", veld: "vatReverseCharge", stand: tekst("bill_vatNumber") ? undefined : "mist" },
+    );
+  }
 
   return (
     <form
@@ -226,6 +278,14 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
         const data = new FormData(e.currentTarget);
         React.startTransition(() => opslaan(data));
       }}
+      onChange={(e) => setNu(Object.fromEntries(new FormData(e.currentTarget)))}
+      // Een fout in een dichtgeklapt blok moet te zien zijn, anders lijkt Opslaan niets te doen.
+      onInvalidCapture={(e) => {
+        const dicht = (e.target as HTMLElement).closest("details");
+        if (dicht) dicht.open = true;
+      }}
+      // Altijd de opgeslagen gegevens tonen, nooit een oud concept uit deze browser.
+      data-no-persist
       className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_340px]"
     >
       <input type="hidden" name="vanaf" value="afspraken" />
@@ -236,15 +296,27 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
       {Object.entries(config).map(([k, v]) => (v === false ? null : <input key={k} type="hidden" name={k} value={v === null ? "" : String(v)} />))}
 
       <div className="min-w-0 space-y-4">
-        <div className={cn("flex flex-wrap items-center gap-2 rounded-lg border px-4 py-3 text-[13px]", blokkeert.length ? "border-red-200 bg-red-50 text-red-800" : letOp.length ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
-          {blokkeert.length || letOp.length ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
-          <strong className="font-semibold">
-            {blokkeert.length ? "Kan nog niet gefactureerd worden. Vul in:" : letOp.length ? "Factureren kan. Kijk nog naar:" : "Alles is ingevuld, deze persoon kan gefactureerd worden."}
-          </strong>
-          {[...blokkeert, ...letOp].map((x) => (
-            <button key={x} type="button" onClick={() => spring(x)} className="font-medium underline underline-offset-2">{x}</button>
-          ))}
-        </div>
+        <section className="overflow-hidden rounded-lg border border-ink-200 bg-white">
+          <div className={cn("flex flex-wrap items-center gap-x-2 gap-y-1 border-b px-4 py-3 text-[13px]", blokkeert.length ? "border-red-200 bg-red-50 text-red-800" : letOp.length ? "border-amber-200 bg-amber-50 text-amber-900" : "border-emerald-200 bg-emerald-50 text-emerald-800")}>
+            {blokkeert.length || letOp.length ? <AlertTriangle className="h-4 w-4 shrink-0" /> : <CheckCircle2 className="h-4 w-4 shrink-0" />}
+            <strong className="font-semibold">
+              {blokkeert.length ? "Kan nog niet op de factuur. Eerst oplossen:" : letOp.length ? "Factureren kan. Nog aanvullen:" : "Compleet, deze persoon kan gefactureerd worden."}
+            </strong>
+            {[...blokkeert, ...letOp].map((x) => (
+              <button key={x} type="button" onClick={() => spring(PLEK[x] ?? "")} className="font-medium underline underline-offset-2">{x}</button>
+            ))}
+          </div>
+          <h2 className="px-4 pt-3 text-[15px] font-semibold text-ink-900">Dit moet kloppen voor de factuur</h2>
+          <div className="grid gap-px p-2 sm:grid-cols-2 lg:grid-cols-4">
+            {punten.map((p) => (
+              <button key={p.label} type="button" onClick={() => spring(p.veld)} className="min-w-0 rounded-md px-2 py-2 text-left hover:bg-ink-50 focus-visible:ring-2 focus-visible:ring-brand-200 focus-visible:outline-none">
+                <span className="block text-[12.5px] text-ink-500">{p.label}</span>
+                <span className={cn("block truncate text-[15px] font-bold tabular-nums", p.stand === "mist" ? "text-red-700" : p.stand ? "text-amber-700" : "text-ink-900")} title={p.waarde}>{p.waarde}</span>
+                {p.sub && <span className="block truncate text-[12.5px] text-ink-500">{p.sub}</span>}
+              </button>
+            ))}
+          </div>
+        </section>
 
         <Blok titel="Wie en waar">
           <div className="grid gap-4 p-4 sm:grid-cols-2">
@@ -265,7 +337,7 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
           </div>
         </Blok>
 
-        <Blok titel="Tarieven" uitleg="Vink aan wat is afgesproken. Vul een percentage in, of kies € en vul het volledige tarief van zo'n uur in. Alles zonder btw.">
+        <Blok titel="Tarieven" uitleg="Zonder btw. Bij een toeslag vul je een percentage in, of kies je € en vul je het volledige tarief in.">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-ink-100 px-4 py-3">
             <div className={SEGMENT_GROEP}>
               {([["HOUR", "Per uur"], ["DAY", "Per dag"]] as const).map(([v, l]) => (
@@ -315,6 +387,18 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
             </>
           )}
           {bedragRij("km", "Kilometers", "Per gereden kilometer", "€/km")}
+          {over.length > 0 && (
+            <div className="bg-ink-50 px-4 py-3 text-[13px]">
+              <p className="text-ink-500">Niet afgesproken. Vink aan wat toch geldt:</p>
+              <div className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+                {over.map((o) => (
+                  <label key={o.naam} className="flex cursor-pointer items-center gap-2 text-ink-900">
+                    <input type="checkbox" checked={false} onChange={o.aan} className="h-4 w-4 rounded border-ink-300 accent-brand-600" /> {o.naam}
+                  </label>
+                ))}
+              </div>
+            </div>
+          )}
         </Blok>
 
         <Blok titel="Onze factuur aan de klant" uitleg="Leeg betekent: de gegevens van de klant zelf.">
@@ -347,7 +431,7 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
           </Blok>
         )}
 
-        <Blok titel="Controle van zijn weken">
+        <Blok titel="Uitzonderingen bij de controle" uitleg="Alleen nodig als het bij deze persoon anders gaat." inklap={d.vinkjes.hoursViaPortal || d.vinkjes.alwaysReview || d.vinkjes.noReminder || d.velden.maxPaidHoursPerDay ? "open" : "dicht"}>
           <div className="grid gap-4 p-4 sm:grid-cols-2">
             {vink("hoursViaPortal", "Uren komen uit het klantportaal", "Dan is er geen handtekening op de timesheet nodig")}
             {vink("alwaysReview", "Altijd zelf controleren", "Gaat niet mee met alle groene weken tegelijk verwerken")}
@@ -356,7 +440,7 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
           </div>
         </Blok>
 
-        <Blok titel="Persoonsgegevens">
+        <Blok titel="Persoonsgegevens" uitleg="Voor contracten en herinneringen, staat niet op de factuur." inklap={persoonMist ? "open" : "dicht"}>
           <div className="grid gap-4 p-4 sm:grid-cols-2">
             {veld("bill_phone", "Telefoon")}
             {veld("bill_email", "E-mail", { type: "email", hint: "Hier gaan herinneringen naartoe." })}

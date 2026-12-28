@@ -28,7 +28,7 @@ export const dynamic = "force-dynamic";
 export default async function VerkoopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string; week?: string; tot?: string; klant?: string; persoon?: string; fout?: string }>;
+  searchParams: Promise<{ bron?: string; tab?: string; week?: string; tot?: string; klant?: string; persoon?: string; fout?: string }>;
 }) {
   const sp = await searchParams;
   const echt = echteFacturatie(sp.bron);
@@ -58,6 +58,7 @@ export default async function VerkoopPage({
         rijen={regels.filter((r) => inWeekFilter(filterRij(r), filter))}
         nu={now.toISOString()}
         echt={echt}
+        begin={sp.tab}
         acties={
           <>
             {echt && klanten.length > 0 ? (
@@ -67,7 +68,7 @@ export default async function VerkoopPage({
               <form action={maakHandmatigeFactuur} className="flex items-center gap-1.5">
                 <Select name="clientId" aria-label="Voor welke klant?" className="w-52">
                   <option value="" disabled>
-                    — kies een klant —
+                    Losse factuur voor…
                   </option>
                   {klanten.map((k) => (
                     <option key={k.id} value={k.id}>
@@ -75,8 +76,8 @@ export default async function VerkoopPage({
                     </option>
                   ))}
                 </Select>
-                <SubmitButton size="sm" pendingLabel="Aanmaken…">
-                  <Plus className="h-3.5 w-3.5" /> Handmatige factuur
+                <SubmitButton size="sm" variant="outline" pendingLabel="Aanmaken…">
+                  <Plus className="h-3.5 w-3.5" /> Maken
                 </SubmitButton>
               </form>
             ) : (

@@ -10,7 +10,7 @@
  * bestaande rijen in bakjes.
  */
 
-import { urenWijkenAf, type TimesheetFactuurInvoer, type TimesheetKoppeling } from "./inkoop-timesheet";
+import type { TimesheetFactuurInvoer, TimesheetKoppeling } from "./inkoop-timesheet";
 import type { Toon } from "./lijst";
 
 // ===========================================================================
@@ -241,9 +241,6 @@ export function betaalPlanning<T extends InkoopRij & { amount: number; issueDate
 // lijst en de bulkacties op de server nooit iets anders zeggen.
 // ===========================================================================
 
-/** Binnen zoveel dagen vervalt = "nu betalen" (de weergave Te betalen). */
-export const BETAAL_VENSTER_DAGEN = 7;
-
 // --- Inkoop (de facturen die freelancers ons sturen) -----------------------
 
 /** Eén regel op /facturatie/inkoop. Voldoet aan `KoppelRij` (factuur-koppel.ts). */
@@ -288,13 +285,12 @@ export type InkoopLijstRij = InkoopRij & {
 };
 
 export const INKOOP_WEERGAVEN = [
-  { id: "alle", label: "Alle" },
+  { id: "open", label: "Te doen" },
   { id: "controleren", label: "Te controleren" },
   { id: "afwijking", label: "Afwijking" },
-  { id: "urenafwijking", label: "Uren wijken af" },
-  { id: "goedgekeurd", label: "Goedgekeurd" },
   { id: "tebetalen", label: "Te betalen" },
   { id: "betaald", label: "Betaald" },
+  { id: "alle", label: "Alle" },
 ] as const;
 export type InkoopWeergave = (typeof INKOOP_WEERGAVEN)[number]["id"];
 
@@ -304,24 +300,18 @@ export function inkoopFactuurKant(r: InkoopLijstRij): TimesheetFactuurInvoer {
   return { urenFactuur: r.urenFactuur, kmFactuur: r.kmFactuur, exclBtw: r.exclBtw };
 }
 
-/**
- * Hoort deze factuur bij deze weergave? "Te betalen" is bewust een DOORSNEDE van
- * "Goedgekeurd": het is dezelfde factuur, maar alleen als hij binnen
- * `BETAAL_VENSTER_DAGEN` vervalt (of al te laat is). Zo zie je onder Goedgekeurd
- * alles wat de controle door is, en onder Te betalen alleen wat nú moet.
- *
- * "Uren wijken af" staat los van de bakjes: het gaat over de urenstaten, niet
- * over de status — ook een al goedgekeurde factuur kan er in staan.
- */
-export function inInkoopWeergave(r: InkoopLijstRij, w: InkoopWeergave, now: Date): boolean {
+/** Hoort deze factuur bij deze weergave? Elke factuur zit in precies één bakje. */
+export function inInkoopWeergave(r: InkoopRij, w: InkoopWeergave): boolean {
   if (w === "alle") return true;
-  if (w === "urenafwijking") return urenWijkenAf(r.timesheets, inkoopFactuurKant(r));
   const bucket = inkoopBucket(r);
-  if (w === "controleren" || w === "afwijking" || w === "betaald") return bucket === w;
-  if (w === "goedgekeurd") return bucket === "tebetalen";
-  // tebetalen: goedgekeurd én de vervaldatum is binnen; zonder datum nooit.
-  if (bucket !== "tebetalen" || !r.vervalt) return false;
-  return r.vervalt.getTime() - now.getTime() <= BETAAL_VENSTER_DAGEN * DAG;
+  return w === "open" ? bucket !== "betaald" : bucket === w;
+}
+
+/** Eerst wat het eerst betaald moet worden, daarna het betaalde met het nieuwste
+ *  bovenaan. Zonder vervaldatum achteraan bij het openstaande. */
+export function betaalVolgorde(r: InkoopRij & { vervalt: Date | null; datum: Date | null }): number {
+  if (inkoopBucket(r) === "betaald") return Number.MAX_SAFE_INTEGER - (r.datum?.getTime() ?? 0);
+  return r.vervalt?.getTime() ?? Number.MAX_SAFE_INTEGER / 2;
 }
 
 /** De statuspil van een inkoopregel: wat er met deze factuur aan de hand is. */
@@ -361,16 +351,17 @@ export type VerkoopLijstRij = VerkoopRij & {
 };
 
 export const VERKOOP_WEERGAVEN = [
-  { id: "alle", label: "Alle", tab: "alles" },
-  { id: "concept", label: "Concept", tab: "concept" },
-  { id: "versturen", label: "Te versturen", tab: "klaar" },
-  { id: "verzonden", label: "Verzonden", tab: "verzonden" },
-  { id: "telaat", label: "Te laat", tab: "telaat" },
-  { id: "betaald", label: "Betaald", tab: "betaald" },
+  { id: "open", label: "Te doen" },
+  { id: "concept", label: "Concept" },
+  { id: "versturen", label: "Te versturen" },
+  { id: "verzonden", label: "Verzonden" },
+  { id: "telaat", label: "Te laat" },
+  { id: "betaald", label: "Betaald" },
+  { id: "alle", label: "Alle" },
 ] as const;
 export type VerkoopWeergave = (typeof VERKOOP_WEERGAVEN)[number]["id"];
 
-const VERKOOP_TAB_VAN: Record<VerkoopWeergave, VerkoopTab> = {
+const VERKOOP_TAB_VAN: Record<Exclude<VerkoopWeergave, "open">, VerkoopTab> = {
   alle: "alles",
   concept: "concept",
   versturen: "klaar",
@@ -379,8 +370,9 @@ const VERKOOP_TAB_VAN: Record<VerkoopWeergave, VerkoopTab> = {
   betaald: "betaald",
 };
 
-/** Zelfde doorsnede-regel als de oude tabbladen: Te laat zit óók in Verzonden. */
+/** Te doen = nog de deur uit, of te laat betaald. Te laat zit óók in Verzonden. */
 export function inVerkoopWeergave(r: VerkoopRij, w: VerkoopWeergave, now: Date): boolean {
+  if (w === "open") return r.status === "DRAFT" || r.status === "READY" || isVerkoopTeLaat(r, now);
   return hoortBijVerkoopTab(r, VERKOOP_TAB_VAN[w], now);
 }
 
@@ -425,11 +417,12 @@ export type BonLijstRij = {
 };
 
 export const BON_WEERGAVEN = [
-  { id: "alle", label: "Alle" },
-  { id: "nieuw", label: "Nieuw" },
-  { id: "toewijzen", label: "Toe te wijzen" },
-  { id: "doorbelasten", label: "Doorbelasten" },
+  { id: "open", label: "Te doen" },
+  { id: "toewijzen", label: "Persoon kiezen" },
+  { id: "nieuw", label: "Te beoordelen" },
+  { id: "doorbelasten", label: "Naar de klant" },
   { id: "verwerkt", label: "Verwerkt" },
+  { id: "alle", label: "Alle" },
 ] as const;
 export type BonWeergave = (typeof BON_WEERGAVEN)[number]["id"];
 
@@ -439,12 +432,13 @@ function bonVerwerkt(r: BonLijstRij): boolean {
 }
 
 /**
- * De weergaven van de bonnetjes. "Toe te wijzen" en "Doorbelasten" zijn werk-
+ * De weergaven van de bonnetjes. "Persoon kiezen" en "Naar de klant" zijn werk-
  * lijstjes en overlappen dus bewust met "Nieuw" — een nieuwe bon zonder persoon
  * staat in allebei, want hij moet beide dingen nog krijgen.
  */
 export function inBonWeergave(r: BonLijstRij, w: BonWeergave): boolean {
   if (w === "alle") return true;
+  if (w === "open") return !bonVerwerkt(r);
   if (w === "nieuw") return r.status === "NEW";
   if (w === "toewijzen") return !r.voorQ4S && r.naam === null && !bonVerwerkt(r);
   if (w === "doorbelasten") return r.doorbelasten && !r.doorbelast;
@@ -452,7 +446,7 @@ export function inBonWeergave(r: BonLijstRij, w: BonWeergave): boolean {
 }
 
 /** De statuspil van een bonnetje. */
-export function bonStatus(r: BonLijstRij): { label: string; toon: Toon } {
+export function bonStatus(r: Pick<BonLijstRij, "status" | "doorbelast" | "voorQ4S" | "naam">): { label: string; toon: Toon } {
   if (r.status === "REJECTED") return { label: "Afgekeurd", toon: "rood" };
   if (r.status === "PAID") return { label: "Uitbetaald", toon: "groen" };
   if (r.doorbelast) return { label: "Doorbelast", toon: "groen" };

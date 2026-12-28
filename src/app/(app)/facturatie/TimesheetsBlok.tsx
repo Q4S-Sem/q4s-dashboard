@@ -2,14 +2,13 @@ import Link from "next/link";
 import { ArrowUpRight, Link2 } from "lucide-react";
 import { Pil, SECTIE_TABEL, SECTIE_TD, SECTIE_TH } from "@/components/ui/lijst";
 import { Leeg, RAILKOP } from "@/components/ui/lijst-shell";
-import { OkIcoon, Vergelijking } from "@/components/ui/vergelijking";
+import { OkIcoon } from "@/components/ui/vergelijking";
 import {
   dektLabel,
   KOPPEL_BRON_LABEL,
   timesheetAfwijkingen,
   timesheetSamenvatting,
   timesheetStatusPil,
-  timesheetVergelijking,
   weekLabel,
   type TimesheetFactuurInvoer,
   type TimesheetKoppeling,
@@ -44,19 +43,18 @@ export function TimesheetsBlok({
   aanpasbaar?: boolean;
 }) {
   const stand = timesheetSamenvatting(koppeling);
-  const vergelijking = timesheetVergelijking(koppeling, factuur);
   // Het dossier van de eerste week die een doorklik heeft; null = Testmodus of
   // (nog) geen week gevonden om de koppeling in bij te stellen.
   const eersteDossier = koppeling.weken.find((w) => w.href)?.href ?? null;
-  // De verschillen in getallen staan al in de tabel eronder (✓/✗ met beide
-  // waarden); deze lijst vertelt in mensentaal wat die tabel NIET zegt — een
+  // De verschillen in getallen staan al in de vergelijking bovenaan het paneel;
+  // deze lijst vertelt in mensentaal wat die NIET zegt — een
   // week zonder urenstaat, of een week die al op een eigen inkoopfactuur staat.
   const meldingen = timesheetAfwijkingen(koppeling, factuur).filter((a) => !a.id.startsWith("vergelijking-"));
 
   return (
     <div>
       <p className={RAILKOP}>
-        Gekoppelde timesheets <Pil toon={stand.toon}>{stand.tekst}</Pil>
+        Timesheets <Pil toon={stand.toon}>{stand.tekst}</Pil>
       </p>
 
       {koppeling.nodig === 0 ? (
@@ -134,12 +132,6 @@ export function TimesheetsBlok({
               )}
             </span>
           </p>
-
-          {vergelijking.length > 0 && (
-            <div className="mt-2">
-              <Vergelijking rijen={vergelijking} />
-            </div>
-          )}
 
           {meldingen.length > 0 && (
             <ul className="mt-2 divide-y divide-ink-100 overflow-hidden rounded-[10px] border border-ink-200 bg-white">

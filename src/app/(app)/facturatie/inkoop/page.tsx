@@ -27,7 +27,7 @@ export const dynamic = "force-dynamic";
 export default async function InkoopPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bron?: string; week?: string; tot?: string; klant?: string; persoon?: string; upload?: string; bank?: string }>;
+  searchParams: Promise<{ bron?: string; tab?: string; week?: string; tot?: string; klant?: string; persoon?: string; upload?: string; bank?: string }>;
 }) {
   const sp = await searchParams;
   const echt = echteFacturatie(sp.bron);
@@ -72,6 +72,7 @@ export default async function InkoopPage({
         rijen={regels.filter((r) => inWeekFilter(filterRij(r), filter))}
         nu={now.toISOString()}
         echt={echt}
+        begin={sp.tab}
         acties={
           <>
             {/* Klapt het sleepvlak open; het uitlezen zelf doet UploadPaneel. */}
@@ -85,7 +86,7 @@ export default async function InkoopPage({
             >
               <Upload className="h-3.5 w-3.5" /> Factuur inlezen
             </Actie>
-            <Actie href={echt ? "/facturatie?toon=mist" : null} title="Wie moet nog een timesheet of factuur sturen, per week">Wat ontbreekt er?</Actie>
+            <Actie href={echt ? "/facturatie?toon=mist" : null} title="Wie moet nog een timesheet of factuur sturen, per week">Wie moet nog insturen?</Actie>
             <BronSchakelaar basePath="/facturatie/inkoop" echt={echt} extra={{ week: sp.week, upload: sp.upload, bank: sp.bank }} />
           </>
         }

@@ -103,7 +103,7 @@ export function SettingsForm({
         </CardHeader>
       </Card>
 
-      <fieldset key={resetKey} disabled={!editing} className="min-w-0 space-y-6">
+      <fieldset data-no-persist key={resetKey} disabled={!editing} className="min-w-0 space-y-6">
         <Card>
           <CardHeader>
             <div className="min-w-0">

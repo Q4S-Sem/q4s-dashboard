@@ -146,9 +146,9 @@ export function InvoiceEditForm({
   }, []);
 
   return (
-    <div className={previewUrl ? "grid gap-6 lg:grid-cols-2" : "max-w-3xl"}>
+    <div className={previewUrl ? "grid grid-cols-1 gap-6 lg:grid-cols-2" : "max-w-3xl"}>
       {/* Links: het bewerkbare formulier */}
-      <form action={formAction}>
+      <form action={formAction} data-no-persist>
         <input type="hidden" name="id" value={invoice.id} />
         <input type="hidden" name="lines" value={linesJson} />
         <Card>
@@ -164,7 +164,7 @@ export function InvoiceEditForm({
               htmlFor="number"
               required
               error={e.number}
-              hint="Pas alleen aan als er een fout in zit — de automatische nummering loopt daarna gewoon door."
+              hint="Alleen aanpassen als er een fout in zit."
             >
               <Input
                 id="number"
@@ -202,7 +202,7 @@ export function InvoiceEditForm({
             <div>
               <Label>Factuurregels</Label>
               <div className="overflow-hidden rounded-lg border border-ink-200">
-                <div className="grid grid-cols-[1fr_5rem_6.5rem_6.5rem_2rem] gap-2 border-b border-ink-100 bg-ink-50 px-3 py-2 text-[11px] font-medium uppercase tracking-wide text-ink-400">
+                <div className="hidden grid-cols-[1fr_5rem_6.5rem_6.5rem_2rem] gap-2 border-b sm:grid border-ink-100 bg-ink-50 px-3 py-2 text-xs font-semibold text-ink-500">
                   <span>Omschrijving</span>
                   <span className="text-right">Aantal</span>
                   <span className="text-right">Tarief</span>
@@ -212,10 +212,11 @@ export function InvoiceEditForm({
                 {lines.map((l, i) => (
                   <div
                     key={l.id}
-                    className="grid grid-cols-[1fr_5rem_6.5rem_6.5rem_2rem] items-center gap-2 border-t border-ink-50 px-3 py-2 first:border-t-0"
+                    className="grid grid-cols-[4.5rem_5.5rem_minmax(0,1fr)_2rem] items-center gap-2 border-t border-ink-50 px-3 py-2 first:border-t-0 sm:grid-cols-[1fr_5rem_6.5rem_6.5rem_2rem]"
                   >
                     <Input
                       aria-label="Omschrijving"
+                      className="col-span-full sm:col-span-1"
                       value={l.description}
                       onChange={(ev) => setLine(i, { description: ev.target.value })}
                     />
@@ -256,14 +257,14 @@ export function InvoiceEditForm({
                   <Plus className="h-4 w-4" /> Regel toevoegen
                 </Button>
                 <p className="text-xs text-ink-400">
-                  Bedrag, subtotaal, BTW en totaal worden automatisch herberekend.
+                  Totalen rekenen vanzelf mee.
                 </p>
               </div>
             </div>
 
             {/* Live totals */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-              <Field label="BTW-tarief (%)" htmlFor="vatRate" required error={e.vatRate} className="sm:max-w-[12rem]">
+              <Field label="Btw (%)" htmlFor="vatRate" required error={e.vatRate} className="sm:max-w-[12rem]">
                 <NumberInput
                   id="vatRate"
                   name="vatRate"
@@ -280,7 +281,7 @@ export function InvoiceEditForm({
                   <span className="tabular-nums">{formatCurrency(subtotal)}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span className="text-ink-500">BTW ({num(vatRate)}%)</span>
+                  <span className="text-ink-500">Btw ({num(vatRate)}%)</span>
                   <span className="tabular-nums">{formatCurrency(vat)}</span>
                 </div>
                 <div className="flex justify-between border-t border-ink-200 pt-1.5 text-base font-bold text-ink-900">
@@ -303,7 +304,7 @@ export function InvoiceEditForm({
             <Link href={cancelHref} className={buttonVariants({ variant: "outline" })}>
               Annuleren
             </Link>
-            <SubmitButton>Wijzigingen opslaan</SubmitButton>
+            <SubmitButton>Factuur opslaan</SubmitButton>
           </CardFooter>
         </Card>
       </form>

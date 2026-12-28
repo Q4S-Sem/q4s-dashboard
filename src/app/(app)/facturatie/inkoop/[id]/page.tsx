@@ -1,59 +1,54 @@
-import { TABEL_KOP } from "@/components/ui/table";
 import Link from "next/link";
-import { tariefSuffix } from "@/lib/toeslag";
 import { notFound } from "next/navigation";
-import {
-  AlertTriangle,
-  BookUp,
-  Check,
-  CheckCircle2,
-  ClipboardList,
-  ExternalLink,
-  FileText,
-  Mail,
-  RotateCcw,
-  Wallet,
-} from "lucide-react";
+import { BookUp, Check, ExternalLink, Mail, RotateCcw, Wallet } from "lucide-react";
 import { BackLink } from "@/components/back-link";
-import { PageHeader } from "@/components/ui/page-header";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge, StatusBadge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
-import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
+import { StatusBadge } from "@/components/ui/badge";
+import { buttonVariants } from "@/components/ui/button";
+import { Initiaal, Kpi, KpiStrook, SECTIE_TABEL, SECTIE_TD, SECTIE_TH } from "@/components/ui/lijst";
+import { SubmitButton } from "@/components/ui/submit-button";
 import { RECEIVED_INVOICE_STATUSES } from "@/lib/domain";
 import { getReceivedDetail } from "@/lib/received-invoices";
 import { isSnelStartConnected, snelStartMessage } from "@/lib/snelstart";
-import { cn, formatCurrency, formatDate, formatHours } from "@/lib/utils";
+import { tariefSuffix } from "@/lib/toeslag";
+import { formatCurrency, formatDate, formatHours, round2 } from "@/lib/utils";
+import { Melding } from "../../TestBron";
 import { DiscrepancyMailButton } from "../DiscrepancyMailButton";
-import {
-  deleteReceivedInvoice,
-  pushReceivedInvoiceToSnelStart,
-  resetWeekVanuitFactuur,
-  setReceivedStatus,
-  setReceivedVatFlag,
-} from "../actions";
+import { deleteReceivedInvoice, pushReceivedInvoiceToSnelStart, resetWeekVanuitFactuur, setReceivedStatus, setReceivedVatFlag } from "../actions";
 
 // ---------------------------------------------------------------------------
-// ÉÉN ontvangen ZZP-factuur: links wat ONZE urenregistratie zegt, rechts HUN
-// document inline. Daartussen het verschil, zodat je in één blik ziet waar het
-// misging. Dit is de inkoop (Optie A) — Q4S genereert hier nooit een eigen
-// inkoopfactuur, en er wordt niets uitbetaald zonder een expliciete klik.
+// ÉÉN factuur van een freelancer. Bovenaan of het klopt en wat je kunt doen, links
+// onze uren, rechts zijn document. Q4S maakt hier nooit zelf een inkoopfactuur en er
+// wordt niets betaald zonder een klik.
 // ---------------------------------------------------------------------------
 
-export const metadata = { title: "Ontvangen factuur" };
+export const metadata = { title: "Inkoopfactuur" };
 export const dynamic = "force-dynamic";
 
-function Regel({ label, value }: { label: string; value: React.ReactNode }) {
+function Blok({ titel, actie, children }: { titel: string; actie?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 border-b border-ink-100 py-2 last:border-0">
-      <dt className="text-[13px] text-ink-500">{label}</dt>
-      <dd className="text-right text-[13px] font-medium text-ink-900">{value}</dd>
-    </div>
+    <section className="overflow-hidden rounded-lg border border-ink-200 bg-white">
+      <div className="flex h-12 items-center justify-between gap-3 border-b border-ink-100 px-4">
+        <h2 className="text-[15px] font-semibold text-ink-900">{titel}</h2>
+        {actie}
+      </div>
+      {children}
+    </section>
   );
 }
 
-export default async function OntvangenFactuurPage({
+function StatusKnop({ id, status, variant, children }: { id: string; status: string; variant: "primary" | "outline"; children: React.ReactNode }) {
+  return (
+    <form action={setReceivedStatus}>
+      <input type="hidden" name="id" value={id} />
+      <input type="hidden" name="status" value={status} />
+      <input type="hidden" name="terug" value="detail" />
+      <SubmitButton variant={variant}>{children}</SubmitButton>
+    </form>
+  );
+}
+
+export default async function InkoopfactuurPage({
   params,
   searchParams,
 }: {
@@ -65,427 +60,192 @@ export default async function OntvangenFactuurPage({
   const inv = await getReceivedDetail(id);
   if (!inv) notFound();
 
-  const snelstartMelding = snelStartMessage(snelstart);
-  const periode =
-    inv.periodStart && inv.periodEnd
-      ? `${formatDate(inv.periodStart)} – ${formatDate(inv.periodEnd)}`
-      : inv.periodStart || inv.periodEnd
-        ? formatDate((inv.periodStart ?? inv.periodEnd) as Date)
-        : "—";
+  const melding = snelStartMessage(snelstart);
+  const betaald = inv.status === "PAID";
+  const uren = inv.expected && inv.expected.weeks > 0 ? inv.expected : null;
+  // Beide kanten in dezelfde soort euro's. Zonder btw, behalve als het btw-bedrag niet
+  // gelezen is en het totaal alleen mét btw op onze uren uitkomt.
+  const metBtw = inv.vatAmount == null && uren !== null && Math.abs(inv.amount - uren.total) < Math.abs(inv.amount - uren.subtotal);
+  const btw = metBtw ? "met btw" : inv.vatAmount == null ? "btw niet gelezen" : "zonder btw";
+  const zijn = metBtw ? inv.amount : round2(inv.amount - (inv.vatAmount ?? 0));
+  const onze = uren && (metBtw ? uren.total : uren.subtotal);
+  const verschil = onze === null ? null : round2(zijn - onze);
+  const afwijking = uren !== null && inv.matched === false;
+  const periode = [inv.periodStart, inv.periodEnd].filter((d): d is Date => d !== null).map((d) => formatDate(d)).join(" t/m ");
 
   return (
-    <div className="space-y-5">
-      <BackLink href="/facturatie/inkoop">Terug naar inkoop &amp; betalingen</BackLink>
+    <div className="space-y-4">
+      <BackLink href="/facturatie/inkoop">Terug naar inkoop</BackLink>
 
-      <PageHeader
-        eyebrow="Inkoop"
-        title={`Factuur ${inv.number ?? "(zonder nummer)"}`}
-        description={`Van ${inv.consultantName} · binnengekomen ${inv.issueDate ? formatDate(inv.issueDate) : "—"}`}
-        actions={<StatusBadge options={RECEIVED_INVOICE_STATUSES} value={inv.status} />}
-      />
-
-      {snelstartMelding && (
-        <p
-          className={cn(
-            "rounded-sm border px-3 py-2 text-[13px]",
-            snelstartMelding.ok
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-              : "border-red-200 bg-red-50 text-red-700",
-          )}
-        >
-          {snelstartMelding.text}
-        </p>
-      )}
-
-      {/* Het verschil: hun factuur naast onze urenregistratie. */}
-      {inv.expected ? (
-        <div
-          className={cn(
-            "rounded-sm border p-5 shadow-[0_1px_2px_rgb(0_0_0/.04)]",
-            inv.matched ? "border-emerald-200 bg-emerald-50/60" : "border-red-200 bg-red-50/60",
-          )}
-        >
-          <div className="flex flex-wrap items-center justify-between gap-6">
-            <div className="flex flex-1 flex-wrap items-center gap-x-8 gap-y-4">
-              <div>
-                <div className="text-xs font-medium text-ink-500">Hun factuur</div>
-                <div className="text-2xl font-semibold tabular-nums text-ink-900">
-                  {formatCurrency(inv.amount)}
-                </div>
-              </div>
-              <div className="text-base text-ink-300">vs</div>
-              <div>
-                <div className="text-xs font-medium text-ink-500">Onze urenregistratie</div>
-                <div className="text-2xl font-semibold tabular-nums text-ink-900">
-                  {formatCurrency(inv.expected.total)}
-                </div>
-                <div className="text-xs text-ink-400">
-                  {inv.expected.weeks} wk · {formatHours(inv.expected.hours)} u
-                </div>
-              </div>
-              <div className="self-stretch border-l border-ink-200" />
-              <div>
-                <div className="text-xs font-medium text-ink-500">Verschil</div>
-                <div
-                  className={cn(
-                    "text-2xl font-semibold tabular-nums",
-                    inv.matched ? "text-emerald-700" : "text-red-700",
-                  )}
-                >
-                  {(inv.diff ?? 0) > 0 ? "+" : ""}
-                  {formatCurrency(inv.diff ?? 0)}
-                </div>
-              </div>
-            </div>
-            <div className="flex shrink-0 flex-col items-end gap-2">
-              {inv.matched ? (
-                <Badge color="green">Klopt</Badge>
-              ) : (
-                <Badge color="red">Afwijking</Badge>
-              )}
-              {!inv.matched && inv.status !== "PAID" && (
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <DiscrepancyMailButton id={inv.id} alreadyMailed={inv.mailed} variant="button" />
-                  {inv.email && (
-                    <a
-                      href={`mailto:${inv.email}?subject=${encodeURIComponent(
-                        `Factuur ${inv.number ?? ""} — aangepaste factuur`,
-                      )}`}
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                      title="Open het mailverkeer met deze persoon"
-                    >
-                      <Mail className="h-4 w-4" /> Mailwisseling
-                    </a>
-                  )}
-                </div>
-              )}
-            </div>
+      <div className="flex flex-wrap items-center gap-3.5">
+        <Initiaal naam={inv.consultantName} groot />
+        <div className="min-w-0">
+          <h1 className="flex flex-wrap items-center gap-2.5 text-[22px] font-bold tracking-[-0.025em] text-ink-900">
+            {inv.consultantName} <StatusBadge options={RECEIVED_INVOICE_STATUSES} value={inv.status} />
+          </h1>
+          <p className="text-[13px] text-ink-500">
+            {[`Factuur ${inv.number ?? "zonder nummer"}`, inv.issueDate ? formatDate(inv.issueDate) : "geen datum", periode && `periode ${periode}`].filter(Boolean).join(" · ")}
+          </p>
+        </div>
+        {!betaald && (
+          <div className="ml-auto flex flex-wrap items-center gap-2">
+            {inv.status !== "APPROVED" && <StatusKnop id={inv.id} status="APPROVED" variant="primary"><Check /> Goedkeuren</StatusKnop>}
+            <StatusKnop id={inv.id} status="PAID" variant={inv.status === "APPROVED" ? "primary" : "outline"}><Wallet /> Is betaald</StatusKnop>
           </div>
-          {!inv.matched && inv.status !== "PAID" && (
-            <p className="mt-3 text-[13px] text-red-700">
-              Vergelijk hieronder <strong>onze urenregistratie</strong> met <strong>hun factuur</strong>{" "}
-              om te zien waar het misging. Klopt het niet? Mail de freelancer — we{" "}
-              <strong>wachten dan op een aangepaste factuur</strong> en betalen pas ná de correctie.
-            </p>
-          )}
-          {!inv.matched && inv.status === "PAID" && (
-            <p className="mt-3 text-[13px] text-ink-500">
-              Deze factuur is <strong>betaald</strong> ondanks het verschil — bewaard als
-              administratieve notitie.
-            </p>
+        )}
+      </div>
+
+      {melding && <Melding toon={melding.ok ? "groen" : "rood"}>{melding.text}</Melding>}
+
+      {inv.matched && uren ? (
+        <Melding toon="groen">De factuur klopt met onze timesheets.</Melding>
+      ) : afwijking ? (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-[13px] text-red-800">
+          <p className="min-w-0 flex-1 basis-72">
+            <strong className="font-semibold">Het bedrag klopt niet met onze timesheets.</strong>{" "}
+            {betaald ? "De factuur is al betaald." : "Vergelijk de uren met zijn factuur. Is zijn factuur fout, vraag dan om een nieuwe."}
+          </p>
+          {!betaald && (
+            <>
+              <DiscrepancyMailButton id={inv.id} alreadyMailed={inv.mailed} variant="button" />
+              {inv.email && (
+                <a href={`mailto:${inv.email}?subject=${encodeURIComponent(`Factuur ${inv.number ?? ""}`)}`} className={buttonVariants({ variant: "outline", size: "sm" })}><Mail /> Zelf mailen</a>
+              )}
+              {inv.status !== "DISPUTED" && <StatusKnop id={inv.id} status="DISPUTED" variant="outline">Wacht op nieuwe factuur</StatusKnop>}
+            </>
           )}
         </div>
       ) : (
-        <p className="rounded-sm border border-ink-200 bg-white px-4 py-3 text-[13px] text-ink-500">
-          Geen periode ingevuld — zonder periode valt er niet tegen de urenstaat te vergelijken.
-        </p>
+        <Melding toon="oranje">
+          {inv.expected ? "Er is nog geen timesheet van deze periode, dus het bedrag is niet te controleren." : "Er staat geen periode op deze factuur, dus het bedrag is niet te controleren."}
+        </Melding>
       )}
 
-      {/* Een afwijking komt vaak door een gewijzigd ZZP-tarief in de plaatsing. */}
-      {inv.expected && !inv.matched && inv.status !== "PAID" && inv.activePlacements.length > 0 && (
-        <div className="rounded-sm border border-amber-300 bg-amber-50 p-4">
-          <div className="flex items-start gap-2.5">
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-semibold text-amber-900">Klopt het uurtarief nog?</p>
-              <p className="mt-1 text-[13px] text-amber-800">
-                Een afwijking komt vaak doordat de ZZP&apos;er zijn tarief heeft gewijzigd terwijl de
-                plaatsing nog het oude tarief heeft. Werk het bij en de volgende factuur klopt vanzelf.
-              </p>
-              <div className="mt-3 space-y-2">
-                {inv.activePlacements.map((p) => (
-                  <div
-                    key={p.id}
-                    className="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-amber-200 bg-white px-3 py-2"
-                  >
-                    <div className="min-w-0 text-[13px]">
-                      <span className="font-medium text-ink-900">{p.title}</span>
-                      <span className="text-ink-400"> · {p.clientName}</span>
-                      <span className="block text-xs text-ink-500">
-                        Plaatsingstarief: inkoop {formatCurrency(p.costRate)}{tariefSuffix(p)} · verkoop{" "}
-                        {formatCurrency(p.chargeRate)}{tariefSuffix(p)}
-                      </span>
-                    </div>
-                    <Link
-                      href={`/plaatsingen/${p.id}/bewerken`}
-                      className={buttonVariants({ variant: "outline", size: "sm" })}
-                    >
-                      Tarief bijwerken
-                    </Link>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      <KpiStrook>
+        <Kpi label="Zijn factuur" waarde={formatCurrency(zijn)} sub={btw} />
+        <Kpi label="Volgens onze timesheets" waarde={onze === null ? "–" : formatCurrency(onze)} sub={uren ? `${formatHours(uren.hours)} uur, ${metBtw ? "met" : "zonder"} btw` : "geen timesheet"} leeg={onze === null} />
+        <Kpi label="Verschil" waarde={verschil === null ? "–" : formatCurrency(verschil)} sub={verschil === null ? "niet te berekenen" : Math.abs(verschil) <= 1 ? "klopt" : verschil > 0 ? "hij vraagt te veel" : "hij vraagt te weinig"} leeg={verschil === null} rood={afwijking} />
+        <Kpi label={betaald ? "Betaald" : "Wij betalen"} waarde={formatCurrency(inv.amount)} sub={betaald && inv.paidDate ? `op ${formatDate(inv.paidDate)}` : "totaal met btw"} />
+      </KpiStrook>
 
-      {/* Zij-aan-zij: onze uren links, hun document rechts. */}
-      <div className="grid gap-5 lg:grid-cols-2">
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ClipboardList className="h-4 w-4 text-ink-400" /> Onze urenregistratie
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3">
-            {inv.weeks.length > 0 ? (
-              <>
-                <div className="overflow-hidden rounded-sm border border-ink-200">
-                  <table className="w-full text-[13px]">
-                    <thead className={TABEL_KOP}>
-                      <tr>
-                        <th className="px-3 py-2 text-left font-medium">Week</th>
-                        <th className="px-3 py-2 text-right font-medium">Uren</th>
-                        <th className="px-3 py-2 text-right font-medium">Bedrag</th>
-                        <th className="px-3 py-2 text-right font-medium">
-                          <span className="sr-only">Openen</span>
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {inv.weeks.map((w) => (
-                        <tr key={w.timesheetId} className="border-t border-ink-100 hover:bg-ink-50/60">
-                          <td className="px-3 py-2 text-ink-700">
-                            {w.weekLabel}
-                            <span className="block text-xs text-ink-400">{w.clientName}</span>
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-ink-600">
-                            {formatHours(w.hours)}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums text-ink-600">
-                            {formatCurrency(w.buyTotal)}
-                          </td>
-                          <td className="px-3 py-2 text-right">
-                            {w.weekKey ? (
-                              <Link
-                                href={`/facturatie/${w.placementId}/${w.weekKey}`}
-                                className={buttonVariants({ variant: "outline", size: "sm" })}
-                              >
-                                Dossier
-                              </Link>
-                            ) : (
-                              <span className="text-xs text-ink-300">—</span>
-                            )}
-                          </td>
-                        </tr>
-                      ))}
-                      {inv.expected && (
-                        <tr className="border-t border-ink-200 bg-ink-50 font-semibold text-ink-800">
-                          <td className="px-3 py-2">Totaal (ex btw)</td>
-                          <td className="px-3 py-2 text-right tabular-nums">
-                            {formatHours(inv.expected.hours)}
-                          </td>
-                          <td className="px-3 py-2 text-right tabular-nums">
-                            {formatCurrency(inv.expected.subtotal)}
-                          </td>
-                          <td />
-                        </tr>
-                      )}
-                    </tbody>
-                  </table>
-                </div>
-                <p className="text-xs text-ink-400">
-                  Klik <strong>Dossier</strong> bij een week om de urenstaat, de factuur en het
-                  contract naast elkaar te zien.
-                </p>
-              </>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+        <div className="space-y-4">
+          <Blok titel="Onze timesheets">
+            {inv.weeks.length === 0 ? (
+              <p className="px-4 py-6 text-[13px] text-ink-500">Geen timesheets in deze periode.</p>
             ) : (
-              <p className="py-6 text-center text-[13px] text-ink-500">
-                Geen urenstaten in deze periode om mee te vergelijken.
-              </p>
+              <table className={SECTIE_TABEL}>
+                <thead>
+                  <tr>
+                    <th className={SECTIE_TH}>Week</th>
+                    <th className={SECTIE_TH}>Uren</th>
+                    <th className={SECTIE_TH}>Zonder btw</th>
+                    <th className={SECTIE_TH}><span className="sr-only">Openen</span></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {inv.weeks.map((x) => (
+                    <tr key={x.timesheetId}>
+                      <td className={SECTIE_TD}>
+                        <span className="block font-medium text-ink-900">{x.weekLabel}</span>
+                        <span className="block text-[12px] text-ink-500">{x.clientName}</span>
+                      </td>
+                      <td className={`${SECTIE_TD} tabular-nums`}>{formatHours(x.hours)}</td>
+                      <td className={`${SECTIE_TD} tabular-nums`}>{formatCurrency(x.buyTotal)}</td>
+                      <td className={SECTIE_TD}>
+                        {x.weekKey && <Link href={`/facturatie/${x.placementId}/${x.weekKey}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Openen</Link>}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             )}
-          </CardContent>
-        </Card>
+          </Blok>
 
-        <Card className="overflow-hidden">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <FileText className="h-4 w-4 text-ink-400" /> Hun factuur
-            </CardTitle>
-            {inv.hasFile && (
-              <a
-                href={`/api/ontvangen-factuur/${inv.id}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({ variant: "outline", size: "sm" })}
-              >
-                <ExternalLink className="h-4 w-4" /> Nieuw tabblad
-              </a>
-            )}
-          </CardHeader>
-          <CardContent className="space-y-3">
-            <div className="flex items-baseline justify-between rounded-sm bg-ink-50 px-3 py-2">
-              <span className="text-[13px] text-ink-500">Gefactureerd (incl. btw)</span>
-              <span className="text-base font-semibold tabular-nums text-ink-900">
-                {formatCurrency(inv.amount)}
-              </span>
-            </div>
-            {inv.hasFile ? (
-              <iframe
-                src={`/api/ontvangen-factuur/${inv.id}`}
-                title={inv.originalName ?? "Factuur"}
-                className="h-[560px] w-full rounded-sm border border-ink-200 bg-ink-50"
-              />
-            ) : (
-              <div className="rounded-sm border border-dashed border-ink-300 bg-ink-50/60 px-4 py-12 text-center text-[13px] text-ink-500">
-                Er zit geen bestand bij deze factuur.
-                <div className="mt-2">
-                  <Link
-                    href="/facturatie"
-                    className="font-medium text-brand-700 underline underline-offset-2"
-                  >
-                    Voeg de factuur toe in Week verwerken
-                  </Link>
-                </div>
-              </div>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-
-      {/* Gegevens + wat je ermee kunt */}
-      <div className="grid gap-5 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>Gegevens</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <dl className="grid gap-x-8 sm:grid-cols-2">
-              <Regel label="Freelancer" value={inv.consultantName} />
-              <Regel label="Factuurnummer" value={inv.number ?? "—"} />
-              <Regel label="Factuurdatum" value={inv.issueDate ? formatDate(inv.issueDate) : "—"} />
-              <Regel label="Periode" value={periode} />
-              <Regel label="Gefactureerd (incl. btw)" value={formatCurrency(inv.amount)} />
-              {inv.vatAmount != null && (
-                <Regel label="Waarvan btw" value={formatCurrency(inv.vatAmount)} />
-              )}
-              {inv.kilometers != null && (
-                <Regel label="Kilometers op factuur" value={`${formatHours(inv.kilometers)} km`} />
-              )}
-              {inv.notes && <Regel label="Notitie" value={inv.notes} />}
-            </dl>
-
-            {/* Btw-voorbelasting: telt de btw van deze factuur mee in de aangifte? */}
-            <form
-              action={setReceivedVatFlag}
-              className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-ink-200 bg-ink-50/60 px-4 py-3"
-            >
-              <input type="hidden" name="id" value={inv.id} />
-              <label className="flex cursor-pointer items-start gap-3 text-[13px]">
-                <input
-                  type="checkbox"
-                  name="countForVat"
-                  defaultChecked={inv.countForVat}
-                  className="mt-0.5 h-4 w-4 rounded border-ink-300 text-brand-600 focus:ring-brand-500/30"
-                />
-                <span>
-                  <span className="font-medium text-ink-900">Btw meetellen als voorbelasting</span>
-                  <span className="mt-0.5 block text-ink-500">
-                    Telt de btw van deze factuur mee in het btw-overzicht onder Rapportage.
-                    {inv.vatAmount == null && (
-                      <span className="text-amber-700">
-                        {" "}
-                        Let op: er is nog geen btw-bedrag bekend op deze factuur.
-                      </span>
-                    )}
+          {inv.activePlacements.length > 0 && (
+            <Blok titel="Afgesproken tarief">
+              {inv.activePlacements.map((p) => (
+                <div key={p.id} className="flex items-center justify-between gap-3 px-4 py-3 text-[13px]">
+                  <span className="min-w-0">
+                    <span className="block font-medium text-ink-900">{formatCurrency(p.costRate)}{tariefSuffix(p)}</span>
+                    <span className="block truncate text-[12px] text-ink-500">{p.clientName}</span>
                   </span>
-                </span>
-              </label>
-              <SubmitButton size="sm" variant="outline" pendingLabel="Opslaan…">
-                Opslaan
-              </SubmitButton>
-            </form>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <CardTitle>Acties</CardTitle>
-          </CardHeader>
-          <CardContent className="flex flex-wrap gap-2">
-            {inv.status !== "APPROVED" && inv.status !== "PAID" && (
-              <form action={setReceivedStatus}>
-                <input type="hidden" name="id" value={inv.id} />
-                <input type="hidden" name="status" value="APPROVED" />
-                <input type="hidden" name="terug" value="detail" />
-                <SubmitButton variant="outline" pendingLabel="…">
-                  <Check className="h-4 w-4" /> Goedkeuren
-                </SubmitButton>
-              </form>
-            )}
-            {inv.status !== "PAID" && (
-              <form action={setReceivedStatus}>
-                <input type="hidden" name="id" value={inv.id} />
-                <input type="hidden" name="status" value="PAID" />
-                <input type="hidden" name="terug" value="detail" />
-                <SubmitButton variant="success" pendingLabel="…">
-                  <Wallet className="h-4 w-4" /> Markeer betaald
-                </SubmitButton>
-              </form>
-            )}
-            {inv.status !== "PAID" && inv.matched === false && (
-              <form action={setReceivedStatus}>
-                <input type="hidden" name="id" value={inv.id} />
-                <input type="hidden" name="status" value="DISPUTED" />
-                <input type="hidden" name="terug" value="detail" />
-                <SubmitButton variant="outline" pendingLabel="…">
-                  <AlertTriangle className="h-4 w-4" /> Markeer als afwijking
-                </SubmitButton>
-              </form>
-            )}
-
-            {/* Handmatig boeken in de boekhouding — bewust geen automatische doorzet. */}
-            {isSnelStartConnected() &&
-              (inv.snelstartId ? (
-                <span className="inline-flex items-center gap-1.5 rounded-sm bg-ink-100 px-3 py-1 text-[13px] font-medium text-ink-600">
-                  <BookUp className="h-4 w-4" /> In SnelStart geboekt
-                </span>
-              ) : (
-                <form action={pushReceivedInvoiceToSnelStart}>
-                  <input type="hidden" name="id" value={inv.id} />
-                  <SubmitButton variant="outline" pendingLabel="Boeken…">
-                    <BookUp className="h-4 w-4" /> Naar SnelStart
-                  </SubmitButton>
-                </form>
+                  <Link href={`/facturatie/afspraken/${p.id}`} className={buttonVariants({ variant: "outline", size: "sm" })}>Afspraken</Link>
+                </div>
               ))}
+            </Blok>
+          )}
 
-            <ConfirmSubmit
-              action={deleteReceivedInvoice}
-              id={inv.id}
-              trigger="button"
-              variant="danger"
-              message="Deze factuur verwijderen?"
-              description="Alleen de ontvangen factuur gaat weg. Wil je ook de urenstaat en de week terugzetten? Gebruik dan 'Verwijderen & resetten'."
-              confirmLabel="Verwijderen"
-            >
-              Verwijderen
-            </ConfirmSubmit>
+          <Blok titel="Boekhouding">
+            <div className="space-y-3 p-4 text-[13px]">
+              <p className="flex justify-between"><span className="text-ink-500">Btw op de factuur</span><span className="font-medium tabular-nums">{inv.vatAmount == null ? "niet gelezen" : formatCurrency(inv.vatAmount)}</span></p>
+              {inv.kilometers != null && <p className="flex justify-between"><span className="text-ink-500">Kilometers</span><span className="font-medium tabular-nums">{formatHours(inv.kilometers)}</span></p>}
+              {inv.notes && <p className="text-ink-700">{inv.notes}</p>}
+              <form action={setReceivedVatFlag} className="flex items-center justify-between gap-3 border-t border-ink-100 pt-3">
+                <input type="hidden" name="id" value={inv.id} />
+                <label className="flex cursor-pointer items-center gap-2.5 font-medium text-ink-900">
+                  <input type="checkbox" name="countForVat" defaultChecked={inv.countForVat} className="h-4 w-4 rounded border-ink-300 accent-brand-600" />
+                  Btw terugvragen
+                </label>
+                <SubmitButton size="sm" variant="outline" pendingLabel="Opslaan…">Opslaan</SubmitButton>
+              </form>
+              {isSnelStartConnected() &&
+                (inv.snelstartId ? (
+                  <p className="flex items-center gap-1.5 border-t border-ink-100 pt-3 text-ink-600"><BookUp className="h-4 w-4" /> Staat in SnelStart</p>
+                ) : (
+                  <form action={pushReceivedInvoiceToSnelStart} className="border-t border-ink-100 pt-3">
+                    <input type="hidden" name="id" value={inv.id} />
+                    <SubmitButton size="sm" variant="outline" pendingLabel="Boeken…"><BookUp /> Naar SnelStart</SubmitButton>
+                  </form>
+                ))}
+            </div>
+          </Blok>
 
-            {inv.status !== "PAID" && (
+          <details className="rounded-lg border border-ink-200 bg-white">
+            <summary className="cursor-pointer px-4 py-3 text-[13px] font-medium text-ink-600 hover:text-ink-900">Fout gemaakt? Verwijderen of opnieuw beginnen</summary>
+            <div className="flex flex-wrap gap-2 border-t border-ink-100 p-4">
               <ConfirmSubmit
-                action={resetWeekVanuitFactuur}
+                action={deleteReceivedInvoice}
                 id={inv.id}
                 trigger="button"
-                variant="danger"
-                message="Deze week verwijderen en resetten?"
-                description="Fout gemaakt? Dit verwijdert deze factuur, de urenstaat van deze week én een eventuele concept-verkoopfactuur, en zet de weekstaat terug in Week verwerken. Verstuurde of betaalde verkoopfacturen blijven beschermd."
-                confirmLabel="Verwijderen & resetten"
+                variant="outline"
+                confirmVariant="danger"
+                message="Deze factuur verwijderen?"
+                description="Alleen deze factuur gaat weg. De timesheet en de week blijven staan."
+                confirmLabel="Verwijderen"
               >
-                <span className="inline-flex items-center gap-2">
-                  <RotateCcw className="h-4 w-4" /> Verwijderen &amp; resetten
-                </span>
+                Alleen de factuur verwijderen
               </ConfirmSubmit>
-            )}
+              {!betaald && (
+                <ConfirmSubmit
+                  action={resetWeekVanuitFactuur}
+                  id={inv.id}
+                  trigger="button"
+                  variant="outline"
+                  confirmVariant="danger"
+                  message="Deze week helemaal opnieuw beginnen?"
+                  description="Dit verwijdert deze factuur, de timesheet van deze week en een eventueel concept voor de klant. Verstuurde of betaalde facturen blijven staan."
+                  confirmLabel="Verwijderen en opnieuw"
+                >
+                  <span className="inline-flex items-center gap-2"><RotateCcw /> Hele week opnieuw</span>
+                </ConfirmSubmit>
+              )}
+            </div>
+          </details>
+        </div>
 
-            {inv.status === "PAID" && (
-              <p className="flex items-start gap-2 text-xs text-ink-500">
-                <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                Deze factuur is betaald — een betaalde factuur zetten we nooit automatisch terug.
-              </p>
+        <div className="lg:sticky lg:top-16">
+          <Blok
+            titel="Zijn factuur"
+            actie={inv.hasFile && <a href={`/api/ontvangen-factuur/${inv.id}`} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: "ghost", size: "sm" })}><ExternalLink /> Groot openen</a>}
+          >
+            {inv.hasFile ? (
+              <iframe src={`/api/ontvangen-factuur/${inv.id}`} title={inv.originalName ?? "Factuur"} className="h-[calc(100vh-150px)] min-h-[560px] w-full bg-ink-50" />
+            ) : (
+              <p className="px-4 py-12 text-center text-[13px] text-ink-500">Er zit geen bestand bij deze factuur.</p>
             )}
-          </CardContent>
-        </Card>
+          </Blok>
+        </div>
       </div>
     </div>
   );

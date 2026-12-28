@@ -16,17 +16,17 @@ import { EXPENSE_CATEGORY_VALUES, EXPENSE_STATUS_VALUES } from "@/lib/domain";
 
 // ---------------------------------------------------------------------------
 // Declaraties (bonnetjes) — het derde stuk uitgaand geld, naast de ZZP-facturen
-// en de bank. Staat als tabblad onder /facturatie/inkoop.
+// en de bank. Staan op /facturatie/bonnetjes.
 //
 // Het uitlezen gaat via `aiJSONFromFile` (de gedeelde, afgeschermde AI-weg).
 // Een bon wordt nooit automatisch uitbetaald: de status zet je zelf.
 // ---------------------------------------------------------------------------
 
-const TAB = "/facturatie/inkoop?tab=declaraties";
-const detail = (id: string) => `/facturatie/inkoop/declaraties/${id}`;
+const TAB = "/facturatie/bonnetjes?bron=echt";
+const detail = (id: string) => `/facturatie/bonnetjes/${id}`;
 
 function herlaad() {
-  revalidatePath("/facturatie/inkoop");
+  revalidatePath("/facturatie/bonnetjes");
   revalidatePath("/facturatie/rapportage");
   revalidatePath("/", "layout");
 }
@@ -84,15 +84,6 @@ export async function extractExpense(formData: FormData) {
 
 // ---------- Status / bewerken / verwijderen ----------
 
-export async function setExpenseStatus(formData: FormData) {
-  const id = String(formData.get("id") ?? "");
-  const status = String(formData.get("status") ?? "");
-  if (!id || !EXPENSE_STATUS_VALUES.includes(status)) return;
-  await db.expense.update({ where: { id }, data: { status } });
-  herlaad();
-  revalidatePath(detail(id));
-}
-
 /**
  * BTW uit het formulier lezen. Twee wegen: een gekozen tarief (21/9/0) → BTW
  * berekenen uit het (incl.) bedrag, óf een handmatig BTW-bedrag. Leeg tarief én
@@ -115,15 +106,19 @@ function readVat(formData: FormData, amountIncl: number): { vatRate: number | nu
   return { vatRate: null, vatAmount: null };
 }
 
+/** Opslaan. De knop bepaalt de status: "Goedkeuren" stuurt `status` mee, gewoon opslaan niet. */
 export async function updateExpense(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
+  const status = String(formData.get("status") ?? "");
 
   const dateRaw = String(formData.get("date") ?? "").trim();
   const categoryRaw = String(formData.get("category") ?? "OVERIG");
   const category = EXPENSE_CATEGORY_VALUES.includes(categoryRaw) ? categoryRaw : "OVERIG";
   const amount = round2(Number(String(formData.get("amount") ?? "0").replace(",", ".")) || 0);
-  const consultantId = String(formData.get("consultantId") ?? "") || null;
+  const keuze = String(formData.get("consultantId") ?? "");
+  const forQ4S = keuze === "Q4S";
+  const consultantId = forQ4S ? null : keuze || null;
   const { vatRate, vatAmount } = readVat(formData, amount);
   // Checkbox: direct lezen (projectconventie); ongevinkt = niet in de FormData.
   const vatDeductible = formData.get("vatDeductible") === "on";
@@ -140,13 +135,18 @@ export async function updateExpense(formData: FormData) {
       vatAmount,
       vatDeductible,
       consultantId,
+      forQ4S,
       rebill: formData.get("rebill") === "on" && Boolean(consultantId),
     },
   });
 
+  // Zonder persoon, bedrag of keuze voor Q4S weet niemand waar de kosten heen moeten.
+  const magDoor = (status !== "APPROVED" && status !== "PAID") || ((forQ4S || consultantId) && amount > 0);
+  if (EXPENSE_STATUS_VALUES.includes(status) && magDoor) await db.expense.update({ where: { id }, data: { status } });
+
   herlaad();
   revalidatePath(detail(id));
-  redirect(TAB);
+  redirect(magDoor ? `${TAB}&bewaard=1` : `${detail(id)}?fout=onvolledig`);
 }
 
 /** Handmatige bon zonder foto — meteen invoeren, zonder op een upload te wachten. */

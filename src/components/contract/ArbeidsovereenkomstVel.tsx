@@ -1,3 +1,4 @@
+import { Q4S_ADRES_REGEL } from "@/lib/bedrijfsadres";
 import { Art, Cl, V, VelKop, VelVoet, ovCss, type Taal } from "./ContractVel";
 
 /**
@@ -68,7 +69,7 @@ export function ArbeidsovereenkomstVel({
             <table>
               <tbody>
                 {rij(t("Naam", "Name"), "Q4S B.V.")}
-                {rij(t("Adres", "Address"), "Driemanssteeweg 412, 3084 CB Rotterdam")}
+                {rij(t("Adres", "Address"), Q4S_ADRES_REGEL)}
                 {rij(t("KvK-nr.", "Chamber of Commerce no."), "69073287")}
                 {rij(t("Vertegenwoordigd door", "Represented by"), w("ondertekenaar") || "Paul Boomsma")}
                 {rij(t("Hierna te noemen", "Hereinafter"), t("Werkgever", "Employer"))}

@@ -17,8 +17,7 @@ import { BonnetjesTable, type BonRegel } from "./BonnetjesTable";
 // en gaat hij door naar de klant?
 //
 // "Bonnen inlezen" draait de bestaande mail-intake; "Toewijzen" (in het paneel)
-// zet een bon op naam. Verder bewerken gaat via de bestaande declaratiepagina
-// (/facturatie/inkoop/declaraties/[id]).
+// zet een bon op naam. Verder bewerken gaat via de pagina van de bon ([id]).
 // ---------------------------------------------------------------------------
 
 export const metadata = { title: "Bonnetjes" };
@@ -28,7 +27,7 @@ export default async function BonnetjesPage({
   searchParams,
 }: {
   searchParams: Promise<{
-    bron?: string;
+    bron?: string; tab?: string;
     week?: string;
     tot?: string;
     klant?: string;
@@ -36,6 +35,7 @@ export default async function BonnetjesPage({
     opgehaald?: string;
     mails?: string;
     toegewezen?: string;
+    bewaard?: string;
     fout?: string;
     reden?: string;
   }>;
@@ -60,7 +60,7 @@ export default async function BonnetjesPage({
     ...b,
     docHref: echt && b.heeftBestand ? `/api/declaraties/${b.id}` : null,
     afbeelding: (mimeType ?? "").startsWith("image/"),
-    detailHref: echt ? `/facturatie/inkoop/declaraties/${b.id}` : null,
+    detailHref: echt ? `/facturatie/bonnetjes/${b.id}` : null,
   }));
 
   const filter = leesWeekFilter(sp);
@@ -72,6 +72,7 @@ export default async function BonnetjesPage({
         rijen={regels.filter((r) => inWeekFilter(filterRij(r), filter))}
         personen={personen}
         echt={echt}
+        begin={sp.tab}
         acties={
           <>
             {echt ? (
@@ -99,7 +100,8 @@ export default async function BonnetjesPage({
               {sp.reden ? ` ${sp.reden}` : ""}
             </Melding>
           )}
-          {sp.toegewezen && <Melding toon="groen">De bon staat op naam. Doorbelasten en de rest pas je aan met &quot;Open declaratie&quot;.</Melding>}
+          {sp.toegewezen && <Melding toon="groen">De bon staat op naam. Je kunt hem nu nakijken en goedkeuren.</Melding>}
+          {sp.bewaard && <Melding toon="groen">De bon is opgeslagen.</Melding>}
           {sp.fout === "niet-gekoppeld" && (
             <Melding toon="oranje">
               Het postvak is niet gekoppeld, dus er is niets opgehaald. Koppel Microsoft 365 bij

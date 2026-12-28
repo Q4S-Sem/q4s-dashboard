@@ -83,6 +83,8 @@ export function Lijst<T extends { id: string }, W extends string>({
   dossierHref,
   leegTekst,
   voet,
+  begin,
+  bedragVan,
 }: {
   titel: string;
   uitleg: string;
@@ -109,12 +111,17 @@ export function Lijst<T extends { id: string }, W extends string>({
   /** Dubbelklik + "open als pagina" in het paneel; zonder paneel opent één klik hem.
    *  null = geen detailpagina. */
   dossierHref?: (r: T) => string | null;
-  leegTekst: string;
+  /** Tekst bij een lege lijst; een functie mag per weergave iets anders zeggen. */
+  leegTekst: string | ((w: W) => React.ReactNode);
   /** Eén regel onder de tabel, naast "n van m". */
   voet?: React.ReactNode;
+  /** De weergave waarmee de lijst opent (uit de URL); onbekend = de eerste. */
+  begin?: string;
+  /** Geeft elke weergave een tegel met het totaalbedrag eronder. */
+  bedragVan?: (r: T) => number;
 }) {
   const router = useRouter();
-  const [weergave, setWeergave] = React.useState<W>(weergaven[0].id);
+  const [weergave, setWeergave] = React.useState<W>((weergaven.find((w) => w.id === begin) ?? weergaven[0]).id);
   const [q, setQ] = React.useState("");
   const [sort, setSort] = React.useState<Sort>(standaardSort);
   const [peekId, setPeekId] = React.useState<string | null>(null);
@@ -174,7 +181,10 @@ export function Lijst<T extends { id: string }, W extends string>({
       {/* Werkbalk */}
       <div className="flex flex-wrap items-center gap-2 border-b border-ink-100 px-6 pb-3">
         <Weergaven
-          opties={weergaven.map((w) => ({ ...w, aantal: rijen.filter((r) => inWeergave(r, w.id)).length }))}
+          opties={weergaven.map((w) => {
+            const hier = rijen.filter((r) => inWeergave(r, w.id));
+            return { ...w, aantal: hier.length, bedrag: bedragVan && hier.reduce((som, r) => som + bedragVan(r), 0) };
+          })}
           actief={weergave}
           onKies={setWeergave}
         />
@@ -246,10 +256,9 @@ export function Lijst<T extends { id: string }, W extends string>({
           </tbody>
         </table>
         {zichtbaar.length === 0 && (
-          <p className="px-6 py-10 text-center text-[13.5px] text-ink-500">
-            {leegTekst}
-            {term && ` voor “${q}”`}.
-          </p>
+          <div className="px-6 py-10 text-center text-[13.5px] text-ink-500">
+            {typeof leegTekst === "function" && !term ? leegTekst(weergave) : `${typeof leegTekst === "string" ? leegTekst : "Niets gevonden"}${term ? ` voor “${q}”` : ""}.`}
+          </div>
         )}
       </div>
 

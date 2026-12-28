@@ -1,3 +1,4 @@
+import { metAdres } from "@/lib/bedrijfsadres";
 import { db } from "@/lib/db";
 import { PageHeader } from "@/components/ui/page-header";
 import { Gegevens } from "../Gegevens";
@@ -6,10 +7,11 @@ import { beheerder } from "../toegang";
 export const metadata = { title: "Bedrijfsgegevens" };
 export default async function Bedrijf() {
   await beheerder();
-  const s = await db.companySettings.findUnique({ where: {id:"default"}, select: {
+  const rij = await db.companySettings.findUnique({ where: {id:"default"}, select: {
     companyName:true, address:true, postalCode:true, city:true, country:true, email:true, phone:true,
     kvkNumber:true, vatNumber:true, website:true, emailSigAddress:true, emailSigWebsite:true, emailSigDisclaimer:true,
   }});
+  const s = rij && metAdres(rij);
   return <div className="max-w-4xl space-y-5">
     <PageHeader title="Bedrijfsgegevens" description="Gegevens voor facturen en contracten · alleen-lezen."/>
     {!s ? <p>Nog geen bedrijfsgegevens ingevuld.</p> : <>

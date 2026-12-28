@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  betaalVolgorde,
   bonStatus,
   hoortBijInkoopTab,
   hoortBijVerkoopTab,
@@ -172,43 +173,27 @@ const inkoopRij = (over: Partial<InkoopLijstRij>): InkoopLijstRij => ({
   ...over,
 });
 
-test("inkoop-weergaven: elke factuur zit in Alle en in zijn eigen bakje", () => {
+test("inkoop-weergaven: elke factuur zit in Alle en in precies één bakje; Te doen is alles behalve betaald", () => {
+  const bakjes = (r: InkoopLijstRij) => (["controleren", "afwijking", "tebetalen", "betaald"] as const).filter((w) => inInkoopWeergave(r, w));
   const nieuw = inkoopRij({ status: "NEW", matched: null });
-  const afwijkend = inkoopRij({ status: "APPROVED", matched: false });
-  const betaald = inkoopRij({ status: "PAID", matched: true });
-  const nu = new Date("2026-10-01T09:00:00.000Z");
-  for (const r of [nieuw, afwijkend, betaald]) assert.equal(inInkoopWeergave(r, "alle", nu), true);
-  assert.equal(inInkoopWeergave(nieuw, "controleren", nu), true);
-  assert.equal(inInkoopWeergave(afwijkend, "afwijking", nu), true);
-  assert.equal(inInkoopWeergave(afwijkend, "goedgekeurd", nu), false);
-  assert.equal(inInkoopWeergave(betaald, "betaald", nu), true);
-});
-
-test("inkoop-weergaven: Uren wijken af kijkt naar de urenstaten, niet naar de status", () => {
-  const nu = new Date("2026-10-01T09:00:00.000Z");
-  // Goedgekeurd én betaald, maar 44 u gefactureerd tegen 40 u op de staat.
-  const teveel = inkoopRij({ status: "PAID", matched: true, urenFactuur: 44 });
-  assert.equal(inInkoopWeergave(teveel, "urenafwijking", nu), true);
-  assert.equal(inInkoopWeergave(inkoopRij({}), "urenafwijking", nu), false);
-  // Zonder koppeling valt er niets te vergelijken, dus ook geen afwijking.
-  const los = inkoopRij({ timesheets: koppelTimesheets({ weken: [], bron: "geen", reden: "niet gekoppeld" }, () => null) });
-  assert.equal(inInkoopWeergave(los, "urenafwijking", nu), false);
-});
-
-test("inkoop-weergaven: Te betalen is de doorsnede van Goedgekeurd binnen 7 dagen", () => {
-  const nu = new Date("2026-10-01T09:00:00.000Z");
-  const bijna = inkoopRij({ vervalt: new Date(nu.getTime() + 3 * DAG) });
-  const later = inkoopRij({ vervalt: new Date(nu.getTime() + 20 * DAG) });
-  const telaat = inkoopRij({ vervalt: new Date(nu.getTime() - 3 * DAG) });
+  const afwijkend = inkoopRij({ matched: false });
   const zonderDatum = inkoopRij({ vervalt: null });
-  assert.deepEqual(
-    [bijna, later, telaat, zonderDatum].map((r) => inInkoopWeergave(r, "goedgekeurd", nu)),
-    [true, true, true, true],
-  );
-  assert.deepEqual(
-    [bijna, later, telaat, zonderDatum].map((r) => inInkoopWeergave(r, "tebetalen", nu)),
-    [true, false, true, false],
-  );
+  const betaald = inkoopRij({ status: "PAID" });
+  assert.deepEqual([nieuw, afwijkend, zonderDatum, betaald].map(bakjes), [["controleren"], ["afwijking"], ["tebetalen"], ["betaald"]]);
+  assert.deepEqual([nieuw, afwijkend, zonderDatum, betaald].map((r) => inInkoopWeergave(r, "open")), [true, true, true, false]);
+  assert.ok([nieuw, afwijkend, zonderDatum, betaald].every((r) => inInkoopWeergave(r, "alle")));
+});
+
+test("inkoop-volgorde: eerst vervallen bovenaan, betaald onderaan met de nieuwste eerst", () => {
+  const rij = (id: string, over: Partial<InkoopLijstRij>) => inkoopRij({ id, ...over });
+  const rijen = [
+    rij("oud-betaald", { status: "PAID", datum: new Date("2026-01-05") }),
+    rij("nieuw-betaald", { status: "PAID", datum: new Date("2026-11-05") }),
+    rij("zonder-datum", { vervalt: null }),
+    rij("later", { vervalt: new Date("2026-12-31") }),
+    rij("eerst", { vervalt: new Date("2026-12-01") }),
+  ];
+  assert.deepEqual(rijen.sort((a, b) => betaalVolgorde(a) - betaalVolgorde(b)).map((r) => r.id), ["eerst", "later", "zonder-datum", "nieuw-betaald", "oud-betaald"]);
 });
 
 test("inkoop-statuspil: afwijking rood, te late betaling rood met de dagen erbij", () => {
@@ -228,6 +213,7 @@ test("inkoop-statuspil: afwijking rood, te late betaling rood met de dagen erbij
 
 test("verkoop-weergaven volgen de bestaande tabbladen, Te laat zit óók in Verzonden", () => {
   assert.equal(inVerkoopWeergave(verzondenTeLaat, "telaat", NU), true);
+  assert.deepEqual([concept, klaar, verzondenTeLaat, betaald, geannuleerd].map((r) => inVerkoopWeergave(r, "open", NU)), [true, true, true, false, false]);
   assert.equal(inVerkoopWeergave(verzondenTeLaat, "verzonden", NU), true);
   assert.equal(inVerkoopWeergave(klaar, "versturen", NU), true);
   assert.equal(inVerkoopWeergave(concept, "concept", NU), true);
@@ -261,6 +247,8 @@ const bon = (over: Partial<BonLijstRij>): BonLijstRij => ({
 
 test("bonnetjes-weergaven: toewijzen en doorbelasten zijn werklijstjes", () => {
   assert.equal(inBonWeergave(bon({}), "nieuw"), true);
+  assert.equal(inBonWeergave(bon({ status: "APPROVED" }), "open"), true);
+  assert.equal(inBonWeergave(bon({ status: "PAID" }), "open"), false);
   assert.equal(inBonWeergave(bon({ naam: null }), "toewijzen"), true);
   // Eigen bedrijfskosten horen bij niemand: die hoeven niet toegewezen te worden.
   assert.equal(inBonWeergave(bon({ naam: null, voorQ4S: true }), "toewijzen"), false);

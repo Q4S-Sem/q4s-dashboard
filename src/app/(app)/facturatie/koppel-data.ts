@@ -58,8 +58,9 @@ function gelezenVelden(json: string | null): Gelezen {
     const getal = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? v : null);
     const tekst = (v: unknown) => (typeof v === "string" && v.trim() !== "" ? v.trim() : null);
     return {
-      hours: getal(raw.hours),
-      hourlyRate: getal(raw.hourlyRate),
+      // 0 = niet kunnen lezen, geen echt tarief of aantal.
+      hours: getal(raw.hours) || null,
+      hourlyRate: getal(raw.hourlyRate) || null,
       kilometers: getal(raw.kilometers),
       iban: tekst(raw.iban),
       poNumber: tekst(raw.poNumber),

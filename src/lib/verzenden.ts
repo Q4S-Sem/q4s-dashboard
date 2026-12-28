@@ -1,3 +1,4 @@
+import { Q4S_ADRES } from "./bedrijfsadres";
 import { db } from "./db";
 import { round2 } from "./utils";
 import type { InvoiceDoc } from "./invoice-pdf";
@@ -58,9 +59,7 @@ function compact(items: (string | null | undefined)[]): string[] {
 /** Vaste Q4S-gegevens op elke factuur; een ingevuld veld bij Instellingen wint. */
 export const Q4S_FACTUUR = {
   name: "Q4S B.V.",
-  address: "Arnhemseweg 12",
-  postalCode: "2994 LA",
-  city: "Barendrecht",
+  ...Q4S_ADRES,
   country: "The Netherlands",
   iban: "NL96INGB0007873625",
   bic: "INGBNL2A",

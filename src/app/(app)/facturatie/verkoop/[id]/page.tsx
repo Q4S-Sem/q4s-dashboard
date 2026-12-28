@@ -1,21 +1,23 @@
 import { bonExBtw } from "@/lib/declaraties-doorbelasten";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { AlertTriangle, BellRing, BookUp, CheckCircle2, Mail, Paperclip, Printer, Send } from "lucide-react";
+import { AlertTriangle, BellRing, BookUp, Check, CheckCircle2, Mail, Paperclip, Printer } from "lucide-react";
 import { timesheetBijlagen } from "@/lib/send-invoice";
 import { BackLink } from "@/components/back-link";
 import { db } from "@/lib/db";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/badge";
+import { Initiaal, Kpi, KpiStrook } from "@/components/ui/lijst";
 import { SubmitButton } from "@/components/ui/submit-button";
 import { ConfirmSubmit } from "@/components/confirm-submit";
 import { INVOICE_STATUSES } from "@/lib/domain";
 import { KLANTMAIL_UIT } from "@/lib/send-invoice";
 import { herinneringAanDeBeurt } from "@/lib/cashflow";
 import { invoicePdfHref } from "@/lib/factuur-bulk";
-import { verkoopWeergaveStatus } from "@/lib/facturatie-lijsten";
+import { verkoopWeergaveStatus, vervalLabel } from "@/lib/facturatie-lijsten";
 import { isSnelStartConnected, snelStartMessage } from "@/lib/snelstart";
 import { cn, formatCurrency, formatDate, round2 } from "@/lib/utils";
+import { Melding } from "../../TestBron";
 import { InvoiceEditForm } from "../InvoiceEditForm";
 import {
   declaratiesToevoegen,
@@ -49,7 +51,7 @@ function StatusKnop({
   id: string;
   status: string;
   children: React.ReactNode;
-  variant?: "primary" | "secondary" | "outline" | "success";
+  variant?: "primary" | "secondary" | "outline" | "ghost";
 }) {
   return (
     <form action={setInvoiceStatus}>
@@ -114,8 +116,8 @@ export default async function VerkoopfactuurPage({
   const openBedrag = round2(openBonnen.reduce((s, b) => s + bonExBtw(b), 0));
 
   return (
-    <div className="space-y-6">
-      <BackLink href="/facturatie/verkoop">Terug naar verkoopfacturen</BackLink>
+    <div className="space-y-4">
+      <BackLink href="/facturatie/verkoop">Terug naar verkoop</BackLink>
 
       {sp.declaraties === "1" && (
         <p className="flex items-start gap-2 rounded-sm border border-emerald-200 bg-emerald-50 px-3 py-2 text-[13px] text-emerald-800">
@@ -189,42 +191,25 @@ export default async function VerkoopfactuurPage({
         </p>
       )}
 
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-center gap-3.5">
+        <Initiaal naam={invoice.client.companyName} groot />
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="q4s-display text-[22px]">
-              {invoice.number}
-            </h1>
-            <StatusBadge options={INVOICE_STATUSES} value={weergave} />
-          </div>
-          <p className="mt-1 text-[13px] text-ink-500">
-            {invoice.client.companyName} · {formatCurrency(invoice.total)} incl. btw · vervalt{" "}
-            <span className={teLaat ? "font-semibold text-red-700" : undefined}>
-              {formatDate(invoice.dueDate)}
-            </span>
-            {invoice.reminderCount > 0 && (
-              <>
-                {" "}
-                · {invoice.reminderCount}× herinnerd
-                {invoice.reminderSentAt ? ` (${formatDate(invoice.reminderSentAt)})` : ""}
-              </>
-            )}
+          <h1 className="flex flex-wrap items-center gap-2.5 text-[22px] font-bold tracking-[-0.025em] text-ink-900">
+            {invoice.client.companyName} <StatusBadge options={INVOICE_STATUSES} value={weergave} />
+          </h1>
+          <p className="text-[13px] text-ink-500">
+            Factuur {invoice.number}
+            {invoice.reminderCount > 0 && ` · ${invoice.reminderCount}× herinnerd${invoice.reminderSentAt ? `, laatst op ${formatDate(invoice.reminderSentAt)}` : ""}`}
           </p>
-          {!heeftMail && (
-            <p className="mt-1 text-xs text-amber-700">
-              Deze klant heeft geen factuur-e-mailadres — vul dat eerst aan bij Klanten, anders kan
-              de factuur niet verstuurd worden.
-            </p>
-          )}
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {invoice.status === "DRAFT" && (
             <>
               <StatusKnop id={invoice.id} status="READY" variant="primary">
-                <Send className="h-4 w-4" /> Naar klaar
+                <Check className="h-4 w-4" /> Klopt, klaar om te versturen
               </StatusKnop>
-              <StatusKnop id={invoice.id} status="CANCELLED" variant="outline">
+              <StatusKnop id={invoice.id} status="CANCELLED" variant="ghost">
                 Annuleren
               </StatusKnop>
             </>
@@ -235,17 +220,17 @@ export default async function VerkoopfactuurPage({
                 href={`/facturatie/verkoop/${invoice.id}/mail`}
                 className={buttonVariants({ variant: "primary" })}
               >
-                <Mail className="h-4 w-4" /> Mail voorbereiden
+                <Mail className="h-4 w-4" /> Naar de mail
               </Link>
-              <StatusKnop id={invoice.id} status="DRAFT" variant="outline">
+              <StatusKnop id={invoice.id} status="DRAFT" variant="ghost">
                 Terug naar concept
               </StatusKnop>
             </>
           )}
           {invoice.status === "SENT" && (
             <>
-              <StatusKnop id={invoice.id} status="PAID" variant="success">
-                Markeer als betaald
+              <StatusKnop id={invoice.id} status="PAID" variant="primary">
+                <Check className="h-4 w-4" /> Is betaald
               </StatusKnop>
               {teLaat && KLANTMAIL_UIT && herinneringAanDeBeurt(invoice, new Date()) && (
                 <Link href={`/facturatie/verkoop/${invoice.id}/mail?herinnering=1`} className={buttonVariants({ variant: "outline" })}>
@@ -269,7 +254,7 @@ export default async function VerkoopfactuurPage({
                   </span>
                 </ConfirmSubmit>
               )}
-              <StatusKnop id={invoice.id} status="CANCELLED" variant="outline">
+              <StatusKnop id={invoice.id} status="CANCELLED" variant="ghost">
                 Crediteren / annuleren
               </StatusKnop>
             </>
@@ -311,17 +296,33 @@ export default async function VerkoopfactuurPage({
             rel="noopener noreferrer"
             className={buttonVariants({ variant: "outline" })}
           >
-            <Printer className="h-4 w-4" /> Printen / PDF
+            <Printer className="h-4 w-4" /> PDF
           </a>
-          <Link href={`/facturatie/verkoop/${invoice.id}/mail`} className={buttonVariants({ variant: "outline" })}>
-            <Mail className="h-4 w-4" /> Conceptmail bekijken
-          </Link>
+          {invoice.status !== "READY" && (
+            <Link href={`/facturatie/verkoop/${invoice.id}/mail`} className={buttonVariants({ variant: "outline" })}>
+              <Mail className="h-4 w-4" /> Mail bekijken
+            </Link>
+          )}
         </div>
       </div>
 
+      {!heeftMail && (
+        <Melding toon="oranje">
+          Deze klant heeft nog geen e-mailadres voor facturen.{" "}
+          <Link href={`/klanten/${invoice.clientId}/bewerken`} className="font-semibold underline underline-offset-2">Adres invullen</Link>
+        </Melding>
+      )}
+
+      <KpiStrook>
+        <Kpi label="Zonder btw" waarde={formatCurrency(invoice.subtotal)} />
+        <Kpi label="Btw" waarde={formatCurrency(invoice.vatAmount)} sub={`${invoice.vatRate}%`} leeg={!invoice.vatAmount} />
+        <Kpi label="Klant betaalt" waarde={formatCurrency(invoice.total)} sub="totaal met btw" />
+        <Kpi label="Betalen vóór" waarde={formatDate(invoice.dueDate)} sub={invoice.status === "SENT" ? vervalLabel(invoice.dueDate, false, now).tekst : undefined} rood={teLaat} />
+      </KpiStrook>
+
       {/* De ingescande timesheets die bij deze factuur horen (gaan mee als bijlage). */}
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-ink-200 bg-white px-4 py-2.5 text-[13px]">
-        <span className="font-medium text-ink-700">Gekoppelde timesheets</span>
+        <span className="font-semibold text-ink-900">Timesheets bij deze factuur</span>
         {gekoppeld.map((s) => (
           <a
             key={s.id}
@@ -336,9 +337,9 @@ export default async function VerkoopfactuurPage({
           </a>
         ))}
         {gekoppeld.length === 0 && (
-          <span className="text-amber-700">geen ingescande timesheet gevonden voor deze weken — de klant krijgt dan geen bijlage</span>
+          <span className="text-amber-700">niet gevonden, de klant krijgt dan geen bijlage</span>
         )}
-        {gekoppeld.length > 0 && <span className="text-ink-400">gaan als bijlage mee met de factuur-mail</span>}
+        {gekoppeld.length > 0 && <span className="text-ink-400">gaan mee als bijlage</span>}
       </div>
 
       <InvoiceEditForm

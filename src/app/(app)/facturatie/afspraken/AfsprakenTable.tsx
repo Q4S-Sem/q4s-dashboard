@@ -81,7 +81,7 @@ export function AfsprakenTable({ rijen, acties, balk }: { rijen: AfspraakRegel[]
   return (
     <Lijst<AfspraakRegel, AfspraakWeergave>
       titel="Afspraken"
-      uitleg="Wat we per persoon hebben afgesproken. Hier rekent de hele facturatie mee."
+      uitleg="Tarieven en gegevens per persoon. Hier rekent de hele facturatie mee; rood moet eerst opgelost worden."
       acties={acties}
       balk={balk}
       rijen={rijen}
@@ -90,7 +90,7 @@ export function AfsprakenTable({ rijen, acties, balk }: { rijen: AfspraakRegel[]
       inWeergave={inAfspraakWeergave}
       zoekPlaatshouder="Zoek persoon, klant of functie…"
       zoekVelden={(r) => [r.naam, r.klantNaam, r.functie]}
-      standaardSort={{ k: "naam", op: true }}
+      standaardSort={{ k: "stand", op: false }}
       dossierHref={(r) => r.href}
       leegTekst="Geen personen in deze weergave"
     />

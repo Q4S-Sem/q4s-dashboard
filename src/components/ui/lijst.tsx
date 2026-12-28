@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatCurrency, formatDate } from "@/lib/utils";
 import { sinds, type Toon } from "@/lib/lijst";
 
 // Bouwstenen van de v2-lijsten en -dossiers (zie mockups/lijst-en-dossier.html).
@@ -54,16 +54,40 @@ const segment = (actief: boolean) =>
       : "text-ink-500 hover:text-ink-900",
   );
 
-/** Opgeslagen weergaven als gesegmenteerde knop, met aantal per weergave. */
+/** Opgeslagen weergaven als gesegmenteerde knop, met aantal per weergave. Met een
+ *  bedrag erbij worden het tegels: aantal, naam en totaal onder elkaar. */
 export function Weergaven<T extends string>({
   opties,
   actief,
   onKies,
 }: {
-  opties: readonly { id: T; label: string; aantal: number }[];
+  opties: readonly { id: T; label: string; aantal: number; bedrag?: number }[];
   actief: T;
   onKies: (id: T) => void;
 }) {
+  if (opties.some((o) => o.bedrag !== undefined)) {
+    return (
+      <div role="tablist" className="mb-1 grid w-full grid-cols-2 gap-2 sm:grid-cols-3 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
+        {opties.map((o) => (
+          <button
+            key={o.id}
+            type="button"
+            role="tab"
+            aria-selected={o.id === actief}
+            onClick={() => onKies(o.id)}
+            className={cn(
+              "min-w-0 rounded-lg border px-3 py-2 text-left transition-colors focus-visible:ring-2 focus-visible:ring-brand-200 focus-visible:outline-none",
+              o.id === actief ? "border-ink-900 bg-white ring-1 ring-ink-900" : "border-ink-200 bg-white hover:border-ink-300 hover:bg-ink-50",
+            )}
+          >
+            <span className="block truncate text-[12.5px] font-medium text-ink-600">{o.label}</span>
+            <span className={cn("block text-[18px] leading-tight font-bold tabular-nums", o.aantal ? "text-ink-900" : "text-ink-300")}>{o.aantal}</span>
+            <span className={cn("block truncate text-[12px] tabular-nums", o.aantal ? "text-ink-500" : "text-ink-300")}>{formatCurrency(o.bedrag ?? 0)}</span>
+          </button>
+        ))}
+      </div>
+    );
+  }
   return (
     <div role="tablist" className={RAIL}>
       {opties.map((o) => (
@@ -131,12 +155,12 @@ export const LIJST_ICOON =
 // doorklik, de tijdlijn en de klassen van de kleine tabellen daarin.
 // ---------------------------------------------------------------------------
 
-/** Eén cijfer in de KPI-strook. `leeg` maakt een nul lichtgrijs. */
-export function Kpi({ label, waarde, sub, leeg }: { label: string; waarde: string; sub?: string; leeg?: boolean }) {
+/** Eén cijfer in de KPI-strook. `leeg` maakt een nul lichtgrijs, `rood` wijst op een probleem. */
+export function Kpi({ label, waarde, sub, leeg, rood }: { label: string; waarde: string; sub?: string; leeg?: boolean; rood?: boolean }) {
   return (
     <div className="min-w-0 bg-white px-4 py-3.5">
       <div className="text-[12px] font-semibold text-ink-500">{label}</div>
-      <div className={cn("mt-1 truncate text-[20px] font-bold tracking-[-0.02em] tabular-nums", leeg ? "text-ink-300" : "text-ink-900")}>
+      <div className={cn("mt-1 truncate text-[20px] font-bold tracking-[-0.02em] tabular-nums", leeg ? "text-ink-300" : rood ? "text-red-700" : "text-ink-900")}>
         {waarde}
       </div>
       {sub && <div className="mt-0.5 truncate text-[12px] text-ink-400">{sub}</div>}
