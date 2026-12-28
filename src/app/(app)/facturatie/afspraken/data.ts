@@ -1,170 +1,180 @@
 import { db } from "@/lib/db";
-import {
-  afspraakSoort,
-  ontbrekendeAfspraken,
-  type AfspraakBron,
-  type AfspraakPersoon,
-} from "@/lib/afspraken-overzicht";
+import { afspraakSoort, afspraakStand, extraAfspraken, type AfspraakPersoon, type AfspraakStand } from "@/lib/afspraken-overzicht";
+import { geldVan, type AfspraakGeld } from "@/lib/afspraak-geld";
+import { zzpTermijn, ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
+import { TEST_AFSPRAKEN } from "@/lib/facturatie-testdata";
 import { cadansVanKlant } from "@/lib/facturatie-flow";
 import { cadansLabel } from "@/lib/inleverritme";
-import type { TestUrenstaat } from "@/lib/facturatie-testdata";
-import { formatWeekLabel } from "@/lib/utils";
+import { ymd } from "@/lib/week-nav";
 
-// ---------------------------------------------------------------------------
-// De ECHTE gegevens achter Afspraken: de personenlijst (/facturatie/afspraken)
-// en het dossier van één persoon (/facturatie/afspraken/[placementId]).
-//
-// Alleen ophalen en platslaan. Wat een afspraak IS, hoe hij heet en wat er
-// ontbreekt, staat in de pure laag: src/lib/afspraken-overzicht.ts.
-// ---------------------------------------------------------------------------
+// Ophalen en platslaan voor Afspraken: de lijst en het invulscherm van één persoon.
 
-/** Alle actieve plaatsingen als personenlijst. */
+/** Iedereen met een lopende plaatsing, ook als die nog niet compleet is. */
 export async function echtePersonen(): Promise<AfspraakPersoon[]> {
   const plaatsingen = await db.placement.findMany({
-    where: { status: "ACTIVE" },
-    orderBy: [{ consultant: { lastName: "asc" } }, { startDate: "desc" }],
-    select: {
-      id: true,
-      title: true,
-      costRate: true,
-      chargeRate: true,
-      rateUnit: true,
-      startDate: true,
-      clientId: true,
-      client: { select: { companyName: true, billingCycle: true } },
-      consultant: {
-        select: {
-          firstName: true,
-          lastName: true,
-          employmentType: true,
-          iban: true,
-          kvkNumber: true,
-          // Een contract mag aan de plaatsing óf aan de persoon hangen.
-          contracts: { take: 1, select: { id: true } },
-        },
-      },
-      contracts: { orderBy: { updatedAt: "desc" }, take: 1, select: { paymentTermDays: true } },
-    },
+    where: { status: { in: ["ACTIVE", "INCOMPLETE"] } },
+    orderBy: [{ consultant: { firstName: "asc" } }, { startDate: "desc" }],
+    include: { client: { select: { companyName: true, billingCycle: true } }, consultant: true },
   });
-
-  return plaatsingen.map((p): AfspraakPersoon => {
-    const soort = afspraakSoort(p.consultant.employmentType);
-    return {
-      id: p.id,
-      naam: `${p.consultant.firstName} ${p.consultant.lastName}`.trim(),
-      functie: p.title,
-      klantNaam: p.client?.companyName ?? null,
-      soort,
-      costRate: p.costRate,
-      chargeRate: p.chargeRate,
-      rateUnit: p.rateUnit,
-      betaaltermijn: p.contracts[0]?.paymentTermDays ?? null,
-      inleverritme: cadansLabel(cadansVanKlant(p.client?.billingCycle, p.startDate)),
-      ontbreekt: ontbrekendeAfspraken({
-        soort,
-        costRate: p.costRate,
-        chargeRate: p.chargeRate,
-        hasClient: p.clientId !== null,
-        iban: p.consultant.iban,
-        kvkNumber: p.consultant.kvkNumber,
-        heeftContract: p.contracts.length > 0 || p.consultant.contracts.length > 0,
-      }),
-    };
-  });
-}
-
-export type AfspraakDossier = {
-  naam: string;
-  functie: string;
-  klantNaam: string | null;
-  bron: AfspraakBron;
-  /** De laatste week met uren, als rekenvoorbeeld; null = nog niets ingeleverd. */
-  laatsteWeek: TestUrenstaat | null;
-  /** Links naar de bestaande schermen; null bestaat hier niet (echte bron). */
-  tarievenHref: string;
-  contractenHref: string;
-};
-
-/** Alles voor het dossier van één plaatsing; null als die niet bestaat. */
-export async function echtDossier(placementId: string): Promise<AfspraakDossier | null> {
-  const p = await db.placement.findUnique({
-    where: { id: placementId },
-    include: {
-      consultant: {
-        select: {
-          firstName: true,
-          lastName: true,
-          employmentType: true,
-          iban: true,
-          kvkNumber: true,
-          vatNumber: true,
-          companyName: true,
-        },
-      },
-      client: { select: { companyName: true, billingCycle: true, paymentTermDays: true, invoiceEmail: true } },
-      contracts: { orderBy: { updatedAt: "desc" }, take: 1 },
-    },
-  });
-  if (!p) return null;
-
-  const laatste = await db.timesheet.findFirst({
-    where: { placementId: p.id, status: { not: "DRAFT" } },
-    orderBy: { weekStart: "desc" },
-    select: {
-      weekStart: true,
-      overtimeHours: true,
-      kilometers: true,
-      entries: { select: { date: true, hours: true } },
-    },
-  });
-  const c = p.contracts[0] ?? null;
-
-  return {
+  return plaatsingen.map((p): AfspraakPersoon => ({
+    id: p.id,
     naam: `${p.consultant.firstName} ${p.consultant.lastName}`.trim(),
     functie: p.title,
     klantNaam: p.client?.companyName ?? null,
-    bron: {
-      plaatsing: p,
-      soort: afspraakSoort(p.consultant.employmentType),
-      klantNaam: p.client?.companyName ?? null,
-      billingCycle: p.client?.billingCycle ?? null,
-      klantTermijn: p.client?.paymentTermDays ?? null,
-      klantFactuurmail: p.client?.invoiceEmail ?? null,
-      cadans: cadansVanKlant(p.client?.billingCycle, p.startDate),
-      iban: p.consultant.iban,
-      kvkNumber: p.consultant.kvkNumber,
-      vatNumber: p.consultant.vatNumber,
-      companyName: p.consultant.companyName,
-      contract: c
-        ? {
-            number: c.number,
-            status: c.status,
-            noticePeriod: c.noticePeriod,
-            insuranceCover: c.insuranceCover,
-            paymentTermDays: c.paymentTermDays,
-            vatReverseCharge: c.vatReverseCharge,
-            invoiceEmail: c.invoiceEmail,
-            signDate: c.signDate,
-            rateDay: c.rateDay,
-            rateOvertime: c.rateOvertime,
-            rateSaturday: c.rateSaturday,
-            rateSunday: c.rateSunday,
-            rateOffshore: c.rateOffshore,
-            rateShift: c.rateShift,
-            kmRate: c.kmRate,
-          }
-        : null,
+    soort: afspraakSoort(p.consultant.employmentType),
+    costRate: p.costRate,
+    chargeRate: p.chargeRate,
+    rateUnit: p.rateUnit,
+    extra: extraAfspraken(p),
+    betaaltermijn: p.consultant.employmentType === "ZZP" ? zzpTermijn(p.consultant) : null,
+    ritme: p.client ? cadansLabel(cadansVanKlant(p.client.billingCycle, p.startDate)) : "",
+    ...afspraakStand({ heeftKlant: Boolean(p.clientId), costRate: p.costRate, chargeRate: p.chargeRate }, p.consultant),
+  }));
+}
+
+export type KlantKeuze = { id: string; naam: string; ritme: string; termijn: number; mail: string | null };
+
+export type AfspraakDossier = {
+  id: string;
+  consultantId: string;
+  naam: string;
+  status: string;
+  soort: string;
+  clientId: string;
+  klanten: KlantKeuze[];
+  geld: AfspraakGeld;
+  /** Startwaarden van de gewone velden, op veldnaam. */
+  velden: Record<string, string>;
+  /** Startstand van de vinkjes, op veldnaam. */
+  vinkjes: Record<string, boolean>;
+  stand: AfspraakStand;
+  contract: { nummer: string | null; getekend: boolean; termijn: number; regels: [string, string][] } | null;
+  /** Al gemaakte facturen die nog niet weg zijn: die zijn met de oude afspraken gerekend. */
+  concepten: { id: string; nummer: string }[];
+  /** Verandert bij elke keer opslaan, zodat het formulier de bewaarde waarden toont. */
+  versie: string;
+};
+
+export async function echtDossier(placementId: string): Promise<AfspraakDossier | null> {
+  const [p, klanten, concepten] = await Promise.all([
+    db.placement.findUnique({
+      where: { id: placementId },
+      include: { consultant: true, contracts: { orderBy: { updatedAt: "desc" }, take: 1 } },
+    }),
+    db.client.findMany({
+      orderBy: { companyName: "asc" },
+      select: { id: true, companyName: true, billingCycle: true, paymentTermDays: true, invoiceEmail: true, email: true },
+    }),
+    db.invoice.findMany({
+      where: { status: { in: ["DRAFT", "READY"] }, lines: { some: { placementId } } },
+      select: { id: true, number: true },
+    }),
+  ]);
+  if (!p) return null;
+  const c = p.consultant;
+  const contract = p.contracts[0];
+  const datum = (d: Date | null) => (d ? ymd(d) : "");
+
+  return {
+    id: p.id,
+    consultantId: c.id,
+    naam: `${c.firstName} ${c.lastName}`.trim(),
+    status: p.status,
+    soort: c.employmentType,
+    clientId: p.clientId ?? "",
+    klanten: klanten.map((k) => ({
+      id: k.id,
+      naam: k.companyName,
+      ritme: cadansLabel(cadansVanKlant(k.billingCycle, p.startDate)),
+      termijn: k.paymentTermDays,
+      mail: k.invoiceEmail || k.email,
+    })),
+    geld: geldVan(p),
+    velden: {
+      title: p.title,
+      workLocation: p.workLocation ?? "",
+      startDate: datum(p.startDate),
+      endDate: datum(p.endDate),
+      poNumber: p.poNumber ?? "",
+      invoiceAttention: p.invoiceAttention ?? "",
+      projectManager: p.projectManager ?? "",
+      invoiceEmail: p.invoiceEmail ?? "",
+      invoiceEmail2: p.invoiceEmail2 ?? "",
+      notes: p.notes ?? "",
+      maxPaidHoursPerDay: p.maxPaidHoursPerDay ? String(p.maxPaidHoursPerDay) : "",
+      paymentTermDays: String(zzpTermijn(c)),
+      bill_companyName: c.companyName ?? "",
+      bill_kvkNumber: c.kvkNumber ?? "",
+      bill_vatNumber: c.vatNumber ?? "",
+      bill_iban: c.iban ?? "",
+      bill_phone: c.phone ?? "",
+      bill_email: c.email ?? "",
+      bill_address: c.address ?? "",
+      bill_postalCode: c.postalCode ?? "",
+      bill_city: c.city ?? "",
+      bill_dateOfBirth: datum(c.dateOfBirth),
+      bill_nationality: c.nationality ?? "",
+      bill_bsn: c.bsn ?? "",
     },
-    laatsteWeek:
-      laatste && laatste.entries.length > 0
-        ? {
-            weekLabel: formatWeekLabel(laatste.weekStart).toLowerCase(),
-            entries: laatste.entries,
-            overtimeHours: laatste.overtimeHours,
-            kilometers: laatste.kilometers,
-          }
-        : null,
-    tarievenHref: `/plaatsingen/${p.id}/tarieven`,
-    contractenHref: `/plaatsingen/${p.id}/contracten`,
+    vinkjes: {
+      vatReverseCharge: p.vatReverseCharge,
+      salesVatReverseCharge: p.salesVatReverseCharge,
+      hoursViaPortal: p.hoursViaPortal,
+      noReminder: p.noReminder,
+      alwaysReview: p.alwaysReview,
+    },
+    stand: afspraakStand({ heeftKlant: Boolean(p.clientId), costRate: p.costRate, chargeRate: p.chargeRate }, c),
+    contract: contract
+      ? {
+          nummer: contract.number,
+          getekend: contract.status === "SIGNED",
+          termijn: contract.paymentTermDays,
+          regels: (
+            [
+              ["Dagtarief", contract.rateDay],
+              ["Overuren", contract.rateOvertime],
+              ["Zaterdag", contract.rateSaturday],
+              ["Zondag", contract.rateSunday],
+              ["Offshore", contract.rateOffshore],
+              ["Ploegendienst", contract.rateShift],
+              ["Kilometers", contract.kmRate],
+            ] as [string, string | null][]
+          ).flatMap(([label, w]): [string, string][] => (w?.trim() ? [[label, w.trim()]] : [])),
+        }
+      : null,
+    concepten: concepten.map((f) => ({ id: f.id, nummer: f.number })),
+    versie: `${p.updatedAt.getTime()}-${c.updatedAt.getTime()}`,
+  };
+}
+
+/** Voorbeeldpersoon voor Testmodus; opslaan staat daar uit. */
+export function testDossier(placementId: string): AfspraakDossier | null {
+  const k = TEST_AFSPRAKEN.find((x) => x.placementId === placementId);
+  if (!k) return null;
+  const { iban, kvkNumber, vatNumber, companyName } = k.persoon;
+  return {
+    id: k.placementId,
+    consultantId: "test",
+    naam: k.naam,
+    status: "ACTIVE",
+    soort: k.isZZP ? "ZZP" : "LOONDIENST",
+    clientId: "test-klant",
+    klanten: [{ id: "test-klant", naam: k.klantNaam, ritme: cadansLabel(k.cadans), termijn: k.klant.paymentTermDays, mail: k.klant.invoiceEmail }],
+    geld: geldVan(k.plaatsing),
+    velden: {
+      title: k.functie,
+      workLocation: k.plaatsing.workLocation ?? "",
+      startDate: k.plaatsing.startDate ? ymd(k.plaatsing.startDate) : "2027-01-04",
+      paymentTermDays: String(ZZP_PAYMENT_TERM_DAYS),
+      bill_companyName: companyName ?? "",
+      bill_kvkNumber: kvkNumber ?? "",
+      bill_vatNumber: vatNumber ?? "",
+      bill_iban: iban ?? "",
+    },
+    vinkjes: { vatReverseCharge: Boolean(k.plaatsing.vatReverseCharge), salesVatReverseCharge: Boolean(k.plaatsing.salesVatReverseCharge) },
+    stand: { blokkeert: [], letOp: iban ? [] : ["IBAN"] },
+    contract: null,
+    concepten: [],
+    versie: "test",
   };
 }

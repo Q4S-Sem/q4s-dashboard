@@ -1,5 +1,5 @@
 import { echteFacturatie } from "@/lib/livegang";
-import { Settings } from "lucide-react";
+import { Plus, Settings } from "lucide-react";
 import Link from "next/link";
 import { buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -16,8 +16,7 @@ import { AfsprakenTable, type AfspraakRegel } from "./AfsprakenTable";
 
 // ---------------------------------------------------------------------------
 // FACTURATIE · AFSPRAKEN (/facturatie/afspraken) — eerst de PERSONEN, dan de
-// afspraken. Per persoon het tarief, de betaaltermijn, het inleverritme en of
-// de afspraak compleet is; klikken opent het dossier met álle afspraken.
+// afspraken. Klikken opent het scherm waar je alles van die persoon invult.
 //
 // Boven de lijst de "Voorstellen": velden die bij dezelfde plaatsing 2× of meer
 // met de hand gecorrigeerd zijn (afspraakVoorstellen). Die horen hier en niet
@@ -76,12 +75,14 @@ export default async function AfsprakenPage({
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
       <AfsprakenTable
         rijen={rijen}
-        echt={echt}
         acties={
           <>
             <Link href="/facturatie/instellingen" className={buttonVariants({ variant: "outline", size: "sm" })}>
               <Settings className="h-4 w-4" /> Regels &amp; instellingen
             </Link>
+            <Actie href={echt ? "/plaatsingen/nieuw" : null} variant="primary">
+              <Plus className="h-3.5 w-3.5" /> Nieuwe persoon
+            </Actie>
             <BronSchakelaar basePath="/facturatie/afspraken" echt={echt} />
           </>
         }
@@ -120,7 +121,7 @@ export default async function AfsprakenPage({
                         </ActieCel>
                         <ActieCel>
                           <Actie
-                            href={echt ? `/plaatsingen/${v.placementId}/tarieven` : null}
+                            href={echt ? `/facturatie/afspraken/${v.placementId}` : null}
                             variant="primary"
                             title="De afspraak aanpassen"
                           >

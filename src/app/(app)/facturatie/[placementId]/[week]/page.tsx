@@ -124,6 +124,7 @@ export default async function DossierPage({
             <h1 className="truncate text-[18px] font-bold tracking-[-0.025em] text-ink-900">{row.naam}</h1>
             <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[12.5px] text-ink-500">
               <span className="truncate">{row.klantNaam ?? "geen klant"}</span>
+              <Link href={`/facturatie/afspraken/${placementId}`} className="font-medium text-ink-700 underline underline-offset-2 hover:text-ink-900">Afspraken</Link>
               <span className="text-ink-300">·</span>
               <span className="whitespace-nowrap">{dossier.week.label} · {dossier.week.bereik}</span>
               <Pil toon={status.toon}>{status.label}</Pil>

@@ -62,7 +62,7 @@ export async function stuurTimesheetHerinneringen(now: Date = new Date()): Promi
   if (now.getTime() <= week.deadline.getTime()) return { aan: true, week: week.key, verstuurd: [], overgeslagen: [] };
 
   const { rows } = await getWeekOverview(week.key, now);
-  const teLaat = rows.filter((r) => r.status === "NIET_INGELEVERD" && !r.wachtkamerSinds);
+  const teLaat = rows.filter((r) => r.status === "NIET_INGELEVERD" && !r.wachtkamerSinds && !r.noReminder);
   const al = await db.timesheetHerinnering.findMany({
     where: { weekKey: week.key, consultantId: { in: teLaat.map((r) => r.consultantId) } },
     select: { consultantId: true },

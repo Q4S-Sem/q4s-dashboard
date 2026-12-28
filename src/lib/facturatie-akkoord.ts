@@ -255,6 +255,10 @@ export async function akkoordWeken(opts: {
   for (const kandidaat of kandidaten) {
     const placementId = kandidaat.placementId;
     if (!placementId) continue;
+    if (gekozen === null && kandidaat.alwaysReview) {
+      overgeslagen.push({ naam: kandidaat.naam, reden: "staat bij Afspraken op altijd zelf controleren" });
+      continue;
+    }
 
     // ALTIJD vers beoordelen: de browser bepaalt niet of een week goed was.
     const dossier = await getWeekDossier(placementId, opts.weekKey, now);

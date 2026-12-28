@@ -124,9 +124,9 @@ export default async function FacturatieInstellingenPage({
               uitleg="Wijkt het percentage af zonder dat 'btw verlegd' is afgesproken, dan komt er een melding."
             />
             <Regel
-              label="Betaaltermijn naar freelancers"
+              label="Standaard betaaltermijn naar freelancers"
               value={`${ZZP_PAYMENT_TERM_DAYS} dagen`}
-              uitleg="De uitvoerdatum in het SEPA-bestand = factuurdatum + dit aantal dagen."
+              uitleg="De uitvoerdatum in het SEPA-bestand = factuurdatum + dit aantal dagen, tenzij je bij Afspraken een andere termijn invult."
             />
             <Regel
               label="Ander IBAN dan geregistreerd"

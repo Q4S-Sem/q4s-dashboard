@@ -18,6 +18,7 @@ import { extractDocumentMeta, extractContractRates, CvExtractError } from "@/lib
 import { plaatsingUitContract, type ContractTarieven, type TariefKant } from "@/lib/contract-tarieven";
 import { authRequired, currentUser } from "@/lib/session";
 import { syncPlaatsingStatus } from "@/lib/plaatsing-status";
+import { MAX_ZZP_TERMIJN } from "@/lib/betalingen";
 
 // Placement fields WITHOUT the consultant link (resolved separately so a new
 // placement can either pick an existing person or create one inline).
@@ -110,6 +111,16 @@ const PlacementCoreSchema = z.object({
 
 const PlacementSchema = PlacementCoreSchema.extend({
   consultantId: z.string().min(1, "Werknemer is verplicht"),
+});
+
+// Wat alleen op het afsprakenscherm (/facturatie/afspraken/[placementId]) staat.
+const AfspraakSchema = z.object({
+  employmentType: z.enum(EMPLOYMENT_VALUES),
+  paymentTermDays: z.coerce.number().int().min(0).max(MAX_ZZP_TERMIJN, `Maximaal ${MAX_ZZP_TERMIJN} dagen`).optional(),
+  maxPaidHoursPerDay: z.coerce.number().positive().max(24, "Maximaal 24 uur").optional(),
+  hoursViaPortal: z.coerce.boolean().default(false),
+  noReminder: z.coerce.boolean().default(false),
+  alwaysReview: z.coerce.boolean().default(false),
 });
 
 // A new person created inline from the "Nieuwe plaatsing" flow.
@@ -402,6 +413,8 @@ export async function updatePlacement(
   if (!parsed.success) return parsed.state;
   const meeruren = meerurenFout(parsed.data);
   if (meeruren) return meeruren;
+  const afspraak = formData.get("vanaf") === "afspraken" ? parseForm(AfspraakSchema, formData) : null;
+  if (afspraak && !afspraak.success) return afspraak.state;
 
   // Factuur- & betaalgegevens van de (oorspronkelijke) werknemer, als ze meekwamen.
   const billId = String(formData.get("bill_consultantId") ?? "");
@@ -428,16 +441,35 @@ export async function updatePlacement(
     revalidatePath(`/werknemers/${billId}`);
   }
 
-  await db.placement.update({
-    where: { id },
-    data: { consultantId: parsed.data.consultantId, ...coreToData(parsed.data) },
-  });
+  if (afspraak) {
+    const { employmentType, paymentTermDays, maxPaidHoursPerDay, ...vinkjes } = afspraak.data;
+    await db.$transaction([
+      db.placement.update({
+        where: { id },
+        data: { ...coreToData(parsed.data), maxPaidHoursPerDay: maxPaidHoursPerDay ?? null, ...vinkjes },
+      }),
+      db.consultant.update({
+        where: { id: parsed.data.consultantId },
+        // Zonder veld (in dienst) blijft de termijn staan zoals hij was.
+        data: { employmentType, ...(formData.has("paymentTermDays") ? { paymentTermDays: paymentTermDays ?? null } : {}) },
+      }),
+    ]);
+  } else {
+    await db.placement.update({
+      where: { id },
+      data: { consultantId: parsed.data.consultantId, ...coreToData(parsed.data) },
+    });
+  }
   await verversFactuurKlantInfo(parsed.data.clientId);
   await zetDienstverband(parsed.data.consultantId, formData);
   await syncPlaatsingStatus({ id });
   if (billId && billId !== parsed.data.consultantId) await syncPlaatsingStatus({ consultantId: billId });
   revalidatePath("/plaatsingen");
   revalidatePath(`/plaatsingen/${id}`);
+  if (afspraak) {
+    revalidatePath("/facturatie", "layout");
+    redirect(`/facturatie/afspraken/${id}?bewaard=1`);
+  }
   redirect(`/plaatsingen/${id}`);
 }
 

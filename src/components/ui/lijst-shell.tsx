@@ -106,7 +106,8 @@ export function Lijst<T extends { id: string }, W extends string>({
   standaardSort: Sort;
   /** De inhoud van het snel-paneel van de aangeklikte rij. */
   paneel?: (r: T) => PaneelInhoud;
-  /** Dubbelklik + "open als pagina" in het paneel; null = geen detailpagina. */
+  /** Dubbelklik + "open als pagina" in het paneel; zonder paneel opent één klik hem.
+   *  null = geen detailpagina. */
   dossierHref?: (r: T) => string | null;
   leegTekst: string;
   /** Eén regel onder de tabel, naast "n van m". */
@@ -220,9 +221,9 @@ export function Lijst<T extends { id: string }, W extends string>({
               return (
                 <tr
                   key={r.id}
-                  onClick={() => paneel && setPeekId(r.id)}
-                  onDoubleClick={href ? () => router.push(href) : undefined}
-                  className={cn(paneel && "group cursor-pointer", peekId === r.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
+                  onClick={() => (paneel ? setPeekId(r.id) : href && router.push(href))}
+                  onDoubleClick={paneel && href ? () => router.push(href) : undefined}
+                  className={cn((paneel || href) && "group cursor-pointer", peekId === r.id ? "[&>td]:bg-brand-50" : "hover:[&>td]:bg-ink-50")}
                 >
                   {kolommen.map((c, i) => (
                     <td

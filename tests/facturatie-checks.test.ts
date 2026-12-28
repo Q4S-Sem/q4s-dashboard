@@ -887,3 +887,11 @@ test("dinsdag 11:59 is op tijd, dinsdag 12:01 is te laat", () => {
   assert.equal(check(evaluateFacturatieWeek({ ...leeg, now: new Date(2026, 9, 6, 11, 59) }).checks, "timesheet-tijdig").level, "ok");
   assert.equal(check(evaluateFacturatieWeek({ ...leeg, now: new Date(2026, 9, 6, 12, 1) }).checks, "timesheet-tijdig").level, "warn");
 });
+
+test("uren uit het klantportaal hebben geen handtekening nodig", () => {
+  const x = basis();
+  const met = (hoursViaPortal: boolean) =>
+    check(evaluateFacturatieWeek({ ...x, placement: { ...x.placement!, hoursViaPortal }, timesheet: { ...x.timesheet!, signaturePresent: false } }).checks, "timesheet-handtekening").level;
+  assert.equal(met(false), "error");
+  assert.equal(met(true), "ok");
+});

@@ -88,6 +88,8 @@ export type PlacementTerms = SurchargeConfig & {
   vatReverseCharge: boolean;
   /** Maximaal uit te betalen uren per dag (pauze eraf). null = geen afspraak. */
   maxPaidHoursPerDay: number | null;
+  /** Uren uit het klantportaal: de export is het bewijs, geen handtekening nodig. */
+  hoursViaPortal?: boolean;
   /** Wie de urenstaat mag aftekenen. Leeg = niet vastgelegd (dan niet te toetsen). */
   approverNames: string[];
   /** De afgesproken valuta; alles anders op de factuur is een fout. */
@@ -687,9 +689,11 @@ export function evaluateFacturatieWeek(input: FacturatieCheckInput): FacturatieC
     add(
       "timesheet",
       "timesheet-handtekening",
-      ts.signaturePresent === true ? "ok" : ts.signaturePresent === false ? "error" : "warn",
-      ts.signaturePresent === false ? "Handtekening ontbreekt" : "Ondertekend",
-      ts.signaturePresent === true
+      p?.hoursViaPortal || ts.signaturePresent === true ? "ok" : ts.signaturePresent === false ? "error" : "warn",
+      p?.hoursViaPortal ? "Uren uit het klantportaal" : ts.signaturePresent === false ? "Handtekening ontbreekt" : "Ondertekend",
+      p?.hoursViaPortal
+        ? "Afgesproken is dat de uren uit het portaal van de klant komen; een handtekening is niet nodig."
+        : ts.signaturePresent === true
         ? `Getekend${schoon(ts.signerName) ? ` door ${schoon(ts.signerName)}` : ""}.`
         : ts.signaturePresent === false
           ? "Er staat geen handtekening van de opdrachtgever op de urenstaat — vraag een getekende versie op."

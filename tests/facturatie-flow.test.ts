@@ -4,7 +4,6 @@ import {
   afspraakVoorstellen,
   bronVanCheck,
   afspraakRegels,
-  afspraakVinkjes,
   cadansVanKlant,
   eersteStap,
   geldTegels,
@@ -320,22 +319,6 @@ test("afspraakRegels: btw verlegd staat er als zodanig", () => {
 test("afspraakRegels: iemand in loondienst stuurt geen eigen factuur", () => {
   const regels = afspraakRegels({ ...KAAL, isZZP: false }).filter((r) => r.groep === "factuur");
   assert.deepEqual(regels.map((r) => r.label), ["Btw naar de klant"]);
-});
-
-test("afspraakVinkjes: alleen btw en loondienst liggen al in de database vast", () => {
-  const vinkjes = afspraakVinkjes({ isZZP: true, vatReverseCharge: true });
-  assert.deepEqual(
-    vinkjes.map((v) => [v.key, v.aan, v.vastgelegd]),
-    [
-      ["herinnering", true, false],
-      ["portaal", false, false],
-      ["loon", false, true],
-      ["btw", true, true],
-      ["zelf", false, false],
-    ],
-  );
-  const loon = afspraakVinkjes({ isZZP: false, vatReverseCharge: false });
-  assert.equal(loon.find((v) => v.key === "loon")?.aan, true);
 });
 
 // ===========================================================================

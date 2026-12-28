@@ -7,11 +7,16 @@ import { isOntvangenFactuurBetaalbaar } from "./facturatiebeleid";
 // ---------------------------------------------------------------------------
 // Uitgaande betalingen: door freelancers aangeleverde en door een mens
 // goedgekeurde ReceivedInvoices → een SEPA-bestand voor ING. Vervaldatum/uitvoer =
-// factuurdatum + ZZP_PAYMENT_TERM_DAYS ("30 dagen na factuurdatum").
+// factuurdatum + de termijn van die persoon (standaard 30 dagen).
 // ---------------------------------------------------------------------------
 
 /** Betaaltermijn richting ZZP'ers (dagen na factuurdatum). */
 export const ZZP_PAYMENT_TERM_DAYS = 30;
+/** Langste termijn die je per persoon kunt afspreken. */
+export const MAX_ZZP_TERMIJN = 90;
+
+/** De termijn van deze persoon (Afspraken), anders de standaard. */
+export const zzpTermijn = (c: { paymentTermDays: number | null }) => c.paymentTermDays ?? ZZP_PAYMENT_TERM_DAYS;
 
 export type PayableRow = {
   id: string;
@@ -23,6 +28,7 @@ export type PayableRow = {
   total: number;
   issueDate: Date;
   executionDate: Date; // factuurdatum + termijn
+  termijnDagen: number;
   status: string;
   hasIban: boolean;
 };
@@ -32,14 +38,14 @@ export async function payableReceivedInvoices(): Promise<PayableRow[]> {
   const rows = await db.receivedInvoice.findMany({
     where: { status: "APPROVED" },
     include: {
-      consultant: { select: { firstName: true, lastName: true, companyName: true, iban: true } },
+      consultant: { select: { firstName: true, lastName: true, companyName: true, iban: true, paymentTermDays: true } },
     },
     orderBy: { issueDate: "asc" },
   });
   return rows.flatMap((p) => {
     if (!isOntvangenFactuurBetaalbaar(p.status) || !p.issueDate || !p.number?.trim()) return [];
     const exec = new Date(p.issueDate);
-    exec.setDate(exec.getDate() + ZZP_PAYMENT_TERM_DAYS);
+    exec.setDate(exec.getDate() + zzpTermijn(p.consultant));
     const name = p.consultant.companyName?.trim() || `${p.consultant.firstName} ${p.consultant.lastName}`;
     const iban = p.consultant.iban?.trim() || null;
     return {
@@ -51,6 +57,7 @@ export async function payableReceivedInvoices(): Promise<PayableRow[]> {
       total: p.amount,
       issueDate: p.issueDate,
       executionDate: exec,
+      termijnDagen: zzpTermijn(p.consultant),
       status: p.status,
       hasIban: Boolean(iban),
     };

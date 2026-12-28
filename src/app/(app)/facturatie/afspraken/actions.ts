@@ -9,8 +9,8 @@ import { currentUser } from "@/lib/session";
 // ---------------------------------------------------------------------------
 // De acties van Afspraken (/facturatie/afspraken).
 //
-// De afspraken zélf worden hier niet aangeraakt: "Afspraak maken" stuurt naar de
-// bestaande tarievenpagina van de plaatsing. Het enige dat dit scherm bewaart is
+// De afspraken zélf slaat `updatePlacement` (plaatsingen/actions.ts) op, dezelfde
+// actie als bij de plaatsing. Het enige dat hier bewaard wordt is
 // welk VOORSTEL iemand heeft weggeklikt — een aantekening, geen afspraak.
 // ---------------------------------------------------------------------------
 

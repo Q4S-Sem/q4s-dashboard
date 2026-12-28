@@ -66,6 +66,8 @@ model Consultant {
 
   // Bank & emergency
   iban           String?
+  /// Binnen hoeveel dagen na factuurdatum wij hem betalen; null = standaard (30).
+  paymentTermDays Int?
   emergencyName  String?
   emergencyPhone String?
 
@@ -320,6 +322,12 @@ model Placement {
   /// schrijft de freelancer 12 u, dan is de pauze niet verrekend — de controle in
   /// src/lib/facturatie-checks.ts meldt dat. null = geen afspraak, geen controle.
   maxPaidHoursPerDay Float?
+  /// Uren komen uit het portaal van de klant: geen handtekening op de urenstaat nodig.
+  hoursViaPortal Boolean @default(false)
+  /// Nooit automatisch mailen als zijn timesheet ontbreekt.
+  noReminder     Boolean @default(false)
+  /// Altijd zelf bekijken: niet meenemen met "alle groene weken verwerken".
+  alwaysReview   Boolean @default(false)
   /// Wie bij de klant de urenstaat MAG aftekenen, als één komma-gescheiden veld
   /// ("P. Jansen, M. de Boer"). Leeg = niet vastgelegd; dan kan de bevoegdheid
   /// niet getoetst worden en blijft het bij een waarschuwing.

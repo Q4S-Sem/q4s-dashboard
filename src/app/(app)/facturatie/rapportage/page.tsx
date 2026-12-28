@@ -29,7 +29,7 @@ import { buildMargeOverzicht, type MargeRegel } from "@/lib/marge-overzicht";
 import { summarizeRecurringFaults, type PastFault } from "@/lib/facturatie-detecties";
 import { matchSalesInvoices, steekproefChecklist } from "@/lib/steekproef";
 import { cashflowPrognose } from "@/lib/cashflow";
-import { ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
+import { zzpTermijn } from "@/lib/betalingen";
 import { FACTURATIE_ENTITY, ACCEPT_KEY } from "@/lib/facturatie-week";
 
 // ---------------------------------------------------------------------------
@@ -293,14 +293,14 @@ export default async function RapportagePage({ searchParams }: { searchParams: P
     db.invoice.findMany({ where: { status: { in: ["SENT", "OVERDUE"] } }, select: { total: true, dueDate: true } }),
     db.receivedInvoice.findMany({
       where: { status: { not: "PAID" } },
-      select: { amount: true, issueDate: true, createdAt: true },
+      select: { amount: true, issueDate: true, createdAt: true, consultant: { select: { paymentTermDays: true } } },
     }),
   ]);
   const prognose = cashflowPrognose(
     openVerkoop.map((i) => ({ bedrag: i.total, datum: i.dueDate })),
     openInkoop.map((r) => {
       const d = new Date(r.issueDate ?? r.createdAt);
-      d.setDate(d.getDate() + ZZP_PAYMENT_TERM_DAYS);
+      d.setDate(d.getDate() + zzpTermijn(r.consultant));
       return { bedrag: r.amount, datum: d };
     }),
     nu,
@@ -390,7 +390,7 @@ export default async function RapportagePage({ searchParams }: { searchParams: P
           </CardTitle>
           <p className="text-xs text-ink-500">
             Binnen = open verkoopfacturen op hun vervaldatum (te laat telt deze week). Eruit = openstaande
-            freelancerfacturen, {ZZP_PAYMENT_TERM_DAYS} dagen na factuurdatum.
+            freelancerfacturen op de betaaltermijn uit Afspraken.
             {laagste < 0 && (
               <span className="ml-1 font-semibold text-red-700">
                 Let op: het saldo zakt tot {formatCurrency(laagste)} — eerst innen, dan uitbetalen.

@@ -601,69 +601,6 @@ export function afspraakRegels(p: AfspraakPlaatsing): AfspraakRegel[] {
   return regels;
 }
 
-/** Eén uitzonderings-vinkje per persoon (mockup `mockups/a1-afspraken.html`). */
-export type AfspraakVinkje = {
-  key: "herinnering" | "portaal" | "loon" | "btw" | "zelf";
-  label: string;
-  sub: string;
-  aan: boolean;
-  /** Ligt deze keuze al in de database vast? Zo niet: v2 toont hem, nog zonder opslag. */
-  vastgelegd: boolean;
-};
-
-/**
- * De vijf uitzonderingen per persoon. Twee ervan staan al in de database (btw
- * verlegd en loondienst); de andere drie krijgen hun kolom pas bij de overstap
- * (zie "Bij livegang nodig" in docs/processen/A1-week-verwerken.md). Die staan
- * daarom op hun standaardwaarde met `vastgelegd: false` — zo liegt het scherm
- * niet over wat er bewaard is.
- */
-export function afspraakVinkjes(x: {
-  isZZP: boolean;
-  vatReverseCharge: boolean;
-  herinnering?: boolean;
-  viaPortaal?: boolean;
-  altijdZelf?: boolean;
-}): AfspraakVinkje[] {
-  return [
-    {
-      key: "herinnering",
-      label: "Herinnering sturen op woensdag 08:00",
-      sub: "Uitzetten als je deze persoon zelf belt",
-      aan: x.herinnering ?? true,
-      vastgelegd: false,
-    },
-    {
-      key: "portaal",
-      label: "Uren komen via het klantportaal",
-      sub: "Geen handtekening op de timesheet nodig; de portaal-export is het bewijs",
-      aan: x.viaPortaal ?? false,
-      vastgelegd: false,
-    },
-    {
-      key: "loon",
-      label: "Loon in plaats van factuur",
-      sub: "Geen ZZP-factuur verwacht (detachering in loondienst)",
-      aan: !x.isZZP,
-      vastgelegd: true,
-    },
-    {
-      key: "btw",
-      label: "Btw verlegd",
-      sub: "De factuur van deze persoon is 0% btw",
-      aan: x.vatReverseCharge,
-      vastgelegd: true,
-    },
-    {
-      key: "zelf",
-      label: "Altijd zelf controleren",
-      sub: "Nooit automatisch doorzetten, ook niet als alles klopt",
-      aan: x.altijdZelf ?? false,
-      vastgelegd: false,
-    },
-  ];
-}
-
 // ===========================================================================
 // Landcode uit de klantkaart
 // ===========================================================================

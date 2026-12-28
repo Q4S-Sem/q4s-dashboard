@@ -3,6 +3,7 @@ import { vrijeWeken, weekEntityId } from "@/lib/facturatie-week";
 import { wekenInPeriode } from "@/lib/facturatie-volgende";
 import { recenteWeken, weekSlotVanDatum } from "@/lib/week-koppeling";
 import { celStatus, type CelStatus } from "@/lib/weekmatrix";
+import { afspraakStand } from "@/lib/afspraken-overzicht";
 
 // shortcut: een jaar terug; ouder open werk alleen nog via Inkoop/Verkoop, langer maken als dat voorkomt.
 const WEKEN_TERUG = 53;
@@ -12,7 +13,7 @@ export type MatrixRij = {
   consultantId: string;
   persoon: string;
   klant: string | null;
-  /** Wat er nog mist aan de plaatsing zelf (klant of tarief); dan kan er niet gefactureerd worden. */
+  /** Er mist iets bij Afspraken waardoor er niet gefactureerd kan worden. */
   onvolledig: boolean;
   cellen: Record<string, CelStatus>;
 };
@@ -30,7 +31,7 @@ export async function weekMatrix(nu: Date): Promise<{ weken: string[]; rijen: Ma
       select: {
         id: true, consultantId: true, status: true, startDate: true, endDate: true, costRate: true, chargeRate: true,
         client: { select: { companyName: true } },
-        consultant: { select: { firstName: true, lastName: true, employmentType: true } },
+        consultant: true,
       },
       orderBy: [{ consultant: { firstName: "asc" } }, { startDate: "asc" }],
     }),
@@ -67,7 +68,7 @@ export async function weekMatrix(nu: Date): Promise<{ weken: string[]; rijen: Ma
       consultantId: p.consultantId,
       persoon: `${p.consultant.firstName} ${p.consultant.lastName}`.trim(),
       klant: p.client?.companyName ?? null,
-      onvolledig: !p.client || !(p.chargeRate > 0) || (zzp && !(p.costRate > 0)),
+      onvolledig: afspraakStand({ heeftKlant: Boolean(p.client), costRate: p.costRate, chargeRate: p.chargeRate }, p.consultant).blokkeert.length > 0,
       cellen: Object.fromEntries(
         weken.map((w): [string, CelStatus] => {
           const t = staat.get(`${p.id}|${w}`);

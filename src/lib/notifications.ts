@@ -1,4 +1,4 @@
-import { ZZP_PAYMENT_TERM_DAYS } from "./betalingen";
+import { zzpTermijn } from "./betalingen";
 import { db } from "@/lib/db";
 import { docWaarden, vervalMelding, vrijeDatum, VERVAL_WAARSCHUWING_DAGEN } from "@/lib/contracten-lijst";
 import { eindeStatus } from "@/lib/plaatsing-einde";
@@ -151,17 +151,14 @@ export async function getNotifications(): Promise<Notifications> {
       : `/facturatie?week=${scanWeek}${scan?.consultantId ? "" : "&tab=bestanden"}`;
 
   // ZZP-facturen betalen: melding vanaf 2 dagen vóór de vervaldatum
-  // (factuurdatum + ZZP_PAYMENT_TERM_DAYS), en rood zodra hij voorbij is.
-  const openInkoop = { status: { in: ["NEW", "APPROVED"] } };
-  const [betaalLate, betaalBinnenkort] = await Promise.all([
-    db.receivedInvoice.count({ where: { ...openInkoop, issueDate: { lt: addDays(startToday, -ZZP_PAYMENT_TERM_DAYS) } } }),
-    db.receivedInvoice.count({
-      where: {
-        ...openInkoop,
-        issueDate: { gte: addDays(startToday, -ZZP_PAYMENT_TERM_DAYS), lt: addDays(startToday, 3 - ZZP_PAYMENT_TERM_DAYS) },
-      },
-    }),
-  ]);
+  // (factuurdatum + de termijn van die persoon), en rood zodra hij voorbij is.
+  const openInkoop = await db.receivedInvoice.findMany({
+    where: { status: { in: ["NEW", "APPROVED"] }, issueDate: { not: null } },
+    select: { issueDate: true, consultant: { select: { paymentTermDays: true } } },
+  });
+  const betaaldagen = openInkoop.map((f) => addDays(f.issueDate!, zzpTermijn(f.consultant)));
+  const betaalLate = betaaldagen.filter((d) => d < startToday).length;
+  const betaalBinnenkort = betaaldagen.filter((d) => d >= startToday && d < addDays(startToday, 3)).length;
 
   // Plaatsingen in hun laatste maand (of al over de einddatum maar nog actief).
   const lopend = await db.placement.findMany({

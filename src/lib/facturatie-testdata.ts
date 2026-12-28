@@ -1,7 +1,7 @@
 import type { PayableRow } from "./betalingen";
 import type { Afwijking, Ernst } from "./afwijking-tekst";
-import type { AfspraakBron, AfspraakPersoon, AfspraakSoort } from "./afspraken-overzicht";
-import { ontbrekendeAfspraken } from "./afspraken-overzicht";
+import { afspraakStand, extraAfspraken, type AfspraakPersoon, type AfspraakSoort } from "./afspraken-overzicht";
+import type { SurchargeConfig } from "./toeslag";
 import type { CheckBron } from "./facturatie-flow";
 import type { BonLijstRij, InkoopLijstRij, VerkoopLijstRij } from "./facturatie-lijsten";
 import type {
@@ -226,6 +226,7 @@ export function testPayables(now: Date): PayableRow[] {
       total,
       issueDate: new Date(executionDate.getTime() - TERMIJN_DAGEN * DAG),
       executionDate,
+      termijnDagen: TERMIJN_DAGEN,
       status: "APPROVED",
       hasIban: true,
     };
@@ -535,12 +536,12 @@ export type TestAfspraak = {
   /** ZZP, via een bureau, of eigen personeel in loondienst. */
   soort: AfspraakSoort;
   cadans: Cadans;
-  plaatsing: AfspraakPlaatsing & AfspraakBron["plaatsing"];
+  plaatsing: AfspraakPlaatsing & SurchargeConfig & { allIn?: boolean; title?: string | null; startDate?: Date | null; endDate?: Date | null; workLocation?: string | null; approverNames?: string | null; currency?: string | null; maxPaidHoursPerDay?: number | null };
   /** Wat bij de klant hoort: het facturatieritme, de termijn en de factuurmail. */
   klant: { billingCycle: string; paymentTermDays: number; invoiceEmail: string | null };
   /** Wat bij de persoon zelf hoort (dossier). */
   persoon: { iban: string | null; kvkNumber: string | null; vatNumber: string | null; companyName: string | null };
-  contract: AfspraakBron["contract"];
+  contract: typeof TEST_CONTRACT | null;
   /** De laatste week met uren, of null als er nog niets is ingeleverd. */
   laatsteWeek: TestUrenstaat | null;
   href: string | null;
@@ -752,36 +753,14 @@ export function testAfspraakPersonen(): AfspraakPersoon[] {
     costRate: k.plaatsing.costRate,
     chargeRate: k.plaatsing.chargeRate,
     rateUnit: k.plaatsing.rateUnit ?? "HOUR",
-    betaaltermijn: k.contract?.paymentTermDays ?? null,
-    inleverritme: cadansLabel(k.cadans),
-    ontbreekt: ontbrekendeAfspraken({
-      soort: k.soort,
-      costRate: k.plaatsing.costRate,
-      chargeRate: k.plaatsing.chargeRate,
-      hasClient: true,
-      iban: k.persoon.iban,
-      kvkNumber: k.persoon.kvkNumber,
-      heeftContract: k.contract !== null,
-    }),
+    extra: extraAfspraken(k.plaatsing),
+    betaaltermijn: k.isZZP ? TERMIJN_DAGEN : null,
+    ritme: cadansLabel(k.cadans),
+    ...afspraakStand(
+      { heeftKlant: true, costRate: k.plaatsing.costRate, chargeRate: k.plaatsing.chargeRate },
+      { employmentType: k.isZZP ? "ZZP" : "LOONDIENST", phone: "test", email: "test", address: "test", postalCode: "test", city: "test", nationality: "test", bsn: "test", dateOfBirth: new Date(0), ...k.persoon },
+    ),
   }));
-}
-
-/** Eén voorbeeldkaart als `AfspraakBron` voor het dossier. */
-export function testAfspraakBron(k: TestAfspraak): AfspraakBron {
-  return {
-    plaatsing: k.plaatsing,
-    soort: k.soort,
-    klantNaam: k.klantNaam,
-    billingCycle: k.klant.billingCycle,
-    klantTermijn: k.klant.paymentTermDays,
-    klantFactuurmail: k.klant.invoiceEmail,
-    cadans: k.cadans,
-    iban: k.persoon.iban,
-    kvkNumber: k.persoon.kvkNumber,
-    vatNumber: k.persoon.vatNumber,
-    companyName: k.persoon.companyName,
-    contract: k.contract,
-  };
 }
 
 // ===========================================================================

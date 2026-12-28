@@ -19,7 +19,7 @@ import {
 import { TEST_CONCEPTEN, TEST_INLEVER_ROWS, TEST_OPGEPAKT, TEST_WEEK, TEST_WEEK_ROWS, testPayables } from "@/lib/facturatie-testdata";
 import { getWeekOverview, opgepaktPerPlaatsing, resolveWeek, type WeekRow } from "@/lib/facturatie-week";
 import { periodeVan } from "@/lib/factuur-periode";
-import { payableReceivedInvoices, ZZP_PAYMENT_TERM_DAYS, type PayableRow } from "@/lib/betalingen";
+import { payableReceivedInvoices, type PayableRow } from "@/lib/betalingen";
 import { betaalAdvies, teBetalen } from "@/lib/zzp-betalen";
 import { verzendControle } from "@/lib/verzendcontrole";
 import { cn, formatCurrency } from "@/lib/utils";
@@ -114,15 +114,14 @@ export default async function DezeWeekPage({
       ])
     : [TEST_INLEVER_ROWS, TEST_CONCEPTEN, testPayables(now), 0];
 
-  // ponytail: betaalafspraak per persoon staat nog niet in de database (A3, livegang) →
-  // iedereen 30 dagen; IBAN op de factuur alleen in Testmodus. Echt: Contract.zzpBetaalSoort.
+  // IBAN op de factuur alleen in Testmodus.
   const ibanOpFactuur = echt ? {} : TEST_IBAN_OP_FACTUUR;
   const betalen = teBetalen(
     payables,
     (p: PayableRow) =>
       betaalAdvies(
         { status: p.status, number: p.number, issueDate: p.issueDate, ibanFactuur: ibanOpFactuur[p.id] ?? null, ibanDossier: p.iban, klant: "nietGekoppeld" },
-        { soort: "termijn", dagen: ZZP_PAYMENT_TERM_DAYS },
+        { soort: "termijn", dagen: p.termijnDagen },
         now,
       ),
     (p) => p.total,

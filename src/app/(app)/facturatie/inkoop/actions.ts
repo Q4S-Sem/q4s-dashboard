@@ -8,7 +8,7 @@ import { deleteReceivedUpload, MAX_UPLOAD_BYTES } from "@/lib/uploads";
 import { mailReceivedDiscrepancy } from "@/lib/received-invoices";
 import { resetWeekForReceivedInvoice } from "@/lib/week-reset";
 import { isAdminSession } from "@/lib/session";
-import { ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
+import { zzpTermijn } from "@/lib/betalingen";
 import { isSnelStartConnected, pushExpense, receivedInvoiceBooking } from "@/lib/snelstart";
 import { parseCamt053 } from "@/lib/camt053";
 import {
@@ -111,7 +111,7 @@ export async function pushReceivedInvoiceToSnelStart(formData: FormData) {
     where: { id },
     include: {
       consultant: {
-        select: { firstName: true, lastName: true, companyName: true, email: true, vatNumber: true },
+        select: { firstName: true, lastName: true, companyName: true, email: true, vatNumber: true, paymentTermDays: true },
       },
     },
   });
@@ -136,7 +136,7 @@ export async function pushReceivedInvoiceToSnelStart(formData: FormData) {
         supplierEmail: inv.consultant.email,
         supplierVat: inv.consultant.vatNumber,
       },
-      ZZP_PAYMENT_TERM_DAYS,
+      zzpTermijn(inv.consultant),
     ),
   );
   if (!res.ok) redirect(naar(res.error));

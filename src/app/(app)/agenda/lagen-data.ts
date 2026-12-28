@@ -2,7 +2,7 @@ import { db } from "@/lib/db";
 import { currentUser, type SessionUser } from "@/lib/session";
 import { isFullAccess } from "@/components/nav";
 import { getNotifications } from "@/lib/notifications";
-import { ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
+import { MAX_ZZP_TERMIJN, zzpTermijn } from "@/lib/betalingen";
 import { docWaarden, vrijeDatum } from "@/lib/contracten-lijst";
 import { duurInMaanden } from "@/lib/arbeidsovereenkomst";
 import { cadansVanKlant } from "@/lib/facturatie-flow";
@@ -171,14 +171,14 @@ export async function agendaData(
       where: { status: { in: ["SENT", "OVERDUE"] }, dueDate: { gte: vanaf, lt: tot } },
       include: { client: true },
     }),
-    // Betaaldag = factuurdatum + de ZZP-betaaltermijn (dezelfde regel als de
-    // melding "Freelancers betalen"), dus het venster schuift mee terug.
+    // Betaaldag = factuurdatum + de termijn van die persoon. Ruim ophalen; hieronder
+    // blijft alleen over wat echt in het venster valt.
     db.receivedInvoice.findMany({
       where: {
         status: { in: ["NEW", "APPROVED"] },
         issueDate: {
-          gte: plusDag(vanaf, -ZZP_PAYMENT_TERM_DAYS),
-          lt: plusDag(tot, -ZZP_PAYMENT_TERM_DAYS),
+          gte: plusDag(vanaf, -MAX_ZZP_TERMIJN),
+          lt: tot,
         },
       },
       include: { consultant: true },
@@ -403,19 +403,20 @@ export async function agendaData(
       vervalt: f.dueDate.toISOString(),
       betaald: f.paidDate !== null,
     })),
-    betalingen: inkoop.flatMap((p) =>
-      p.issueDate
+    betalingen: inkoop.flatMap((p) => {
+      const betaaldag = p.issueDate && plusDag(p.issueDate, zzpTermijn(p.consultant));
+      return betaaldag && betaaldag >= vanaf && betaaldag < tot
         ? [
             {
               id: p.id,
               nummer: p.number,
               persoon: naam(p.consultant),
               href: `/facturatie/inkoop/${p.id}`,
-              betaaldag: plusDag(p.issueDate, ZZP_PAYMENT_TERM_DAYS).toISOString(),
+              betaaldag: betaaldag.toISOString(),
             },
           ]
-        : [],
-    ),
+        : [];
+    }),
     urenstaten,
     interviews: kandidaten.map((k) => ({
       id: k.id,

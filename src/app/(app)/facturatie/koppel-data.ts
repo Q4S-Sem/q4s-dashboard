@@ -7,7 +7,7 @@ import {
   wekenVanRegels,
   type TimesheetWeek,
 } from "@/lib/inkoop-timesheet";
-import { ZZP_PAYMENT_TERM_DAYS } from "@/lib/betalingen";
+import { zzpTermijn } from "@/lib/betalingen";
 import { computeTimesheetMoney } from "@/lib/toeslag";
 import { formatDate, round2 } from "@/lib/utils";
 import { ymd } from "@/lib/week-nav";
@@ -187,6 +187,7 @@ export async function echteInkoopRijen(): Promise<InkoopLijstRij[]> {
           firstName: true,
           lastName: true,
           iban: true,
+          paymentTermDays: true,
           placements: {
             orderBy: { startDate: "desc" },
             select: {
@@ -246,7 +247,7 @@ export async function echteInkoopRijen(): Promise<InkoopLijstRij[]> {
       })) : undefined,
       exclBtw,
       datum: f.issueDate,
-      vervalt: inkoopVervaldatum(f.issueDate, ZZP_PAYMENT_TERM_DAYS),
+      vervalt: inkoopVervaldatum(f.issueDate, zzpTermijn(f.consultant)),
       heeftBestand: Boolean(f.fileName),
       status: f.status,
       // `matched` wordt hier NIET opnieuw uitgerekend: zonder vastgelegde urenstaat

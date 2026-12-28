@@ -183,6 +183,9 @@ export type WeekRow = {
   verkoopStatus?: string | null;
   inkoopStatus?: string | null;
   verkoopExcl?: number | null;
+  /** Afspraak: niet automatisch herinneren / altijd zelf bekijken. */
+  noReminder?: boolean;
+  alwaysReview?: boolean;
   /** Staat deze week in de wachtkamer (geparkeerd)? */
   wachtkamerSinds: Date | null;
   timesheetOntvangen: boolean;
@@ -276,7 +279,7 @@ function beoordeelMetPlaatsing(input: FacturatieCheckInput, p: PlacementRow | nu
         group: "contract",
         level: "error",
         title: "Plaatsing nog niet compleet",
-        detail: `Nog niet ingevuld bij de plaatsing: ${ontbreekt.join(", ")}. Vul dit eerst aan — pas dan kan de week gefactureerd worden.`,
+        detail: `Nog niet ingevuld bij Afspraken: ${ontbreekt.join(", ")}. Vul dit eerst aan — pas dan kan de week gefactureerd worden.`,
       },
       ...result.checks,
     ],
@@ -1057,6 +1060,8 @@ async function beoordeelRij(args: {
     verkoopStatus: verkoop?.status,
     inkoopStatus: factuur?.status,
     verkoopExcl,
+    noReminder: p?.noReminder,
+    alwaysReview: p?.alwaysReview,
     wachtkamerSinds: inbox?.wachtkamerSince ?? null,
     timesheetOntvangen: input.timesheet !== null,
     factuurOntvangen: input.invoice !== null,
