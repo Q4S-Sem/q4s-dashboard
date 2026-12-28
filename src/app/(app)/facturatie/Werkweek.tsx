@@ -4,6 +4,7 @@ import { SEGMENT_GROEP, segmentVariants } from "@/components/ui/button";
 import { inWeekFilter, maandReeks, type FilterRij, type WeekFilter } from "@/lib/week-filter";
 import { shiftWeek } from "@/lib/week-nav";
 import { weekBereikLabel, weekKeyVanDatum, weekSlotVanKey } from "@/lib/wizard-weeknav";
+import { cn } from "@/lib/utils";
 import { WeekKeuze } from "./WeekKeuze";
 
 export function weekNaam(key: string) {
@@ -19,7 +20,7 @@ const namen = (rijen: readonly FilterRij[], veld: "klant" | "persoon") =>
  * week), klant en persoon. Alles staat in de URL, dus een filter is te delen en
  * blijft staan bij terug. De aantallen per week tellen klant en persoon al mee.
  */
-export function Werkweek({ rijen, filter, basis, extra, weekParam = "week", eenheid, nu, children }: {
+export function Werkweek({ rijen, filter, basis, extra, weekParam = "week", nu, children }: {
   rijen: readonly FilterRij[];
   filter: WeekFilter;
   /** De pagina zelf, bv. "/facturatie/inkoop". */
@@ -28,8 +29,6 @@ export function Werkweek({ rijen, filter, basis, extra, weekParam = "week", eenh
   extra?: Record<string, string | undefined>;
   /** De Weekverwerker gebruikt "van": `?week=` opent daar het scherm van die ene week. */
   weekParam?: "week" | "van";
-  /** Wat het getal achter een week telt. */
-  eenheid: string;
   nu: Date;
   children?: React.ReactNode;
 }) {
@@ -64,21 +63,21 @@ export function Werkweek({ rijen, filter, basis, extra, weekParam = "week", eenh
     { label: "Vorige maand", ...maandReeks(nu, -1) },
   ];
   const lijst = (veld: "klant" | "persoon", alle: string) => [
-    { key: "", label: alle, href: href({ ...filter, [veld]: undefined }) },
+    { key: "alle", label: alle, href: href({ ...filter, [veld]: undefined }) },
     ...namen(rijen, veld).map((n) => ({ key: n, label: n, href: href({ ...filter, [veld]: n }) })),
   ];
   const klanten = lijst("klant", "Alle klanten");
   const personen = lijst("persoon", "Alle personen");
 
   return (
-    <div className="flex flex-wrap items-center gap-2 border-b border-ink-200 px-4 py-2.5 text-[13px]">
+    <div className={cn("flex flex-wrap items-center gap-2 text-[13px]", weekParam === "van" && "border-b border-ink-200 px-4 py-2.5")}>
       <WeekKeuze
         label="Week kiezen"
-        className="w-64 max-w-full"
-        gekozen={week ?? ""}
+        className="w-full sm:w-72"
+        gekozen={week ?? "alle"}
         opties={[
-          { key: "", label: "Alle weken", href: href({ klant, persoon }) },
-          ...keys.map((k) => ({ key: k, label: `${weekNaam(k)} · ${telling.get(k)} ${eenheid}`, href: href({ week: k, klant, persoon }) })),
+          { key: "alle", label: "Alle weken", href: href({ klant, persoon }) },
+          ...keys.map((k) => ({ key: k, label: `${weekNaam(k)} · ${telling.get(k)}`, href: href({ week: k, klant, persoon }) })),
         ]}
       />
       {reeks && (
@@ -103,8 +102,8 @@ export function Werkweek({ rijen, filter, basis, extra, weekParam = "week", eenh
           </Link>
         ))}
       </div>
-      {klanten.length > 1 && <WeekKeuze label="Klant kiezen" className="w-48 max-w-full" gekozen={klant ?? ""} opties={klanten} />}
-      {personen.length > 1 && <WeekKeuze label="Persoon kiezen" className="w-48 max-w-full" gekozen={persoon ?? ""} opties={personen} />}
+      {klanten.length > 1 && <WeekKeuze label="Klant kiezen" className="w-full sm:w-48" gekozen={klant ?? "alle"} opties={klanten} />}
+      {personen.length > 1 && <WeekKeuze label="Persoon kiezen" className="w-full sm:w-48" gekozen={persoon ?? "alle"} opties={personen} />}
       {(week || klant || persoon) && (
         <Link href={href({})} scroll={false} className={segmentVariants(false, "text-ink-500")}>
           <X /> Wis filters

@@ -107,7 +107,7 @@ export default async function BonnetjesPage({
             </Melding>
           )}
           {sp.fout === "toewijzen" && <Melding toon="rood">Kies eerst een persoon (of Q4S zelf) — er is niets gewijzigd.</Melding>}
-          <Werkweek basis="/facturatie/bonnetjes" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} eenheid="bonnen" nu={new Date()}>
+          <Werkweek basis="/facturatie/bonnetjes" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} nu={new Date()}>
             {regels.length >= 400 && <p className="w-full text-xs text-ink-500">Alleen de laatste 400 documenten zichtbaar.</p>}
           </Werkweek>
         </>}

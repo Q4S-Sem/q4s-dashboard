@@ -70,7 +70,7 @@ export async function Weekverwerker({ sp, nu }: { sp: Record<string, string | un
       {sp.upload === "1" && <UploadPaneel week={resolveWeek(null, verwerkDag(nu)).key} />}
 
       <div className="overflow-hidden rounded-lg border border-ink-200 bg-white">
-        <Werkweek basis="/facturatie" weekParam="van" filter={filter} extra={{ bron: sp.bron, toon: toon.id === "alles" ? undefined : toon.id }} rijen={filterRijen} eenheid="personen" nu={nu} />
+        <Werkweek basis="/facturatie" weekParam="van" filter={filter} extra={{ bron: sp.bron, toon: toon.id === "alles" ? undefined : toon.id }} rijen={filterRijen} nu={nu} />
         <div className="border-b border-ink-200 px-4 py-2.5">
           <div className={cn(SEGMENT_GROEP, "flex-wrap")}>
             {TOON.map((t) => (
@@ -85,7 +85,7 @@ export async function Weekverwerker({ sp, nu }: { sp: Record<string, string | un
           <table className="w-full border-separate border-spacing-0 text-[13px]">
             <thead>
               <tr className="text-[12px] text-ink-500">
-                <th className="sticky left-0 z-[1] min-w-36 border-b border-ink-200 bg-white px-4 py-2 text-left font-semibold">Persoon</th>
+                <th className="sticky left-0 z-[1] border-b border-ink-200 bg-white px-4 py-2 text-left font-semibold">Persoon</th>
                 {kolommen.map((w) => (
                   <th key={w} className="border-b border-ink-200 px-1 py-2 text-center font-semibold whitespace-nowrap">
                     <Link href={bronHref("/facturatie", false, { bron: sp.bron, week: w })} title={`${weekNaam(w)} openen`} className="rounded px-1 hover:text-ink-900 hover:underline">
@@ -93,7 +93,7 @@ export async function Weekverwerker({ sp, nu }: { sp: Record<string, string | un
                     </Link>
                   </th>
                 ))}
-                <th className="w-full border-b border-ink-200 px-4 py-2 text-right font-semibold whitespace-nowrap">Volgende stap</th>
+                <th className="border-b border-ink-200 px-4 py-2 text-right font-semibold whitespace-nowrap">Volgende stap</th>
               </tr>
             </thead>
             {klanten.map((k) => (
@@ -107,7 +107,7 @@ export async function Weekverwerker({ sp, nu }: { sp: Record<string, string | un
                   const stap = volgende(r, kolommen);
                   return (
                     <tr key={r.placementId}>
-                      <th scope="row" className="sticky left-0 z-[1] border-b border-ink-100 bg-white px-4 py-1.5 text-left font-semibold text-ink-900">
+                      <th scope="row" className="sticky left-0 z-[1] border-b border-ink-100 bg-white max-w-36 px-4 py-1.5 text-left font-semibold text-ink-900 sm:max-w-none sm:whitespace-nowrap">
                         {r.persoon}
                         {r.onvolledig && (
                           <Link href={`/plaatsingen/${r.placementId}/bewerken`} className="block text-[12px] font-medium text-red-700 hover:underline">afspraak invullen</Link>
@@ -119,7 +119,7 @@ export async function Weekverwerker({ sp, nu }: { sp: Record<string, string | un
                         return (
                           <td key={w} className="border-b border-ink-100 px-1 py-1.5 text-center">
                             {c !== "nvt" && (
-                              <Link href={`/facturatie/${r.placementId}/${w}`} title={tekst} aria-label={tekst} className={cn("grid h-8 min-w-16 place-items-center rounded-md px-1.5 text-[11.5px] font-semibold whitespace-nowrap hover:ring-2 hover:ring-ink-900 hover:ring-inset", KLEUR[c])}>
+                              <Link href={`/facturatie/${r.placementId}/${w}`} title={tekst} aria-label={tekst} className={cn("grid h-8 min-w-20 place-items-center rounded-md px-1.5 text-[11.5px] font-semibold whitespace-nowrap hover:ring-2 hover:ring-ink-900 hover:ring-inset", KLEUR[c])}>
                                 {CEL[c].kort}
                               </Link>
                             )}

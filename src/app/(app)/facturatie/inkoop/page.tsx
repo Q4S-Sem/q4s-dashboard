@@ -100,7 +100,7 @@ export default async function InkoopPage({
                 Bankafschrift inlezen
               </NogNiet>
             ))}
-          <Werkweek basis="/facturatie/inkoop" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} eenheid="facturen" nu={now}>
+          <Werkweek basis="/facturatie/inkoop" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} nu={now}>
             {regels.length >= 400 && <p className="w-full text-xs text-ink-500">Alleen de laatste 400 documenten zichtbaar.</p>}
           </Werkweek>
         </>}

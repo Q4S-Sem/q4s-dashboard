@@ -93,7 +93,7 @@ export default async function VerkoopPage({
         balk={<>
           {!echt && <TestmodusBalk />}
           {sp.fout === "geen-klant" && <Melding toon="rood">Kies eerst een klant — er is geen factuur aangemaakt.</Melding>}
-          <Werkweek basis="/facturatie/verkoop" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} eenheid="facturen" nu={now}>
+          <Werkweek basis="/facturatie/verkoop" filter={filter} extra={{ bron: echt ? "echt" : undefined }} rijen={regels.map(filterRij)} nu={now}>
             {regels.length >= 400 && <p className="w-full text-xs text-ink-500">Alleen de laatste 400 documenten zichtbaar.</p>}
           </Werkweek>
         </>}
