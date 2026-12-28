@@ -8,7 +8,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { Field, Input, Select, Textarea } from "@/components/ui/field";
 import { NumberInput } from "@/components/ui/number-input";
 import { SearchSelect } from "@/components/ui/search-select";
-import { configVan, getal, stappenAan, TOESLAG_SOORTEN, volTarief, type AfspraakGeld, type BedragInvoer, type ToeslagInvoer } from "@/lib/afspraak-geld";
+import { configVan, getal, isDubbel, maakVol, stappenAan, TOESLAG_NAAM, TOESLAG_SOORTEN, volTarief, wisselEenheid, type AfspraakGeld, type BedragInvoer, type ToeslagInvoer } from "@/lib/afspraak-geld";
 import { emptyFormState } from "@/lib/form";
 import { computeTimesheetMoney, surchargeName, type SurchargeKind } from "@/lib/toeslag";
 import { cn, formatCurrency, formatHours, round2 } from "@/lib/utils";
@@ -23,6 +23,7 @@ const PLEK: Record<string, string> = {
   Klant: "clientId", Inkooptarief: "inkoop", Verkooptarief: "verkoop", "Verkoop lager dan inkoop": "verkoop",
   Telefoon: "bill_phone", "E-mail": "bill_email", Adres: "bill_address", "Postcode & plaats": "bill_postalCode",
   Geboortedatum: "bill_dateOfBirth", Nationaliteit: "bill_nationality", IBAN: "bill_iban",
+  ...Object.fromEntries(TOESLAG_SOORTEN.map((k) => [`${TOESLAG_NAAM[k]} telt dubbel`, `toeslag-${k}`])),
   Bedrijfsnaam: "bill_companyName", "KvK-nummer": "bill_kvkNumber", "BTW-nummer": "bill_vatNumber", BSN: "bill_bsn",
 };
 
@@ -119,7 +120,7 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
     ...soorten.map((t) => {
       const b = geld.buy.surcharges.find((r) => r.type === t);
       const s = geld.sell.surcharges.find((r) => r.type === t);
-      const naam = t === "weekday" ? "Overuren stap 1" : t === "weekday2" ? "Overuren stap 2" : surchargeName(t);
+      const naam = t === "weekend" ? surchargeName(t) : TOESLAG_NAAM[t];
       return { label: `${naam}, extra over ${formatHours((b ?? s)!.hours)} ${per}`, koop: b?.amount ?? 0, verkoop: s?.amount ?? 0 };
     }),
     ...(geld.overtimeHours > 0 ? [{ label: `${formatHours(geld.overtimeHours)} losse overuren`, koop: geld.buy.overtime, verkoop: geld.sell.overtime }] : []),
@@ -141,6 +142,7 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
     const t = g.toeslagen[k];
     const kant = (zijde: "buy" | "sell") => {
       const x = t[zijde];
+      const basis = zijde === "buy" ? g.inkoop : g.verkoop;
       const wie = zijde === "buy" ? "wij betalen" : "klant betaalt";
       return (
         <div>
@@ -148,19 +150,21 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
           <div className="flex items-center gap-2">
             <div className={SEGMENT_GROEP}>
               {(["PCT", "FIXED"] as const).map((u) => (
-                <button key={u} type="button" aria-pressed={x.unit === u} aria-label={`${titel}, ${wie}: ${u === "PCT" ? "percentage" : "vast bedrag"}`} onClick={() => zetToeslag(k, { [zijde]: { ...x, unit: u } })} className={segmentVariants(x.unit === u, "px-2")}>
+                <button key={u} type="button" aria-pressed={x.unit === u} aria-label={`${titel}, ${wie}: ${u === "PCT" ? "percentage bovenop het gewone tarief" : "volledig tarief"}`} onClick={() => zetToeslag(k, { [zijde]: wisselEenheid(basis, x, u) })} className={segmentVariants(x.unit === u, "px-2")}>
                   {u === "PCT" ? "%" : "€"}
                 </button>
               ))}
             </div>
             <Getal className="w-20" waarde={x.waarde} zet={(waarde) => zetToeslag(k, { [zijde]: { ...x, waarde } })} label={`${titel}, ${wie}`} />
-            <span className="text-[12.5px] whitespace-nowrap text-ink-500 tabular-nums">= {formatCurrency(volTarief(zijde === "buy" ? g.inkoop : g.verkoop, x))}</span>
+            <span className="text-[12.5px] whitespace-nowrap text-ink-500 tabular-nums">{x.unit === "PCT" || !x.waarde ? `= ${formatCurrency(volTarief(basis, x))}` : `per ${per}`}</span>
           </div>
         </div>
       );
     };
+    const dubbel = t.aan && ((!inDienst && isDubbel(g.inkoop, t.buy)) || isDubbel(g.verkoop, t.sell));
+    const hersteld = { buy: maakVol(g.inkoop, t.buy), sell: maakVol(g.verkoop, t.sell) };
     return (
-      <div key={k} className={cn(RIJ, !t.aan && "bg-ink-50/60")}>
+      <div key={k} id={`toeslag-${k}`} tabIndex={-1} className={cn(RIJ, !t.aan && "bg-ink-50/60")}>
         <Vinkje checked={t.aan} onChange={(e) => zetToeslag(k, { aan: e.target.checked })} label={titel} sub={uitleg} />
         {t.aan ? (
           <>
@@ -170,6 +174,16 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
           </>
         ) : (
           <span className="hidden text-[13px] text-ink-400 md:col-span-3 md:block">niet afgesproken</span>
+        )}
+        {dubbel && (
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-md bg-red-50 px-3 py-2 text-[13px] text-red-800 md:col-span-4">
+            <span>
+              Nu komt er {formatCurrency(volTarief(g.verkoop, t.sell))} per {per} op de factuur: het tarief is opgeteld bij het gewone tarief.
+            </span>
+            <Button type="button" size="sm" variant="outline" onClick={() => zetToeslag(k, hersteld)}>
+              Maak er {inDienst ? "" : `${formatCurrency(volTarief(g.inkoop, hersteld.buy))} inkoop en `}{formatCurrency(volTarief(g.verkoop, hersteld.sell))} verkoop van
+            </Button>
+          </div>
         )}
       </div>
     );
@@ -251,7 +265,7 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
           </div>
         </Blok>
 
-        <Blok titel="Tarieven" uitleg="Vink aan wat is afgesproken. Achter elke toeslag staat het volle tarief dat op de factuur komt, zonder btw.">
+        <Blok titel="Tarieven" uitleg="Vink aan wat is afgesproken. Vul een percentage in, of kies € en vul het volledige tarief van zo'n uur in. Alles zonder btw.">
           <div className="flex flex-wrap items-center gap-x-6 gap-y-3 border-b border-ink-100 px-4 py-3">
             <div className={SEGMENT_GROEP}>
               {([["HOUR", "Per uur"], ["DAY", "Per dag"]] as const).map(([v, l]) => (

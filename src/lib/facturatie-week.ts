@@ -1,6 +1,7 @@
 import { db } from "./db";
 import { afwijkingen, type Afwijking } from "./afwijking-tekst";
-import { blokkerend, inMapActief, ontbrekendVoorActief } from "./ontbrekende-gegevens";
+import { afspraakStand } from "./afspraken-overzicht";
+import { inMapActief, ontbrekendVoorActief } from "./ontbrekende-gegevens";
 import { getCompanySettings } from "./settings";
 import { summarizeRecentWeeks } from "./timesheet-gate-history";
 import { computeTimesheetMoney } from "./toeslag";
@@ -268,7 +269,7 @@ function beoordeelMetPlaatsing(input: FacturatieCheckInput, p: PlacementRow | nu
   const result = evaluateFacturatieWeek(input);
   if (!p) return result;
   // Alleen wat factureren écht tegenhoudt (IBAN/geboortedatum blijven een herinnering).
-  const ontbreekt = blokkerend(ontbrekendVoorActief({ heeftKlant: Boolean(p.clientId), ...p }, p.consultant));
+  const ontbreekt = afspraakStand({ ...p, heeftKlant: Boolean(p.clientId) }, p.consultant).blokkeert;
   if (ontbreekt.length === 0) return result;
   return {
     ...result,
@@ -279,7 +280,7 @@ function beoordeelMetPlaatsing(input: FacturatieCheckInput, p: PlacementRow | nu
         group: "contract",
         level: "error",
         title: "Plaatsing nog niet compleet",
-        detail: `Nog niet ingevuld bij Afspraken: ${ontbreekt.join(", ")}. Vul dit eerst aan — pas dan kan de week gefactureerd worden.`,
+        detail: `Eerst in orde maken bij Afspraken: ${ontbreekt.join(", ")}. Daarna kan de week gefactureerd worden.`,
       },
       ...result.checks,
     ],

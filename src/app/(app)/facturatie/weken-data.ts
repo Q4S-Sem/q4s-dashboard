@@ -28,11 +28,7 @@ export async function weekMatrix(nu: Date): Promise<{ weken: string[]; rijen: Ma
   const [plaatsingen, urenstaten, scans, facturen, vrij] = await Promise.all([
     db.placement.findMany({
       where: { startDate: { lte: nu }, OR: [{ endDate: null }, { endDate: { gte: begin } }] },
-      select: {
-        id: true, consultantId: true, status: true, startDate: true, endDate: true, costRate: true, chargeRate: true,
-        client: { select: { companyName: true } },
-        consultant: true,
-      },
+      include: { client: { select: { companyName: true } }, consultant: true },
       orderBy: [{ consultant: { firstName: "asc" } }, { startDate: "asc" }],
     }),
     db.timesheet.findMany({
@@ -68,7 +64,7 @@ export async function weekMatrix(nu: Date): Promise<{ weken: string[]; rijen: Ma
       consultantId: p.consultantId,
       persoon: `${p.consultant.firstName} ${p.consultant.lastName}`.trim(),
       klant: p.client?.companyName ?? null,
-      onvolledig: afspraakStand({ heeftKlant: Boolean(p.client), costRate: p.costRate, chargeRate: p.chargeRate }, p.consultant).blokkeert.length > 0,
+      onvolledig: afspraakStand({ ...p, heeftKlant: Boolean(p.client) }, p.consultant).blokkeert.length > 0,
       cellen: Object.fromEntries(
         weken.map((w): [string, CelStatus] => {
           const t = staat.get(`${p.id}|${w}`);

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { configVan, geldVan, volTarief } from "../src/lib/afspraak-geld";
+import { configVan, dubbeleTarieven, geldVan, isDubbel, maakVol, volTarief, wisselEenheid } from "../src/lib/afspraak-geld";
 import { computeTimesheetMoney, type SurchargeConfig } from "../src/lib/toeslag";
 
 const KAAL: SurchargeConfig = {
@@ -65,7 +65,27 @@ test("een stap uitzetten haalt de toeslag weg en laat de feestdag met rust", () 
   assert.equal(configVan({ ...g, feestdag: false }, false).otFromHours, null);
 });
 
-test("volTarief: percentage en vast bedrag, komma mag", () => {
+test("volTarief: percentage komt erbovenop, een bedrag IS het tarief; leeg is het gewone tarief", () => {
   assert.equal(volTarief("83", { waarde: "15", unit: "PCT" }), 95.45);
-  assert.equal(volTarief("83", { waarde: "7,5", unit: "FIXED" }), 90.5);
+  assert.equal(volTarief("83", { waarde: "90,5", unit: "FIXED" }), 90.5);
+  assert.equal(volTarief("83", { waarde: "", unit: "FIXED" }), 83);
+});
+
+test("wisselen tussen % en € houdt het tarief gelijk", () => {
+  const euro = wisselEenheid("80", { waarde: "25", unit: "PCT" }, "FIXED");
+  assert.deepEqual(euro, { waarde: "100", unit: "FIXED" });
+  assert.deepEqual(wisselEenheid("80", euro, "PCT"), { waarde: "25", unit: "PCT" });
+});
+
+test("vol tarief als toeslag ingevuld: wordt gezien en is te herstellen", () => {
+  const p: SurchargeConfig = { ...KAAL, saturdaySurchargeBuy: 85, saturdaySurchargeSell: 95, saturdaySurchargeUnit: "FIXED", offshoreSurchargeSell: 95, offshoreSurchargeUnit: "FIXED", offshoreEnabled: false };
+  assert.deepEqual(dubbeleTarieven(p), ["Zaterdag telt dubbel"]); // offshore staat uit
+  const g = geldVan(p);
+  assert.equal(isDubbel(g.inkoop, g.toeslagen.saturday.buy), true);
+  const za = { ...g.toeslagen.saturday, buy: maakVol(g.inkoop, g.toeslagen.saturday.buy), sell: maakVol(g.verkoop, g.toeslagen.saturday.sell) };
+  assert.deepEqual([za.buy.waarde, za.sell.waarde], ["85", "95"]);
+  const c = configVan({ ...g, toeslagen: { ...g.toeslagen, saturday: za } }, false);
+  assert.deepEqual([c.costRate + 5, computeTimesheetMoney(week([0, 0, 0, 0, 0, 8, 0]), c).buy.weekend], [85, 40]);
+  assert.deepEqual(dubbeleTarieven(c), []);
+  for (const [naam, a] of Object.entries(AFSPRAKEN)) assert.deepEqual(dubbeleTarieven(a), [], naam);
 });

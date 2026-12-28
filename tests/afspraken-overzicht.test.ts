@@ -6,7 +6,10 @@ const persoon = {
   employmentType: "ZZP", phone: "06", email: "a@b.nl", address: "Kade 1", postalCode: "1234 AB", city: "Breda",
   dateOfBirth: new Date(1980, 0, 1), nationality: "Nederlandse", iban: "NL00", companyName: "X", kvkNumber: "1", vatNumber: "NL1",
 };
-const tarief = { heeftKlant: true, costRate: 80, chargeRate: 95 };
+const tarief = {
+  heeftKlant: true, costRate: 80, chargeRate: 95, kmRateBuy: 0, kmRateSell: 0,
+  weekendSurchargeBuy: 0, weekendSurchargeSell: 0, overtimeSurchargeBuy: 0, overtimeSurchargeSell: 0,
+};
 
 test("soort: ZZP, bureau en eigen personeel; onbekend is ZZP", () => {
   assert.deepEqual(["ZZP", "uitzend", "LOONDIENST", null].map(afspraakSoort), ["zzp", "bureau", "eigen", "zzp"]);
@@ -16,6 +19,10 @@ test("stand: tarief en klant blokkeren, IBAN en geboortedatum niet", () => {
   assert.deepEqual(afspraakStand(tarief, persoon), { blokkeert: [], letOp: [] });
   assert.deepEqual(afspraakStand({ ...tarief, heeftKlant: false, chargeRate: 0 }, persoon).blokkeert, ["Klant", "Verkooptarief"]);
   assert.deepEqual(afspraakStand(tarief, { ...persoon, iban: "", dateOfBirth: null }), { blokkeert: [], letOp: ["Geboortedatum", "IBAN"] });
+});
+
+test("stand: een dubbel geteld tarief blokkeert", () => {
+  assert.deepEqual(afspraakStand({ ...tarief, saturdaySurchargeSell: 95, saturdaySurchargeUnit: "FIXED" }, persoon).blokkeert, ["Zaterdag telt dubbel"]);
 });
 
 test("stand: marge nul mag (eigenaar), verlies is een let op", () => {

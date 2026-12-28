@@ -28,7 +28,7 @@ export async function echtePersonen(): Promise<AfspraakPersoon[]> {
     extra: extraAfspraken(p),
     betaaltermijn: p.consultant.employmentType === "ZZP" ? zzpTermijn(p.consultant) : null,
     ritme: p.client ? cadansLabel(cadansVanKlant(p.client.billingCycle, p.startDate)) : "",
-    ...afspraakStand({ heeftKlant: Boolean(p.clientId), costRate: p.costRate, chargeRate: p.chargeRate }, p.consultant),
+    ...afspraakStand({ ...p, heeftKlant: Boolean(p.clientId) }, p.consultant),
   }));
 }
 
@@ -123,7 +123,7 @@ export async function echtDossier(placementId: string): Promise<AfspraakDossier 
       noReminder: p.noReminder,
       alwaysReview: p.alwaysReview,
     },
-    stand: afspraakStand({ heeftKlant: Boolean(p.clientId), costRate: p.costRate, chargeRate: p.chargeRate }, c),
+    stand: afspraakStand({ ...p, heeftKlant: Boolean(p.clientId) }, c),
     contract: contract
       ? {
           nummer: contract.number,

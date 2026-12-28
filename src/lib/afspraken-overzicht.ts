@@ -1,5 +1,5 @@
 import type { SurchargeConfig } from "./toeslag";
-import { geldVan, TOESLAG_SOORTEN } from "./afspraak-geld";
+import { dubbeleTarieven, geldVan, TOESLAG_SOORTEN } from "./afspraak-geld";
 import { blokkerend, ontbrekendVoorActief, type WerknemerGegevens } from "./ontbrekende-gegevens";
 import { round2 } from "./utils";
 
@@ -51,11 +51,11 @@ export type AfspraakStand = {
 
 /** Dezelfde regel als de weekcontrole, zodat "compleet" hier ook echt factureerbaar is. */
 export function afspraakStand(
-  p: { heeftKlant: boolean; costRate: number; chargeRate: number },
+  p: SurchargeConfig & { heeftKlant: boolean },
   c: WerknemerGegevens,
 ): AfspraakStand {
   const alles = ontbrekendVoorActief(p, c);
-  const blokkeert = blokkerend(alles);
+  const blokkeert = [...blokkerend(alles), ...dubbeleTarieven(p)];
   const letOp = alles.filter((x) => !blokkeert.includes(x));
   if (p.costRate > 0 && p.chargeRate > 0 && p.chargeRate < p.costRate) letOp.push("Verkoop lager dan inkoop");
   return { blokkeert, letOp };
