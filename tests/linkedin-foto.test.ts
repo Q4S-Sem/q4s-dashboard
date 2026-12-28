@@ -31,3 +31,12 @@ test("opeenvolgende vacatures in hetzelfde vak krijgen verschillende foto's", ()
   const nr = verdeelFotos(lijst);
   assert.equal(new Set(lijst.map((v) => fotoNaam(v.vakgebied, v.titel, nr.get(v.id)))).size, 4);
 });
+
+test("zijn alle passende foto's al gebruikt, dan komt de net gebruikte foto niet direct terug", () => {
+  const titels = ["Document Controller", "QC Inspecteur", "QC Inspecteur", "QC Inspecteur", "QC Inspecteur", "QC Inspecteur", "QC Manager", "QA Lead Auditor"];
+  const lijst = titels.map((titel, i) => ({ id: String(i), vakgebied: "QA_QC", titel }));
+  const nr = verdeelFotos(lijst);
+  const namen = lijst.map((v) => fotoNaam(v.vakgebied, v.titel, nr.get(v.id)));
+  assert.equal(namen[6], "audit-1");
+  assert.notEqual(namen[7], namen[6]);
+});

@@ -150,7 +150,7 @@ export async function renderLinkedInCard(searchParams: URLSearchParams): Promise
         kop={[c.badge, VAK_EN[c.discipline] ?? c.discipline].filter(Boolean).join("  ·  ")}
         titel={titel}
         titelSize={titelSize}
-        feiten={[c.location.replace(/^the\s+/i, ""), c.duration, c.hours].filter(Boolean)}
+        feiten={[...new Set([c.location.replace(/^the\s+/i, ""), c.duration, c.hours].filter(Boolean))]}
         punten={punten}
         actie={c.cta || "Apply in 2 minutes"}
         heel={c.stijl === 1}

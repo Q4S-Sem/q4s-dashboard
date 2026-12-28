@@ -69,17 +69,18 @@ export function fotoNaam(vakgebied: string, titel: string, nr = 0): string {
 
 /**
  * Verdeel de foto's over een lijst vacatures (oudste eerst): elke vacature krijgt de
- * passende foto die tot dan toe het minst gebruikt is. Geeft per vacature het nummer.
+ * passende foto die het langst niet gebruikt is, dus nooit twee keer kort na elkaar als
+ * het anders kan. Geeft per vacature het nummer.
  */
 export function verdeelFotos(lijst: { id: string; vakgebied: string; titel: string }[]): Map<string, number> {
-  const gebruikt = new Map<string, number>();
+  const laatst = new Map<string, number>();
   const uit = new Map<string, number>();
-  for (const v of lijst) {
+  for (const [beurt, v] of lijst.entries()) {
     const set = fotosVoor(v.vakgebied, v.titel);
-    const aantal = (naam: string) => gebruikt.get(naam) ?? 0;
-    const nr = set.reduce((best, naam, i) => (aantal(naam) < aantal(set[best]) ? i : best), 0);
+    const wanneer = (naam: string) => laatst.get(naam) ?? -1;
+    const nr = set.reduce((best, naam, i) => (wanneer(naam) < wanneer(set[best]) ? i : best), 0);
     uit.set(v.id, nr);
-    gebruikt.set(set[nr], aantal(set[nr]) + 1);
+    laatst.set(set[nr], beurt);
   }
   return uit;
 }
