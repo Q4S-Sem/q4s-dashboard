@@ -51,7 +51,7 @@ export const PLACEMENT_STATUSES: Option[] = [
  *  PCT = percentage bovenop het uurtarief, FIXED = vast bedrag per uur (€/u). */
 export const SURCHARGE_UNITS: Option[] = [
   { value: "PCT", label: "Percentage", color: "blue" },
-  { value: "FIXED", label: "Vast tarief", color: "violet" },
+  { value: "FIXED", label: "Bedrag bovenop", color: "violet" },
 ];
 
 export const TIMESHEET_STATUSES: Option[] = [

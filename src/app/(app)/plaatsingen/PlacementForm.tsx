@@ -340,7 +340,7 @@ function UnitSchakelaar({
   return (
     <div
       role="group"
-      aria-label={`${label}: percentage of vast tarief`}
+      aria-label={`${label}: percentage of bedrag bovenop het uurtarief`}
       className="inline-flex shrink-0 overflow-hidden rounded-md border border-ink-200"
     >
       <button
@@ -357,8 +357,8 @@ function UnitSchakelaar({
         type="button"
         onClick={() => onChange("FIXED")}
         aria-pressed={unit === "FIXED"}
-        title="Vast tarief (€ per uur)"
-        aria-label="Vast tarief per uur"
+        title="Bedrag per uur bovenop het gewone tarief"
+        aria-label="Bedrag per uur bovenop het gewone tarief"
         className={tab(unit === "FIXED")}
       >
         €
@@ -539,7 +539,7 @@ function ToeslagRow({
   const unitInfo = (u: "PCT" | "FIXED") =>
     u === "PCT"
       ? { suffix: "%", step: "any" as const }
-      : { suffix: "€/u", step: 0.01 };
+      : { suffix: "+€/u", step: 0.01 };
 
   return (
     <div className={cn(TOESLAG_GRID, uit && "order-last bg-ink-50/40")}>
