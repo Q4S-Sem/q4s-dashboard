@@ -1,8 +1,8 @@
 import { db } from "@/lib/db";
 import { getCompanySettings } from "@/lib/settings";
 import { PaginaKop } from "@/components/ui/filter-tegels";
-import { cardDefaultsFromVacancy } from "@/lib/linkedin-card";
-import { fotoSleutel } from "@/lib/linkedin-og";
+import { cardDefaultsFromVacancy, KAART_STIJLEN } from "@/lib/linkedin-card";
+import { fotoNaam, verdeelFotos } from "@/lib/linkedin-foto";
 import { LinkedInStudio, type StudioVacature } from "./LinkedInStudio";
 
 export const metadata = { title: "LinkedIn-studio" };
@@ -32,17 +32,11 @@ export default async function LinkedInStudioPage({ searchParams }: { searchParam
     getCompanySettings(),
   ]);
 
-  // Elke vacature een andere foto uit de set van zijn vak: nummer op volgorde van
-  // plaatsing binnen dezelfde foto-sleutel (oudste = 0), dus opeenvolgende posts in
-  // hetzelfde vak krijgen nooit dezelfde foto (tot de set rond is).
-  const fotoNr = new Map<string, number>();
-  const perSleutel = new Map<string, number>();
-  for (const v of [...vacancies].reverse()) {
-    const k = fotoSleutel(v.discipline ?? "", v.title);
-    const n = perSleutel.get(k) ?? 0;
-    fotoNr.set(v.id, n);
-    perSleutel.set(k, n + 1);
-  }
+  // Oudste eerst verdelen: een nieuwe vacature verandert de foto's van eerdere posts niet.
+  const oudsteEerst = [...vacancies].reverse();
+  const fotoNr = verdeelFotos(oudsteEerst.map((v) => ({ id: v.id, vakgebied: v.discipline ?? "", titel: v.title })));
+  // De kaartstijl loopt gewoon rond, zodat de tijdlijn niet steeds hetzelfde beeld toont.
+  const stijlNr = new Map(oudsteEerst.map((v, i) => [v.id, i % KAART_STIJLEN.length]));
 
   const vacatures: StudioVacature[] = vacancies.map((v) => ({
       id: v.id,
@@ -56,13 +50,19 @@ export default async function LinkedInStudioPage({ searchParams }: { searchParam
       summary: v.summary ?? "",
       slug: v.slug,
       status: v.status,
-      card: { ...cardDefaultsFromVacancy({ ...v, durationText: v.deals[0]?.durationText }), foto: fotoNr.get(v.id) ?? 0 },
+      card: {
+        ...cardDefaultsFromVacancy({ ...v, durationText: v.deals[0]?.durationText }),
+        foto: fotoNr.get(v.id) ?? 0,
+        // Op naam vastgezet: na het vertalen van de titel blijft het dezelfde foto.
+        fotoNaam: fotoNaam(v.discipline ?? "", v.title, fotoNr.get(v.id)),
+        stijl: stijlNr.get(v.id) ?? 0,
+      },
       gepostOp: v.socialPosts[0]?.publishedAt?.toISOString() ?? null,
     }));
 
   return (
     <div className="space-y-5">
-      <PaginaKop titel="LinkedIn-studio" sub="Kies een vacature → tekst en afbeelding staan klaar → kopiëren, downloaden en plaatsen." />
+      <PaginaKop titel="LinkedIn-studio" sub="Kies een vacature en loop de knoppen van links naar rechts af." />
       <LinkedInStudio
         vacatures={vacatures}
         preselectId={vac}

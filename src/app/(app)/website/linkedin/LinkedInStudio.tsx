@@ -1,32 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import {
-  Archive,
-  Briefcase,
-  Check,
-  CheckCircle2,
-  Download,
-  ExternalLink,
-  Image as ImageIcon,
-  Link2,
-  Loader2,
-  MapPin,
-  MessageSquare,
-  PenLine,
-  RotateCcw,
-  Search,
-  Send,
-  Sparkles,
-  Shuffle,
-} from "lucide-react";
+import Image from "next/image";
+import { Archive, Check, CheckCircle2, Copy, Download, ExternalLink, Loader2, MessageSquare, RotateCcw, Search } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Input, Textarea } from "@/components/ui/field";
-import { buttonVariants } from "@/components/ui/button";
-import { KopieerKnop } from "@/components/ui/kopieer-knop";
+import { buttonVariants, SEGMENT_GROEP, segmentVariants } from "@/components/ui/button";
+import { kopieer, KopieerKnop } from "@/components/ui/kopieer-knop";
 import { cn } from "@/lib/utils";
 import { ZOEK_ICOON, ZOEK_INPUT } from "@/components/ui/tabel-zoek";
-import { cardToParams, type LinkedInCardData } from "@/lib/linkedin-card";
+import { cardToParams, KAART_STIJLEN, type LinkedInCardData } from "@/lib/linkedin-card";
+import { fotosVoor } from "@/lib/linkedin-foto";
 import {
   buildLinkedinPost,
   disciplineLabelOf,
@@ -41,10 +25,9 @@ import { markeerGepost, zetTerug } from "./actions";
 import { kaartInHetEngels } from "@/lib/linkedin-card-en";
 
 // ---------------------------------------------------------------------------
-// LinkedIn-studio: één pijplijn op één scherm.
-//   1 Vacature kiezen → 2 Tekst (AIDA, openingszin kiezen) → 3 Afbeelding
-//   (Q4S-huisstijl) → 4 Plaatsen (kopiëren, downloaden, link in eerste reactie).
-// Alleen online vacatures. "Gepost" zet de vacature in het archief (geen dubbele post).
+// LinkedIn-studio: links de vacature, midden de tekst, rechts de afbeelding, en
+// bovenaan één knoppenbalk die je van links naar rechts afloopt.
+// Alleen online vacatures. "Klaar" zet de vacature in het archief (geen dubbele post).
 // ---------------------------------------------------------------------------
 
 export type StudioVacature = {
@@ -66,24 +49,17 @@ export type StudioVacature = {
 
 type Contact = { companyName: string; contactName: string; contactEmail: string; contactPhone: string };
 
-/** Kop van een stapkaart: nummer (groen vinkje als klaar), titel, rechts acties. */
-function StapKop({ nr, titel, icon, klaar, children }: { nr: number; titel: string; icon: React.ReactNode; klaar: boolean; children?: React.ReactNode }) {
+/** Nummer van een stap; wordt een vinkje zodra de stap gedaan is. */
+function Stap({ nr, klaar }: { nr: number; klaar: boolean }) {
   return (
-    <div className="flex items-center gap-2.5 border-b border-ink-100 px-4 py-3">
-      <span
-        className={cn(
-          "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold",
-          klaar ? "bg-emerald-600 text-white" : "bg-ink-900 text-white",
-        )}
-      >
-        {klaar ? <Check className="h-3.5 w-3.5" /> : nr}
-      </span>
-      <span className="text-ink-400">{icon}</span>
-      <h2 className="text-sm font-semibold text-ink-900">{titel}</h2>
-      <div className="ml-auto flex items-center gap-2">{children}</div>
-    </div>
+    <span className={cn("flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold", klaar ? "bg-emerald-600 text-white" : "bg-ink-900/10")}>
+      {klaar ? <Check className="h-3 w-3" aria-label="gedaan" /> : nr}
+    </span>
   );
 }
+
+/** Namen bij de drie openingszinnen van hookOpties. */
+const OPENING = ["Kort", "Vraag", "Het werk"];
 
 const fold = (s: string) => s.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 
@@ -112,7 +88,9 @@ export function LinkedInStudio({
     });
   }, [vacatures, zoek]);
   const archief = vacatures.filter((x) => x.gepostOp);
-  const v = vacatures.find((x) => x.id === gekozenId && !x.gepostOp) ?? null;
+  // Niets gekozen (of net gepost): de eerste vacature die nog moet, zodat er altijd werk klaarstaat.
+  const open = vacatures.filter((x) => !x.gepostOp);
+  const v = open.find((x) => x.id === gekozenId) ?? open[0] ?? null;
   const [opslaan, startOpslaan] = useTransition();
 
   // ---- 2. Tekst ----
@@ -163,6 +141,7 @@ export function LinkedInStudio({
   const setKaart = (patch: Partial<LinkedInCardData>) => v && kaart && setKaartEdits({ id: v.id, card: { ...kaart, ...patch } });
   const beeldUrl = kaart ? `${ogBase}?${cardToParams({ ...kaart, points: kaart.points.filter((p) => p.trim()).slice(0, 3) })}` : "";
   const [bezig, setBezig] = useState(false);
+  const [kopieFout, setKopieFout] = useState(false);
 
   // ---- 4. Plaatsen: wat is al gedaan (per vacature) ----
   const [gedaan, setGedaan] = useState<Record<string, true>>({});
@@ -187,260 +166,238 @@ export function LinkedInStudio({
   }
 
   const tekens = postLength(post);
+  const fotos = v ? fotosVoor(v.discipline, v.title) : [];
+
+  if (!v || !input || !kaart) {
+    return (
+      <div className="space-y-4">
+        <Card className="flex min-h-[260px] flex-col items-center justify-center gap-2 p-8 text-center">
+          <CheckCircle2 className="h-8 w-8 text-emerald-600" />
+          <p className="text-sm font-medium text-ink-900">{vacatures.length ? "Alle online vacatures zijn gepost." : "Er staan nog geen vacatures online."}</p>
+        </Card>
+        <Archief lijst={archief} bezig={opslaan} terug={(id) => startOpslaan(() => zetTerug(id))} />
+      </div>
+    );
+  }
 
   return (
-    <div className="grid gap-4 xl:h-[calc(100dvh-13rem)] xl:min-h-[560px] xl:grid-cols-[300px_minmax(0,1fr)_360px] [&>*]:xl:min-h-0">
-      {/* 1 — Vacature kiezen */}
-      <Card className="flex flex-col overflow-hidden">
-        <StapKop nr={1} titel="Vacature" icon={<Briefcase className="h-4 w-4" />} klaar={Boolean(v)}>
-          <span className="text-xs text-ink-400">{lijst.length}</span>
-        </StapKop>
-        <div className="border-b border-ink-100 p-3">
-          <div className="relative">
-            <Search className={ZOEK_ICOON} />
-            <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder="Zoek functie of plaats…" className={ZOEK_INPUT} aria-label="Zoek vacature" />
-          </div>
-        </div>
-        <ul className="flex-1 divide-y divide-ink-100 overflow-y-auto">
-          {lijst.map((x) => (
-            <li key={x.id}>
-              <button
-                type="button"
-                onClick={() => {
-                  setGekozenId(x.id);
-                  setHookNr(0);
-                }}
-                className={cn(
-                  "flex w-full items-start gap-2.5 px-3 py-2.5 text-left transition-colors",
-                  x.id === gekozenId ? "bg-ink-900 text-white" : "hover:bg-ink-50",
-                )}
-              >
-                <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-emerald-500" title="Online op q4s.nl" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{x.title}</span>
-                  <span className={cn("flex items-center gap-1 truncate text-xs", x.id === gekozenId ? "text-ink-300" : "text-ink-500")}>
-                    <MapPin className="h-3 w-3 shrink-0" /> {x.location || "—"} · {disciplineLabelOf(x.discipline) || "Overig"}
-                  </span>
-                </span>
-              </button>
-            </li>
-          ))}
-          {lijst.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-400">{zoek ? "Geen vacature gevonden." : "Alle online vacatures zijn gepost."}</li>}
-        </ul>
-        {archief.length > 0 && (
-          <details className="border-t border-ink-100 bg-ink-50/60">
-            <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-xs font-semibold text-ink-600 hover:text-ink-900">
-              <Archive className="h-3.5 w-3.5" /> Archief — al gepost
-              <span className="ml-auto rounded-full bg-ink-200 px-1.5 text-[10px]">{archief.length}</span>
-            </summary>
-            <ul className="max-h-48 divide-y divide-ink-100 overflow-y-auto">
-              {archief.map((x) => (
-                <li key={x.id} className="flex items-center gap-2 px-3 py-2 text-xs text-ink-500">
-                  <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-emerald-600" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium text-ink-700">{x.title}</span>
-                    gepost {new Date(x.gepostOp!).toLocaleDateString("nl-NL")}
-                  </span>
-                  <button
-                    type="button"
-                    title="Toch nog niet gepost — terug naar de lijst"
-                    aria-label={`${x.title} terugzetten`}
-                    disabled={opslaan}
-                    onClick={() => startOpslaan(() => zetTerug(x.id))}
-                    className="rounded p-1 text-ink-400 hover:bg-ink-100 hover:text-ink-900"
-                  >
-                    <RotateCcw className="h-3.5 w-3.5" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </details>
-        )}
-      </Card>
-
-      {!v || !input || !kaart ? (
-        <Card className="flex min-h-[420px] flex-col items-center justify-center gap-2 p-8 text-center xl:col-span-2">
-          <Sparkles className="h-8 w-8 text-ink-300" />
-          <p className="text-sm font-medium text-ink-900">Kies links een vacature</p>
-          <p className="max-w-sm text-sm text-ink-500">
-            De post (AIDA) en de afbeelding in Q4S-huisstijl worden meteen gemaakt. Daarna alleen nog kopiëren en plaatsen.
-          </p>
-        </Card>
-      ) : (
-        <>
-          {/* 2 — Tekst */}
-          <Card className="overflow-hidden xl:overflow-y-auto">
-            <div className="sticky top-0 z-10 bg-white">
-            <StapKop nr={2} titel="Tekst" icon={<PenLine className="h-4 w-4" />} klaar={is("post")}>
-              <KopieerKnop text={post} label="Kopieer post" onDone={() => vink("post")} />
-            </StapKop>
+    <div className="grid items-start gap-4 lg:grid-cols-[260px_minmax(0,1fr)]">
+      {/* Vacatures */}
+      <div className="space-y-3 lg:sticky lg:top-4">
+        <Card className="overflow-hidden">
+          <div className="border-b border-ink-100 p-3">
+            <div className="relative">
+              <Search className={ZOEK_ICOON} />
+              <input type="search" value={zoek} onChange={(e) => setZoek(e.target.value)} placeholder={`Zoek in ${open.length} vacatures…`} className={ZOEK_INPUT} aria-label="Zoek vacature" />
             </div>
-            <div className="space-y-2 border-b border-ink-100 p-4">
-              <p className="text-xs font-semibold uppercase tracking-wide text-ink-400">Openingszin — wat mensen zien vóór “meer weergeven”</p>
-              <div className="grid gap-1.5">
+          </div>
+          <ul className="max-h-56 divide-y divide-ink-100 overflow-y-auto lg:max-h-[calc(100dvh-20rem)]">
+            {lijst.map((x) => (
+              <li key={x.id}>
+                <button
+                  type="button"
+                  aria-current={x.id === v.id}
+                  onClick={() => {
+                    setGekozenId(x.id);
+                    setHookNr(0);
+                  }}
+                  className={cn(
+                    "flex w-full items-center gap-3 border-l-[3px] px-3 py-2 text-left transition-colors",
+                    x.id === v.id ? "border-brand-500 bg-ink-50" : "border-transparent hover:bg-ink-50",
+                  )}
+                >
+                  <Image src={`/linkedin/foto/${x.card.fotoNaam}.jpg`} alt="" width={36} height={45} className="h-[45px] w-9 shrink-0 rounded-sm object-cover" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium text-ink-900">{x.title}</span>
+                    <span className="block truncate text-xs text-ink-500">{x.location || "Geen plaats"}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+            {lijst.length === 0 && <li className="px-3 py-6 text-center text-sm text-ink-500">Geen vacature gevonden.</li>}
+          </ul>
+        </Card>
+        <Archief lijst={archief} bezig={opslaan} terug={(id) => startOpslaan(() => zetTerug(id))} />
+      </div>
+
+      <div className="min-w-0 space-y-4">
+        {/* De hele klus in één balk */}
+        <Card className="sticky top-2 z-20 flex flex-wrap items-center gap-2 p-3">
+          <button
+            type="button"
+            onClick={async () => {
+              if (await kopieer(post)) vink("post");
+              else setKopieFout(true);
+            }}
+            className={buttonVariants({ variant: is("post") ? "outline" : "primary" })}
+          >
+            <Stap nr={1} klaar={is("post")} /> <Copy className="h-4 w-4" /> Kopieer tekst
+          </button>
+          <button type="button" onClick={download} disabled={bezig || vertalen} className={buttonVariants({ variant: is("beeld") ? "outline" : "primary" })}>
+            <Stap nr={2} klaar={is("beeld")} /> {bezig ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} Download afbeelding
+          </button>
+          <a href="https://www.linkedin.com/company/q4s/" target="_blank" rel="noopener noreferrer" onClick={() => vink("geplaatst")} className={buttonVariants({ variant: "outline" })}>
+            <Stap nr={3} klaar={is("geplaatst")} /> <ExternalLink className="h-4 w-4" /> Open LinkedIn
+          </a>
+          {linksInReactie && (
+            <button type="button" onClick={async () => ((await kopieer(reactie)) ? vink("reactie") : setKopieFout(true))} className={buttonVariants({ variant: "outline" })}>
+              <Stap nr={4} klaar={is("reactie")} /> <MessageSquare className="h-4 w-4" /> Kopieer reactie
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={opslaan}
+            onClick={() =>
+              startOpslaan(async () => {
+                await markeerGepost(v.id, post);
+                setGekozenId("");
+                setHookNr(0);
+              })
+            }
+            className={buttonVariants({ variant: "success", className: "sm:ml-auto" })}
+          >
+            {opslaan ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Klaar, gepost
+          </button>
+          {kopieFout && (
+            <p role="alert" className="w-full text-sm text-red-700">
+              Je browser blokkeert kopiëren. Selecteer de tekst hieronder zelf en druk op Ctrl+C.
+            </p>
+          )}
+        </Card>
+
+        <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_380px]">
+          {/* Tekst */}
+          <Card className="overflow-hidden">
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-ink-100 px-4 py-3">
+              <h2 className="text-sm font-semibold text-ink-900">Tekst</h2>
+              <div className={SEGMENT_GROEP} role="group" aria-label="Openingszin">
                 {hooks.map((h, i) => (
-                  <button
-                    key={h}
-                    type="button"
-                    onClick={() => setHookNr(i)}
-                    aria-pressed={hookNr === i}
-                    className={cn(
-                      "flex items-start gap-2 rounded-md border px-3 py-2 text-left text-sm",
-                      hookNr === i ? "border-ink-900 bg-ink-50 text-ink-900" : "border-ink-200 text-ink-600 hover:border-ink-400",
-                    )}
-                  >
-                    <span className={cn("mt-0.5 h-3.5 w-3.5 shrink-0 rounded-full border-2", hookNr === i ? "border-ink-900 bg-ink-900" : "border-ink-300")} />
-                    {h}
+                  <button key={h} type="button" title={h} aria-pressed={hookNr === i} onClick={() => setHookNr(i)} className={segmentVariants(hookNr === i)}>
+                    {OPENING[i]}
                   </button>
                 ))}
               </div>
-              <label className="flex cursor-pointer items-center gap-2 pt-1 text-sm text-ink-700">
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-ink-700" title="LinkedIn toont posts met een link in de tekst minder vaak.">
                 <input type="checkbox" checked={linksInReactie} onChange={(e) => setLinksInReactie(e.target.checked)} className="h-4 w-4 accent-ink-900" />
-                Link in de eerste reactie <span className="text-xs text-ink-400">(meer bereik: LinkedIn toont posts met een link minder vaak)</span>
+                Link in de eerste reactie
               </label>
-            </div>
-            {/* LinkedIn-voorvertoning */}
-            <div className="flex items-center gap-3 px-4 pt-4">
-              <span className="flex h-10 w-10 items-center justify-center rounded-full bg-ink-900 text-xs font-bold text-white">Q4S</span>
-              <div className="leading-tight">
-                <p className="text-sm font-semibold text-ink-900">{contact.companyName}</p>
-                <p className="text-xs text-ink-400">Bedrijfspagina · nu</p>
-              </div>
             </div>
             <Textarea
               value={post}
               onChange={(e) => setBewerkt({ basis: gegenereerd, tekst: e.target.value })}
               rows={20}
               spellCheck={false}
-              aria-label="LinkedIn-post — bewerkbaar"
-              className="resize-none [field-sizing:content] rounded-none border-0 px-4 py-3 text-[14px] leading-relaxed shadow-none focus-visible:ring-0"
+              aria-label="LinkedIn-post, bewerkbaar"
+              className="resize-none [field-sizing:content] rounded-none border-0 px-4 py-4 text-[14px] leading-relaxed shadow-none focus-visible:ring-0"
             />
-            <div className="flex items-center justify-between border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-xs">
-              <span className={tekens > LINKEDIN_MAX ? "font-medium text-red-600" : "text-ink-400"}>
-                {tekens.toLocaleString("nl-NL")} / {LINKEDIN_MAX.toLocaleString("nl-NL")} tekens
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-ink-100 bg-ink-50/60 px-4 py-2 text-xs text-ink-500">
+              <span>Klik in de tekst om iets aan te passen. Vet blijft vet op LinkedIn.</span>
+              <span className={tekens > LINKEDIN_MAX ? "font-medium text-red-600" : undefined}>
+                {tekens.toLocaleString("nl-NL")} van {LINKEDIN_MAX.toLocaleString("nl-NL")} tekens
               </span>
-              <span className="text-ink-400">Aanpassen mag — de opmaak (vet) gaat mee bij kopiëren.</span>
             </div>
             {linksInReactie && reactie && (
-              <div className="space-y-2 border-t border-ink-100 p-4">
-                <div className="flex items-center gap-2">
-                  <MessageSquare className="h-4 w-4 text-ink-400" />
-                  <p className="text-sm font-semibold text-ink-900">Eerste reactie</p>
-                  <span className="text-xs text-ink-400">direct na het plaatsen</span>
-                  <div className="ml-auto">
-                    <KopieerKnop text={reactie} label="Kopieer reactie" variant="outline" onDone={() => vink("reactie")} />
-                  </div>
+              <div className="border-t border-ink-100 px-4 py-3">
+                <div className="mb-2 flex items-center justify-between gap-2">
+                  <h3 className="text-sm font-semibold text-ink-900">Eerste reactie</h3>
+                  <KopieerKnop text={reactie} label="Kopieer" variant="outline" onDone={() => vink("reactie")} />
                 </div>
-                <pre className="whitespace-pre-wrap rounded-md bg-ink-50 px-3 py-2 font-sans text-[13px] text-ink-700">{reactie}</pre>
+                <p className="whitespace-pre-wrap text-[13px] text-ink-700 [overflow-wrap:anywhere]">{reactie}</p>
               </div>
             )}
           </Card>
 
-          {/* 3 — Afbeelding + 4 — Plaatsen */}
-          <div className="space-y-4 xl:overflow-y-auto">
-            <Card className="overflow-hidden">
-              <StapKop nr={3} titel="Afbeelding" icon={<ImageIcon className="h-4 w-4" />} klaar={is("beeld")}>
-                <button
-                  type="button"
-                  onClick={() => kaart && setKaart({ foto: (kaart.foto ?? 0) + 1 })}
-                  disabled={vertalen}
-                  title="Andere foto"
-                  aria-label="Andere foto"
-                  className={buttonVariants({ variant: "outline", size: "sm" })}
-                >
-                  <Shuffle className="h-4 w-4" />
-                </button>
-                <button type="button" onClick={download} disabled={bezig || vertalen} className={buttonVariants({ size: "sm" })}>
-                  {bezig ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />} PNG
-                </button>
-              </StapKop>
-              <div className="bg-ink-100 p-3">
-                {vertalen ? (
-                  <div className="flex aspect-[4/5] w-full items-center justify-center gap-2 rounded-sm bg-white text-sm text-ink-500">
-                    <Loader2 className="h-4 w-4 animate-spin" /> Afbeelding in het Engels maken…
-                  </div>
-                ) : (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={beeldUrl} alt={`LinkedIn-afbeelding ${kaart.title}`} className="block aspect-[4/5] w-full rounded-sm shadow-sm" />
-                )}
+          {/* Afbeelding */}
+          <Card className="overflow-hidden">
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3">
+              <h2 className="text-sm font-semibold text-ink-900">Afbeelding</h2>
+              <div className={SEGMENT_GROEP} role="group" aria-label="Stijl van de afbeelding">
+                {KAART_STIJLEN.map((s, i) => (
+                  <button key={s} type="button" disabled={vertalen} aria-pressed={kaart.stijl === i} onClick={() => setKaart({ stijl: i })} className={segmentVariants(kaart.stijl === i, "px-2")}>
+                    {s}
+                  </button>
+                ))}
               </div>
-              <details className="group border-t border-ink-100">
-                <summary className="flex cursor-pointer items-center gap-2 px-4 py-2.5 text-sm font-medium text-ink-700 hover:bg-ink-50">
-                  <PenLine className="h-3.5 w-3.5" /> Afbeelding aanpassen
-                </summary>
-                <div className="space-y-2 px-4 pb-4">
-                  <Input value={kaart.title} onChange={(e) => setKaart({ title: e.target.value })} aria-label="Functietitel" className="h-8" />
-                  {[0, 1, 2].map((i) => (
+            </div>
+            {vertalen ? (
+              <div className="flex aspect-[4/5] w-full items-center justify-center gap-2 bg-ink-50 text-sm text-ink-500">
+                <Loader2 className="h-4 w-4 animate-spin" /> Afbeelding maken…
+              </div>
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={beeldUrl} alt={`LinkedIn-afbeelding ${kaart.title}`} className="block aspect-[4/5] w-full bg-ink-50" />
+            )}
+            <div className="border-t border-ink-100 p-3">
+              <p className="mb-2 text-xs text-ink-500">Kies een andere foto bij deze functie</p>
+              <div className="flex flex-wrap gap-2">
+                {fotos.map((f, i) => (
+                  <button
+                    key={f}
+                    type="button"
+                    disabled={vertalen}
+                    aria-label={`Foto ${i + 1}`}
+                    aria-pressed={kaart.fotoNaam === f}
+                    onClick={() => setKaart({ fotoNaam: f })}
+                    className={cn("overflow-hidden rounded-sm ring-offset-2", kaart.fotoNaam === f ? "ring-2 ring-brand-500" : "opacity-80 hover:opacity-100")}
+                  >
+                    <Image src={`/linkedin/foto/${f}.jpg`} alt="" width={48} height={60} className="h-[60px] w-12 object-cover" />
+                  </button>
+                ))}
+              </div>
+            </div>
+            <details className="border-t border-ink-100">
+              <summary className="cursor-pointer px-4 py-2.5 text-sm font-medium text-ink-700 hover:bg-ink-50">Tekst op de afbeelding aanpassen</summary>
+              <div className="space-y-2 px-4 pb-4">
+                <Input value={kaart.title} disabled={vertalen} onChange={(e) => setKaart({ title: e.target.value })} aria-label="Functietitel" className="h-8" />
+                <Input value={kaart.location} disabled={vertalen} onChange={(e) => setKaart({ location: e.target.value })} aria-label="Plaats" placeholder="Plaats" className="h-8" />
+                {kaart.stijl === 2 &&
+                  [0, 1, 2].map((i) => (
                     <Input
                       key={i}
                       value={kaart.points[i] ?? ""}
+                      disabled={vertalen}
                       onChange={(e) => {
                         const p = [...kaart.points];
                         p[i] = e.target.value;
                         setKaart({ points: p });
                       }}
-                      placeholder={`Punt ${i + 1}`}
-                      aria-label={`Punt ${i + 1}`}
+                      placeholder={`Taak ${i + 1}`}
+                      aria-label={`Taak ${i + 1}`}
                       className="h-8"
                     />
                   ))}
-                  <Input value={kaart.cta} onChange={(e) => setKaart({ cta: e.target.value })} aria-label="Actieregel" className="h-8" />
-                </div>
-              </details>
-            </Card>
-
-            <Card className="overflow-hidden">
-              <StapKop nr={4} titel="Plaatsen" icon={<Send className="h-4 w-4" />} klaar={is("post") && is("beeld") && is("geplaatst")} />
-              <ol className="space-y-1 p-3 text-sm">
-                {[
-                  { stap: "post", label: "Post gekopieerd", hint: "stap 2" },
-                  { stap: "beeld", label: "Afbeelding gedownload", hint: "stap 3" },
-                ].map((s) => (
-                  <li key={s.stap} className="flex items-center gap-2 px-1 py-1">
-                    <Check className={cn("h-4 w-4", is(s.stap) ? "text-emerald-600" : "text-ink-200")} />
-                    <span className={is(s.stap) ? "text-ink-900" : "text-ink-500"}>{s.label}</span>
-                    <span className="ml-auto text-xs text-ink-300">{s.hint}</span>
-                  </li>
-                ))}
-              </ol>
-              <div className="space-y-2 border-t border-ink-100 p-3">
-                <a
-                  href="https://www.linkedin.com/company/q4s/"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={() => vink("geplaatst")}
-                  className={cn(buttonVariants(), "w-full justify-center")}
-                >
-                  <ExternalLink className="h-4 w-4" /> Open LinkedIn en plaats
-                </a>
-                <button
-                  type="button"
-                  disabled={opslaan}
-                  onClick={() =>
-                    startOpslaan(async () => {
-                      await markeerGepost(v.id, post);
-                      setGekozenId("");
-                    })
-                  }
-                  className={cn(buttonVariants({ variant: "success" }), "w-full justify-center")}
-                >
-                  {opslaan ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckCircle2 className="h-4 w-4" />} Gepost — naar archief
-                </button>
-                {linksInReactie && (
-                  <p className="flex items-start gap-1.5 text-xs text-ink-500">
-                    <Link2 className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Zet daarna meteen de eerste reactie met de link eronder.
-                  </p>
-                )}
+                <Input value={kaart.cta} disabled={vertalen} onChange={(e) => setKaart({ cta: e.target.value })} aria-label="Actieregel" className="h-8" />
               </div>
-              <ul className="space-y-1 border-t border-ink-100 bg-ink-50/60 px-4 py-3 text-xs text-ink-500">
-                <li>• Beste moment: dinsdag t/m donderdag, 7:30–9:30 uur.</li>
-                <li>• Reageer het eerste uur op elke reactie — dat geeft de meeste extra bereik.</li>
-                <li>• Vraag 2–3 collega’s de post te delen met een eigen zin erbij.</li>
-              </ul>
-            </Card>
-          </div>
-        </>
-      )}
+            </details>
+          </Card>
+        </div>
+      </div>
     </div>
+  );
+}
+
+function Archief({ lijst, bezig, terug }: { lijst: StudioVacature[]; bezig: boolean; terug: (id: string) => void }) {
+  if (!lijst.length) return null;
+  return (
+    <Card className="overflow-hidden">
+      <details>
+        <summary className="flex cursor-pointer items-center gap-2 px-3 py-2.5 text-sm text-ink-600 hover:text-ink-900">
+          <Archive className="h-4 w-4" /> Al gepost <span className="ml-auto text-xs text-ink-500">{lijst.length}</span>
+        </summary>
+        <ul className="max-h-60 divide-y divide-ink-100 overflow-y-auto border-t border-ink-100">
+          {lijst.map((x) => (
+            <li key={x.id} className="flex items-center gap-2 px-3 py-2 text-xs text-ink-500">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm text-ink-900">{x.title}</span>
+                {new Date(x.gepostOp!).toLocaleDateString("nl-NL")}
+              </span>
+              <button type="button" title="Terug naar de lijst" aria-label={`${x.title} terugzetten`} disabled={bezig} onClick={() => terug(x.id)} className="rounded p-1.5 text-ink-500 hover:bg-ink-100 hover:text-ink-900">
+                <RotateCcw className="h-4 w-4" />
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+    </Card>
   );
 }

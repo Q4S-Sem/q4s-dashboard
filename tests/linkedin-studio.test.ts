@@ -12,9 +12,9 @@ const inp: PostInput = {
 test("drie verschillende openingszinnen uit de vacature", () => {
   const h = hookOpties(inp);
   assert.equal(h.length, 3);
-  assert.equal(h[0], "Ben jij een ervaren Quality Manager?");
-  assert.match(h[1], /Gezocht: Quality Manager \(CSA\) in Nederland voor 12\+ maanden/);
-  assert.match(h[2], /^Nieuw project in .+: .+\. Je eerste taak: opstellen van het kwaliteitsplan\.$/);
+  assert.equal(h[0], "We zoeken een Quality Manager (CSA) in Nederland voor 12+ maanden.");
+  assert.equal(h[1], "Ben jij Quality Manager (CSA) en toe aan een nieuwe opdracht?");
+  assert.equal(h[2], "Jouw werk als Quality Manager (CSA): opstellen van het kwaliteitsplan.");
 });
 
 test("gekozen hook bovenaan, links naar de eerste reactie", () => {

@@ -5,7 +5,7 @@
 // LinkedIn-post en blijven dik. Titel, kopjes en kernwoorden worden vet; met
 // emoji's per sectie (📍 titel · 🔹 werkzaamheden · ✅ eisen · 📞/📧 contact).
 
-import { DISCIPLINES, labelFor } from "./domain";
+import { DISCIPLINES, EMPLOYMENT_TYPES, labelFor } from "./domain";
 import { Q4S_CONTACT_PHONE } from "./cv-layout";
 
 export type PostInput = {
@@ -37,13 +37,13 @@ export type PostInput = {
 // LinkedIn kent geen opmaak; deze Unicode-blokken zijn de enige manier om vet en
 // cursief te krijgen. Let op: cijfers bestaan alleen in de vette variant, niet in
 // de cursieve — die blijven dus gewoon staan (Unicode heeft geen sans-serif
-// cursieve cijfers). Accenten (ë, ł) hebben in géén van beide varianten een
-// equivalent en blijven ongewijzigd; dat is beter dan ze weglaten.
+// cursieve cijfers). Letters met een accent (ö, é) splitsen we in letter + los
+// accentteken: anders bleef de ö in "Coördinator" mager midden in een vet woord.
 
 /** Zet ASCII-letters/cijfers om naar Unicode sans-serif bold. */
 export function boldize(s: string): string {
   let out = "";
-  for (const ch of s) {
+  for (const ch of s.normalize("NFD")) {
     const c = ch.codePointAt(0)!;
     if (c >= 65 && c <= 90) out += String.fromCodePoint(0x1d5d4 + (c - 65)); // A-Z
     else if (c >= 97 && c <= 122) out += String.fromCodePoint(0x1d5ee + (c - 97)); // a-z
@@ -110,23 +110,27 @@ function firstSentences(text: string, max: number): string {
 }
 
 /**
- * Maak vakkennis-tokens automatisch vet: acroniemen (IWS, EWCP, VCA), normen
- * (EN 1090, ISO 3834, ISO 9606-1), diploma-niveaus (IWI-C, IWI-S) en "Level 2".
- * Draait ná md(), dus reeds-vette (Unicode) stukken worden niet nog eens geraakt.
- *
- * Het token wordt ALTIJD in z'n geheel vet, inclusief de staart achter een
- * koppelteken of schuine streep. Een eerdere versie stopte op de woordgrens en
- * maakte van "IWI-C" dus "𝗜𝗪𝗜-C": half vet, en juist de letter die het diploma
- * onderscheidt (C vs. S) bleef mager.
+ * Zet vet waar een vakman op scant: certificaten, normen, niveaus, jaren ervaring en
+ * duur. Bewust geen losse afkortingen (QC, ITP): te veel vet leest als ruis.
+ * Het token wordt altijd in zijn geheel vet, inclusief de staart ("IWI-C", "ISO 9606-1").
  */
+const VAKTERM_RE = new RegExp(
+  "(?<![\\p{L}\\p{N}])(?:" +
+    [
+      "VCA(?:[- ](?:VOL|Basis))?",
+      "(?:NEN-EN-ISO|NEN|ISO|EN)\\s?\\d{3,}(?:[-–]\\d+)*",
+      "(?:IWI|IKT|VTW)-[A-Z0-9]+|IW[IETS]|EWCP",
+      "CSWIP(?: \\d\\.\\d)?|NACE|FROSIO|IRCA|NEBOSH|NOGEPA(?: \\d\\.\\dA?)?|HUET|ATEX|PED",
+      "(?:(?:UT|MT|VT|PT|RT)(?:, | en | of ))*(?:UT|MT|VT|PT|RT) (?:Level|niveau) (?:\\d|I{1,3})",
+      "(?:Level|niveau) (?:\\d|I{1,3})",
+      "\\d+\\s?\\+? (?:jaar|maanden)",
+      "rijbewijs [A-E]+",
+    ].join("|") +
+    ")(?![\\p{L}\\p{N}])",
+  "giu",
+);
 function autoBold(s: string): string {
-  return s.replace(
-    // [A-Z]{2,}      → het acroniem zelf (IWI, VCA, ISO)
-    // (?:[-/][A-Z0-9]+)*  → staarten als -C, -S, /QA
-    // (?:\s?\d{2,}(?:[-–]\d+)*)? → normnummers: " 1090", " 9606-1"
-    /\b([A-Z]{2,}(?:[-/][A-Z0-9]+)*(?:\s?\d{2,}(?:[-–]\d+)*)?|Level\s?\d+)\b/g,
-    (m) => boldize(m),
-  );
+  return s.replace(VAKTERM_RE, (m) => boldize(m));
 }
 
 /** Eén werkzaamheid: "Kernwoord – uitleg" → vet kernwoord + uitleg. */
@@ -198,12 +202,13 @@ function buildHashtags(inp: PostInput, discipline: string, loc: string): string 
 
 /** Functietitel netjes: "Mechanical/ Hydraulic" → "Mechanical/Hydraulic", "Voorman / NDO" → "Voorman NDO". */
 export function functieTitel(title: string): string {
-  return title.trim().replace(/\s*\/\s*(?=\p{Lu}{2,}\b)/gu, " ").replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
+  return title.trim().replace(/\bLas inspecteur/i, "Lasinspecteur").replace(/\s*\/\s*(?=\p{Lu}{2,}$)/gu, " ").replace(/\s*\/\s*/g, "/").replace(/\s+/g, " ");
 }
 
 /** Na "een …": enkelvoud ("Inspectors" → "Inspector", "Lassers" → "Lasser"). */
 export function eenFunctie(title: string): string {
-  return functieTitel(title).replace(/(\p{L}{3,}(?:er|or|eur|ist))s\b(?!.*\p{L}{3,}(?:er|or|eur|ist)s\b)/u, "$1");
+  // "een NDO Documentatie" is geen functie: maak er een specialist van.
+  return functieTitel(title).replace(/\b(documentatie|offshore)$/i, "$1-specialist").replace(/(\p{L}{3,}(?:er|or|eur|ist))s\b(?!.*\p{L}{3,}(?:er|or|eur|ist)s\b)/u, "$1");
 }
 
 /** "Marktconform p/u" → "marktconform per uur" (geen hoofdletter midden in een zin). */
@@ -212,7 +217,51 @@ export function vergoedingTekst(salary: string): string {
     .trim()
     .replace(/\bp\/u\b|\bp\.u\.?/gi, "per uur")
     .replace(/\bp\/m\b/gi, "per maand")
+    .replace(/^(marktconform) per jaar$/i, "$1")
     .replace(/^(Marktconform|Competitief|Volgens cao|In overleg|Nader te bepalen)\b/, (w) => w.toLowerCase());
+}
+
+/** "in de regio Rotterdam", "op de Noordzee", "in Nederland". */
+export function plaatsZin(location: string): string {
+  const l = location.trim();
+  if (!l) return "in Nederland";
+  if (/^noordzee$/i.test(l)) return "op de Noordzee";
+  if (/^regio\b/i.test(l)) return `in de ${l.replace(/^R/, "r")}`;
+  return `in ${l}`;
+}
+
+/** Zinnen vol wervende vulling zeggen niets over het werk en lezen als een robot. */
+const VULLING_RE =
+  /uitdag|cruciale|sleutelrol|sleutelpositie|verschil ma|iets voor jou|\bde spil\b|vlekkeloos|vlekkeloze|feilloos|feilloze|hoger niveau|onschatbare|toonaangevend|passie|direct bij|directe bijdrage|impact|marktconform|^een mooie opdracht/i;
+
+/** Hooguit twee zinnen die echt iets over het werk vertellen; liever geen dan vulling. */
+function nuttigeZinnen(zinnen: string[]): string {
+  return zinnen.filter((z) => !z.endsWith("?") && !VULLING_RE.test(z)).slice(0, 2).join(" ");
+}
+
+/** Eis kort en in één vorm: "Je beschikt over een VCA VOL certificaat." → "VCA VOL-certificaat". */
+export function eisKort(r: string): string {
+  const s = r
+    .trim()
+    .replace(/[.;]$/, "")
+    .replace(/^(?:Je|Jij) (?:hebt|beschikt over|bent in het bezit van)\s+/i, "")
+    .replace(/^In (?:het )?bezit van\s+/i, "")
+    .replace(/^een (?!of )/i, "")
+    .replace(/\bVCA VOL certificaat\b/i, "VCA VOL-certificaat")
+    .replace(/^HBO\/WO werk-/i, "Hbo/wo werk-")
+    .replace(/^HBO werk-/i, "Hbo werk-");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Maximaal vijf eisen, in volgorde: de eerste drie plus de certificaten (die staan vaak onderaan). */
+export function belangrijksteEisen(reqs: string[]): string[] {
+  const cert = (r: string) => /\bVCA\b|certifi|\bISO\b|\bIW[IETS]\b|\bNACE\b|CSWIP|niveau 2|Level (?:2|II)\b/i.test(r);
+  const keuze = new Set(reqs.slice(0, 3));
+  for (const r of [...reqs.filter(cert), ...reqs]) {
+    if (keuze.size >= 5) break;
+    keuze.add(r);
+  }
+  return reqs.filter((r) => keuze.has(r));
 }
 
 /** Het leesbare label van een discipline (valt terug op de vrije tekst). */
@@ -253,25 +302,29 @@ export function vacatureUrl(slug?: string | null): string {
  *  (LinkedIn toont posts met een link in de tekst minder vaak). */
 export type PostOpties = { hook?: string; linksInReactie?: boolean };
 
+const DUUR_RE = /(\d+\s*\+?\s*(?:maanden|maand|weken|jaar))/i;
+const isLoondienst = (inp: PostInput) => /loondienst/i.test(inp.employmentType);
+
 /**
- * Drie openingszinnen (de 2 regels vóór "…meer weergeven") in verschillende stijl:
- * vraag aan de vakman, het concrete feit, en de situatie op het project.
- * Geen AI-trucjes ("Het is geen X, het is Y"), wel feiten uit de vacature.
+ * Drie openingszinnen (de 2 regels vóór "…meer weergeven"): het feit, een vraag aan de
+ * vakman, en het werk zelf. Allemaal uit de vacaturegegevens, nooit uit de wervende tekst.
  */
 export function hookOpties(inp: PostInput): string[] {
-  const title = functieTitel(inp.title) || "vakman";
   const een = eenFunctie(inp.title) || "vakman";
-  const summary = stripFormatting(inp.summary.trim()).replace(/\s+/g, " ");
-  const zinnen = summary.match(/[^.!?]+[.!?]+/g)?.map((z) => z.trim()) ?? [];
-  const duur = /(\d+\s*\+?\s*(?:maanden|maand|weken|jaar))/i.exec(summary)?.[1];
-  const loc = inp.location.trim() || "Nederland";
-  const vraag = zinnen.find((z) => z.endsWith("?")) ?? `Ben jij een ervaren ${een} en klaar voor je volgende project?`;
-  const feit = `Gezocht: ${title} in ${loc}${duur ? ` voor ${duur}` : ""}.`;
+  const team = /\bteam$/i.test(een);
+  const waar = plaatsZin(inp.location);
+  const duur = DUUR_RE.exec(inp.summary)?.[1];
+  const feit = team
+    ? `We zoeken vakmensen voor ons ${een} ${waar}.`
+    : `We zoeken een ${een} ${waar}${duur && !isLoondienst(inp) ? ` voor ${duur}` : ""}.`;
+  const vraag = team
+    ? `Wil jij mee met ons ${een}?`
+    : `Ben jij ${een} en toe aan ${isLoondienst(inp) ? "een nieuwe baan" : "een nieuwe opdracht"}?`;
   const eerste = inp.responsibilities.map((r) => r.trim()).find((r) => r && !isSublabel(r));
-  const situatie = eerste
-    ? `Nieuw project in ${loc}: ${title}. Je eerste taak: ${respLine(eerste).replace(/^\p{Lu}/u, (c) => c.toLowerCase()).replace(/[.;:]$/, "")}.`
-    : `Een opdrachtgever in ${loc} zoekt een ${een} die meteen kan starten.`;
-  return [...new Set([vraag, feit, situatie])];
+  const werk = eerste
+    ? `Jouw werk als ${team ? "teamlid" : een}: ${stripFormatting(eerste).replace(/^\p{Lu}(?=\p{Ll})/u, (c) => c.toLowerCase()).replace(/[.;:]$/, "")}.`
+    : "";
+  return [feit, vraag, werk].filter(Boolean);
 }
 
 /** De eerste reactie onder de post: solliciteer-link + vacature. */
@@ -291,60 +344,57 @@ export function buildLinkedinPost(inp: PostInput, opties: PostOpties = {}): stri
   const loc = inp.location.trim();
   const company = inp.companyName.trim() || "Q4S";
   const resp = inp.responsibilities.map((r) => r.trim()).filter((r) => r && !isSublabel(r));
-  const reqs = inp.requirements.map((r) => r.trim()).filter((r) => r && !isSublabel(r));
+  const reqs = inp.requirements.map((r) => r.trim()).filter((r) => r && !isSublabel(r) && !/^(?:aantoonbare )?passie/i.test(r));
   const offer = inp.offer.map((r) => r.trim()).filter(Boolean);
   const profile = inp.profile.trim();
   const summary = stripFormatting(inp.summary.trim()).replace(/\s+/g, " ");
-  const salary = inp.salary.trim();
+  // Alleen een echte vergoeding; "indicatie van het uurtarief" is geen antwoord.
+  const salary = /\d|marktconform|competitief|cao|overleg/i.test(inp.salary) ? inp.salary.trim() : "";
   const zinnen = summary.match(/[^.!?]+[.!?]+/g)?.map((z) => z.trim()) ?? (summary ? [summary] : []);
-  const duur = /(\d+\s*\+?\s*(?:maanden|maand|weken|jaar))/i.exec(summary)?.[1];
-  const punt = (r: string) => `• ${autoBold(respLine(r))}`;
+  const duur = DUUR_RE.exec(summary)?.[1];
+  const dienstverband = inp.employmentType.trim() ? labelFor(EMPLOYMENT_TYPES, inp.employmentType.trim()) : "";
+  const punt = (r: string) => `• ${autoBold(respLine(r.replace(/[.;]$/, "")))}`;
 
   const L: string[] = [];
 
-  // A — Attention: de vraag uit de tekst, anders een eigen vraag + het feit.
-  const vraag = zinnen.find((z) => z.endsWith("?"));
-  L.push(boldize(opties.hook?.trim() || vraag || `Ben jij een ervaren ${eenFunctie(inp.title) || "vakman"} en klaar voor je volgende project?`));
-  const feit = [`📍 ${loc || "Nederland"}`, duur ? `${duur}` : "", inp.employmentType.trim()].filter(Boolean).join(" · ");
-  L.push(feit);
+  // A — Attention: de openingszin (vet) + de feiten.
+  L.push(boldize(opties.hook?.trim() || hookOpties(inp)[0]));
+  L.push([`📍 ${loc || "Nederland"}`, duur ?? "", dienstverband].filter(Boolean).join(" · "));
   L.push("");
 
   // I — Interest: context + wat je gaat doen.
-  const context = zinnen.filter((z) => !z.endsWith("?")).slice(0, 2).join(" ");
-  if (context) {
-    L.push(context);
-    L.push("");
-  }
+  const context = nuttigeZinnen(zinnen);
+  if (context) L.push(autoBold(context), "");
   if (resp.length) {
-    L.push(boldize("Wat je gaat doen"));
+    L.push(boldize("Wat ga je doen?"));
     for (const r of resp.slice(0, 4)) L.push(punt(r));
     L.push("");
   }
 
-  // D — Desire: wat het oplevert + of je erbij past.
+  // D — Desire: of je erbij past + wat het oplevert.
+  if (reqs.length || profile) {
+    L.push(boldize("Wat neem je mee?"));
+    for (const r of belangrijksteEisen(reqs)) L.push(`• ${autoBold(md(eisKort(r)))}`);
+    if (profile) L.push(autoBold(md(firstSentences(profile, 2))));
+    L.push("");
+  }
   const offerLines = offer.length
     ? offer
     : [
         ...(salary ? [`${/€|\d/.test(salary) ? "Tarief" : "Vergoeding"}: ${vergoedingTekst(salary)}`] : []),
-        ...(duur ? [`Een opdracht van ${duur} met een vaste opdrachtgever`] : []),
+        ...(duur && !isLoondienst(inp) ? [`Een opdracht van ${duur}`] : []),
         `Persoonlijke begeleiding en korte lijnen met ${company}`,
       ];
-  L.push(boldize("Wat je ervoor terugkrijgt"));
+  L.push(boldize("Wat krijg je ervoor terug?"));
   for (const o of offerLines.slice(0, 4)) L.push(punt(o));
   L.push("");
-  if (reqs.length || profile) {
-    L.push(boldize("Herken je jezelf hierin?"));
-    for (const r of reqs.slice(0, 5)) L.push(`• ${autoBold(md(r))}`);
-    if (profile) L.push(autoBold(md(firstSentences(profile, 2))));
-    L.push("");
-  }
 
   // A — Action: één stap, met de links naar q4s.nl.
   L.push(boldize("Solliciteer in 2 minuten"));
   const url = inp.applyUrl.trim();
   const slug = /\/vacatures\/([^/?#]+)/.exec(url)?.[1];
   if (opties.linksInReactie && url) {
-    L.push("👉 De link om te solliciteren staat in de eerste reactie.");
+    L.push("👉 De link staat in de eerste reactie.");
   } else {
     if (slug) L.push(`👉 ${Q4S_SITE}/nl/cv-uploaden?vacancy=${slug}`);
     if (url) L.push(`Alle details: ${url}`);
@@ -353,7 +403,7 @@ export function buildLinkedinPost(inp: PostInput, opties: PostOpties = {}): stri
   const contactName = inp.contactName.trim();
   if (contactName) L.push(`${contactName}, ${company}`);
   L.push("");
-  L.push("Ken je iemand die hier perfect bij past? Tag diegene in de reacties.");
+  L.push("Ken je iemand die hierbij past? Tag diegene in de reacties.");
   L.push("");
 
   L.push(buildHashtags(inp, discipline, loc));
