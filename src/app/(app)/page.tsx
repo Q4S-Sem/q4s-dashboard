@@ -22,7 +22,7 @@ const SUBTITEL: Record<string, string> = {
   "/agenda": "Kalender, taken, verlof",
   "/evaluaties": "VG en inlener",
   "/dashboard": "Omzet, marges, pipeline",
-  "/data": "Documenten en analyses",
+  "/data": "Bedrijfsbrein en dossiers",
   "/audits": "ISO, NEN, VCU",
   "/gebruikers": "Gebruikers, e-mail, AI",
 };

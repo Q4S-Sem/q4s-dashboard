@@ -1,60 +1,70 @@
 "use server";
 
-import { canAccessPath } from "@/components/nav";
+import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { explorerConfig } from "@/lib/cloud";
-import { graphCreateFolder, graphUpload, sanitizeName, veiligPad } from "@/lib/onedrive";
-import { MAX_UPLOAD_BYTES } from "@/lib/uploads";
-import { authRequired, currentUser } from "@/lib/session";
+import { z } from "zod";
+import { canAccessPath } from "@/components/nav";
+import { db } from "@/lib/db";
+import { kennisPlek, MAX_TEKENS, NOTITIES } from "@/lib/kennis";
+import { bewaarDocument } from "@/lib/kennis-db";
+import { authRequired, currentUser, vereisBeheerder } from "@/lib/session";
 
-// Bestandsverkenner-acties: werken RECHTSTREEKS in de bestaande OneDrive-mappen.
-// Nooit overschrijven (Graph: conflictBehavior=rename) en nooit verwijderen.
-
-// OneDrive is een map ín het Overzicht: terug naar /data?pad=OneDrive/<pad>.
-const terug = (pad: string, extra = "") =>
-  `/data?pad=${encodeURIComponent(["OneDrive", pad].filter(Boolean).join("/"))}${extra ? `&${extra}` : ""}`;
-
-async function toegang() {
-  const user = await currentUser();
-  if (authRequired() && !user) redirect("/login");
-  if (!canAccessPath("/data", user) || !canAccessPath("/data/cloud", user)) redirect("/");
-  const cfg = await explorerConfig();
-  if (!cfg) redirect("/data?fout=geen-koppeling");
-  return cfg;
+/** Wat er al in het brein zit, zodat de browser ongewijzigde bestanden overslaat. */
+export async function bekendeBestanden(): Promise<{ pad: string; gewijzigd: number; grootte: number }[]> {
+  await vereisBeheerder();
+  const rijen = await db.kennisDocument.findMany({ where: { map: { not: NOTITIES.id } }, select: { pad: true, gewijzigd: true, grootte: true, uitgesloten: true } });
+  return rijen.map((r) => ({ pad: r.pad, gewijzigd: r.uitgesloten ? -1 : r.gewijzigd.getTime(), grootte: r.grootte }));
 }
 
-export async function uploadNaarMap(formData: FormData) {
-  const pad = veiligPad(String(formData.get("pad") ?? ""));
-  const cfg = await toegang();
-  const bestanden = formData.getAll("file").filter((f): f is File => f instanceof File && f.size > 0);
-  let gelukt = 0;
-  const fouten: string[] = [];
-  for (const f of bestanden) {
-    if (f.size > MAX_UPLOAD_BYTES) {
-      fouten.push(`${f.name} (te groot)`);
-      continue;
+const bestanden = z
+  .array(z.object({ pad: z.string().min(1).max(1000), tekst: z.string().max(MAX_TEKENS * 2), gewijzigd: z.number().int().positive(), grootte: z.number().int().min(0).max(2_000_000_000) }))
+  .max(10);
+
+/** Gelezen bestanden opslaan. Het filter draait hier opnieuw: de browser vertrouwen we niet. */
+export async function bewaarBestanden(invoer: z.infer<typeof bestanden>): Promise<{ mislukt: string[] }> {
+  await vereisBeheerder();
+  const mislukt: string[] = [];
+  for (const b of bestanden.parse(invoer)) {
+    const plek = kennisPlek(b.pad);
+    try {
+      if (!plek) throw new Error("map niet toegestaan");
+      await bewaarDocument({ pad: plek.pad, naam: plek.pad.split("/").at(-1)!, map: plek.map.id, tekst: b.tekst, gewijzigd: new Date(b.gewijzigd), grootte: b.grootte });
+    } catch (e) {
+      console.error("[brein] opslaan mislukt:", e instanceof Error ? e.message.slice(0, 200) : e);
+      mislukt.push(b.pad);
     }
-    const res = await graphUpload(
-      cfg,
-      [pad, sanitizeName(f.name)].filter(Boolean).join("/"),
-      new Uint8Array(await f.arrayBuffer()),
-      f.type,
-      true,
-    );
-    if (res.ok) gelukt++;
-    else fouten.push(`${f.name} (${res.error})`);
+  }
+  return { mislukt };
+}
+
+export async function breinBijgewerkt() {
+  revalidatePath("/data");
+}
+
+/** Iets zelf aan het brein vertellen. */
+export async function onthoud(formData: FormData) {
+  const user = await currentUser();
+  if ((authRequired() && !user) || !canAccessPath("/data", user)) redirect("/login");
+  const titel = String(formData.get("titel") ?? "").trim().slice(0, 200);
+  const tekst = String(formData.get("tekst") ?? "").trim();
+  if (!titel || !tekst) redirect("/data?fout=leeg");
+  await bewaarDocument({ pad: `${NOTITIES.label}/${randomUUID()}`, naam: titel, map: NOTITIES.id, tekst, gewijzigd: new Date(), grootte: tekst.length });
+  revalidatePath("/data");
+  redirect(`/data?map=${NOTITIES.id}`);
+}
+
+/** Uit het brein halen: de tekst is weg en het bestand komt bij bijwerken niet terug. */
+export async function haalEruit(formData: FormData) {
+  await vereisBeheerder();
+  const id = String(formData.get("id") ?? "");
+  const doc = await db.kennisDocument.findUnique({ where: { id }, select: { map: true } });
+  if (doc) {
+    await db.$transaction([
+      db.kennisStuk.deleteMany({ where: { documentId: id } }),
+      db.kennisDocument.update({ where: { id }, data: { uitgesloten: true, tekens: 0 } }),
+    ]);
   }
   revalidatePath("/data");
-  redirect(terug(pad, `geupload=${gelukt}${fouten.length ? `&fout=${encodeURIComponent(fouten.join(", "))}` : ""}`));
-}
-
-export async function nieuweMap(formData: FormData) {
-  const pad = veiligPad(String(formData.get("pad") ?? ""));
-  const naam = String(formData.get("naam") ?? "").trim();
-  if (!naam) redirect(terug(pad));
-  const cfg = await toegang();
-  const res = await graphCreateFolder(cfg, pad, naam);
-  revalidatePath("/data");
-  redirect(terug(pad, res.ok ? "map=1" : `fout=${encodeURIComponent(res.error)}`));
+  redirect(doc ? `/data?map=${doc.map}` : "/data");
 }

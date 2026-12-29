@@ -2473,3 +2473,43 @@ model NewsletterSubscriber {
 
   @@index([createdAt])
 }
+
+// ===================== BEDRIJFSBREIN =====================
+
+/// Eén bestand (of eigen notitie) in het bedrijfsbrein. Alleen de tekst; het
+/// origineel blijft in OneDrive. Wat erin mag staat in src/lib/kennis.ts.
+model KennisDocument {
+  id          String   @id @default(cuid())
+  /// Pad vanaf de bronmap, bijv. "Q4S - Klantgegevens/…/afspraak.docx".
+  pad         String   @unique
+  naam        String
+  /// Id uit KENNIS_MAPPEN, of "notities".
+  map         String
+  /// Wijzigingsdatum en grootte van het bestand: zo slaan we ongewijzigde over.
+  gewijzigd   DateTime
+  grootte     Int      @default(0)
+  /// Aantal tekens tekst; 0 = scan zonder leesbare tekst.
+  tekens      Int      @default(0)
+  /// Bewust verwijderd: komt bij een volgende keer bijwerken niet terug.
+  uitgesloten Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  stukken KennisStuk[]
+
+  @@index([map])
+}
+
+/// Een stuk tekst van een document, doorzoekbaar via Postgres full-text search.
+model KennisStuk {
+  id         String                   @id @default(cuid())
+  documentId String
+  volgorde   Int
+  tekst      String
+  zoek       Unsupported("tsvector")?
+
+  document KennisDocument @relation(fields: [documentId], references: [id], onDelete: Cascade)
+
+  @@index([documentId])
+  @@index([zoek], type: Gin)
+}

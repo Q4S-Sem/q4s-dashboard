@@ -260,15 +260,13 @@ const HUB_LIST: NavHub[] = [
     icon: Database,
     illustration: "database",
     items: [
-      // Alleen Overzicht in het menu; de rest is een map ín het Overzicht
-      // (hidden = hoort bij deze hub, maar staat niet in de zijbalk).
-      { href: "/data", label: "Overzicht", icon: Database, exact: true },
-      { href: "/data/cloud", label: "SharePoint & OneDrive", icon: Cloud, hidden: true },
-      { href: "/werknemers", label: "Werknemers", icon: HardHat, hidden: true },
-      { href: "/documenten", label: "Documenten", icon: FolderOpen, hidden: true },
-      { href: "/analyses", label: "Analyses", icon: BarChart3, hidden: true },
-      { href: "/marktkansen", label: "Marktkansen", icon: Target, hidden: true },
-      { href: "/archief", label: "Archief", icon: Archive, hidden: true },
+      { href: "/data", label: "Bedrijfsbrein", icon: Database, exact: true },
+      { href: "/werknemers", label: "Werknemers", icon: HardHat, section: "Dossiers" },
+      { href: "/documenten", label: "Documenten", icon: FolderOpen, section: "Dossiers" },
+      { href: "/archief", label: "Archief", icon: Archive, section: "Dossiers" },
+      { href: "/analyses", label: "Analyses", icon: BarChart3, section: "Markt" },
+      { href: "/marktkansen", label: "Marktkansen", icon: Target, section: "Markt" },
+      { href: "/data/cloud", label: "OneDrive-koppeling", icon: Cloud, section: "Beheer" },
     ],
   },
   {
