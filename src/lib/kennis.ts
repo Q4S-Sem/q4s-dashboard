@@ -21,6 +21,8 @@ export const NOTITIES: KennisMap = { id: "notities", label: "Zelf verteld", uitl
 
 export const LEESBAAR = /\.(pdf|docx|xlsx|xlsm|xls|csv|txt)$/i;
 export const MAX_TEKENS = 200_000;
+/** Wijzig je het filter of `schoonTekst`, zet dit op nu: alles van daarvoor wordt opnieuw gelezen. */
+export const REGELS_SINDS = new Date("2026-12-29T16:47:00Z");
 
 // Oude versies geven verouderde antwoorden.
 const OUD = /archief|prullenbak|old-dump|^\W*(old|oud)\b/i;
@@ -29,7 +31,7 @@ const PRIVE = new RegExp(
   [
     "paspoo|passport|identiteit|legitimatie|rijbewijs|\\bid[ _-]?(kaart|card|bewijs)|\\bbsn\\b|geboorte",
     "loonstr|loonsta|loonheff|loonbel|looncumul|loonsom|salaris|salary|payslip|pensioen|grootboek|grbk|journaalpost",
-    "wachtwoord|password|inlog|eherkenning|bankafschrift|\\bing[ -]bank|g-rekening \\d|dividend|notaris|\\bubo\\b|herkomst eigen|uitgetreden|auto gegevens",
+    "wachtwoord|password|inlog|eherkenning|bankafschrift|\\bing[ -]bank|g-rekening \\d|dividend|notaris|(^|[^a-z])ubo([^a-z]|$)|herkomst eigen|uitgetreden|auto gegevens",
     "(^|[^a-z])cv([^a-z]|$)|curriculum|resume|diploma|oogtest|eye ?test|vil-vcu|\\bhvk\\b|personeels kwalificaties",
     "dossier uitzendkracht|aanvraag, selectie|register werkzame|evaluatie register|ongeval|verzuim|ziekte|medisch|medical",
     "timesheet|tijdlijst|urenstaat|urenregistratie|^kandidaten|biosheet|bcard|pasje|persoons ?dossier|\\(compleet\\)|team for offshore|reactie vcu audit|nen 4400 - 5-11|nen4400 2025",
@@ -70,12 +72,13 @@ export function kennisPlek(ruwPad: string): { map: KennisMap; pad: string } | nu
 /** Een BSN voldoet aan de elfproef; zo blijven andere nummers van 9 cijfers meestal staan. */
 const isBsn = (n: string) => Number(n) > 0 && [...n].reduce((s, c, i) => s + Number(c) * (i === 8 ? -1 : 9 - i), 0) % 11 === 0;
 
-/** Haal BSN, IBAN en wachtwoorden uit de tekst en trek witruimte recht. */
+/** Haal BSN, IBAN, geboortedatums en wachtwoorden uit de tekst en trek witruimte recht. */
 export function schoonTekst(tekst: string): string {
   return tekst
     .replace(/\u0000/g, "")
     .replace(/\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){3,7}(?: ?[A-Z0-9]{1,3})?\b/g, "[rekeningnummer]")
     .replace(/(?<![\dA-Za-z])\d{4}[ .]?\d{2}[ .]?\d{3}(?![\dA-Za-z])/g, (n) => (isBsn(n.replace(/\D/g, "")) ? "[bsn]" : n))
+    .replace(/((?:geboren|geboortedatum|geb\.? ?datum|date of birth)[^\d]{0,40})\d{1,2}[-/. ](?:\d{1,2}|[a-z]{3,9})[-/. ]\d{2,4}/gi, "$1[geboortedatum]")
     .replace(/((?:wachtwoord|password|pincode)\s*[:=]\s*)\S+/gi, "$1[verborgen]")
     .replace(/[ \t\u00a0]+/g, " ")
     .replace(/ ?\n ?/g, "\n")

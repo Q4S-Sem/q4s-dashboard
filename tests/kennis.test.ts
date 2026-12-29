@@ -24,6 +24,7 @@ test("persoonsgegevens, wachtwoorden, oude en onleesbare bestanden blijven eruit
     "Q4S – Klantgegevens/Alfa/CV Jansen.pdf",
     "Q4S – Managementsysteem/VCU/3 VG-dossier uitzendkracht/a.pdf",
     "Bedrijf Documenten Q4S/ING Bank/a.pdf",
+    "Bedrijf Documenten Q4S/UBO_Verklaring.pdf",
     "Q4S – Managementsysteem/VCU/Audit DNV/CV_jan 2021.pdf",
     "Q4S – Managementsysteem/NEN/Aangifte loonheffingen mei.pdf",
     "Q4S – Projecten/Dana/Team for offshore/a.pdf",
@@ -44,6 +45,8 @@ test("bsn, iban en wachtwoorden worden weggehaald, andere nummers blijven", () =
   assert.equal(schoonTekst("BSN 111222333 en 1112.22.333"), "BSN [bsn] en [bsn]");
   assert.equal(schoonTekst("Order 123456789, btw NL123456782B01, KvK 12345678"), "Order 123456789, btw NL123456782B01, KvK 12345678");
   assert.equal(schoonTekst("NL91 ABNA 0417 1643 00 / NL91ABNA0417164300"), "[rekeningnummer] / [rekeningnummer]");
+  assert.equal(schoonTekst("Geboortedatum en -plaats\n12-03-1970, Breda. Datum 01-02-2026"), "Geboortedatum en -plaats\n[geboortedatum], Breda. Datum 01-02-2026");
+  assert.equal(schoonTekst("Date of birth: 3 March 1981"), "Date of birth: [geboortedatum]");
   assert.equal(schoonTekst("Wachtwoord: geheim1"), "Wachtwoord: [verborgen]");
 });
 

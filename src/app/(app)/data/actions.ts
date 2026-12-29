@@ -6,15 +6,15 @@ import { redirect } from "next/navigation";
 import { z } from "zod";
 import { canAccessPath } from "@/components/nav";
 import { db } from "@/lib/db";
-import { kennisPlek, MAX_TEKENS, NOTITIES } from "@/lib/kennis";
+import { kennisPlek, MAX_TEKENS, NOTITIES, REGELS_SINDS } from "@/lib/kennis";
 import { bewaarDocument } from "@/lib/kennis-db";
 import { authRequired, currentUser, vereisBeheerder } from "@/lib/session";
 
 /** Wat er al in het brein zit, zodat de browser ongewijzigde bestanden overslaat. */
 export async function bekendeBestanden(): Promise<{ pad: string; gewijzigd: number; grootte: number }[]> {
   await vereisBeheerder();
-  const rijen = await db.kennisDocument.findMany({ where: { map: { not: NOTITIES.id } }, select: { pad: true, gewijzigd: true, grootte: true, uitgesloten: true } });
-  return rijen.map((r) => ({ pad: r.pad, gewijzigd: r.uitgesloten ? -1 : r.gewijzigd.getTime(), grootte: r.grootte }));
+  const rijen = await db.kennisDocument.findMany({ where: { map: { not: NOTITIES.id } }, select: { pad: true, gewijzigd: true, grootte: true, uitgesloten: true, updatedAt: true } });
+  return rijen.filter((r) => r.uitgesloten || r.updatedAt >= REGELS_SINDS).map((r) => ({ pad: r.pad, gewijzigd: r.uitgesloten ? -1 : r.gewijzigd.getTime(), grootte: r.grootte }));
 }
 
 const bestanden = z
@@ -38,7 +38,12 @@ export async function bewaarBestanden(invoer: z.infer<typeof bestanden>): Promis
   return { mislukt };
 }
 
+/** Na het bijwerken: wat volgens het filter niet (meer) in het brein hoort, gaat eruit. */
 export async function breinBijgewerkt() {
+  await vereisBeheerder();
+  const rijen = await db.kennisDocument.findMany({ where: { map: { not: NOTITIES.id }, uitgesloten: false }, select: { id: true, pad: true } });
+  const weg = rijen.filter((r) => !kennisPlek(r.pad)).map((r) => r.id);
+  if (weg.length) await db.kennisDocument.deleteMany({ where: { id: { in: weg } } });
   revalidatePath("/data");
 }
 
