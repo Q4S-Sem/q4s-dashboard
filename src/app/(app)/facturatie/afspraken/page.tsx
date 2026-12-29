@@ -12,6 +12,7 @@ import { testAfspraakPersonen } from "@/lib/facturatie-testdata";
 import { Actie, BronSchakelaar, NogNiet, TestmodusBalk } from "../TestBron";
 import { genegeerdeVoorstellen, negeerVoorstel } from "./actions";
 import { echtePersonen } from "./data";
+import { ymd } from "@/lib/week-nav";
 import { AfsprakenTable, type AfspraakRegel } from "./AfsprakenTable";
 
 // ---------------------------------------------------------------------------
@@ -75,6 +76,8 @@ export default async function AfsprakenPage({
     <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
       <AfsprakenTable
         rijen={rijen}
+        echt={echt}
+        vandaag={ymd(new Date())}
         acties={
           <>
             <Link href="/facturatie/instellingen" className={buttonVariants({ variant: "outline", size: "sm" })}>

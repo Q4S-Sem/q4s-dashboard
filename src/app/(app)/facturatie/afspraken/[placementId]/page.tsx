@@ -5,6 +5,8 @@ import { Initiaal } from "@/components/ui/lijst";
 import { echteFacturatie } from "@/lib/livegang";
 import { Actie, BronSchakelaar, Melding, TestmodusBalk, bronHref } from "../../TestBron";
 import { echtDossier, testDossier } from "../data";
+import { ymd } from "@/lib/week-nav";
+import { Schakelaar } from "../Schakelaar";
 import { AfspraakForm } from "./AfspraakForm";
 
 export const dynamic = "force-dynamic";
@@ -37,6 +39,9 @@ export default async function AfspraakPage({
           <p className="text-[13px] text-ink-500">{[d.velden.title, klant?.naam ?? "nog geen klant"].join(" · ")}</p>
         </div>
         <div className="ml-auto flex flex-wrap items-center gap-2">
+          {["ACTIVE", "INCOMPLETE"].includes(d.status) && (
+            <Schakelaar id={d.id} naam={d.naam} startDate={d.velden.startDate} endDate={d.velden.endDate || null} vandaag={ymd(new Date())} echt={echt} />
+          )}
           <Actie href={echt ? `/facturatie?persoon=${encodeURIComponent(d.naam)}` : null}>Zijn weken</Actie>
           <Actie href={echt ? `/plaatsingen/${d.id}/documenten` : null}>
             <FileText className="h-3.5 w-3.5" /> Contract en documenten

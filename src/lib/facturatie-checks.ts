@@ -21,6 +21,7 @@ import {
 } from "./timesheet-auto-gate";
 import { evaluateMargin } from "./facturatie-detecties";
 import { kernPeriode } from "./facturatie-volgende";
+import { ymd } from "./week-nav";
 
 // ---------------------------------------------------------------------------
 // DE CONTROLE-MACHINE van "Week verwerken": één persoon, één ISO-week, álle
@@ -98,6 +99,8 @@ export type PlacementTerms = SurchargeConfig & {
   workLocation: string | null;
   /** Heeft de plaatsing een gekoppelde klant? Zonder klant geen verkoopfactuur. */
   hasClient: boolean;
+  /** Laatste werkdag; leeg zolang hij doorwerkt. */
+  endDate?: Date | null;
 };
 
 export type ConsultantInfo = {
@@ -702,6 +705,17 @@ export function evaluateFacturatieWeek(input: FacturatieCheckInput): FacturatieC
 
     // 2) Bevoegde ondertekenaar: bewust geen controle meer — vrijwel altijd
     //    getekend door de juiste persoon, en anders lossen we het samen op.
+
+    const naEinde = p?.endDate ? ts.days.filter((d) => d.hours > 0 && d.date > ymd(p.endDate!)) : [];
+    if (naEinde.length > 0) {
+      add(
+        "timesheet",
+        "timesheet-na-einde",
+        "error",
+        "Uren na zijn laatste werkdag",
+        `Hij staat uit sinds ${formatDate(p!.endDate)}, maar er staan uren op ${naEinde.map((d) => formatDate(d.date)).join(", ")}. Werkte hij door? Pas dan de laatste werkdag aan bij Afspraken.`,
+      );
+    }
 
     // 3) Weeknummer ---------------------------------------------------------
     const afwijking = weekMismatch({ canonicalWeek: echteWeek, typedWeek: ts.typedWeekNumber });

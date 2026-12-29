@@ -109,6 +109,7 @@ export async function Weekverwerker({ sp, nu }: { sp: Record<string, string | un
                     <tr key={r.placementId}>
                       <th scope="row" className="sticky left-0 z-[1] border-b border-ink-100 bg-white max-w-36 px-4 py-1.5 text-left font-semibold text-ink-900 sm:max-w-none sm:whitespace-nowrap">
                         {r.persoon}
+                        {r.uit && <span className="block text-[12px] font-medium text-ink-500">uit · {r.uit}</span>}
                         {r.onvolledig && (
                           <Link href={`/facturatie/afspraken/${r.placementId}`} className="block text-[12px] font-medium text-red-700 hover:underline">afspraak invullen</Link>
                         )}

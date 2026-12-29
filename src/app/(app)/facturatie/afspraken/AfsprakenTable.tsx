@@ -8,13 +8,14 @@ import { Initiaal, Pil } from "@/components/ui/lijst";
 import { Leeg, Lijst, type Kolom } from "@/components/ui/lijst-shell";
 import { AFSPRAAK_WEERGAVEN, afspraakMarge, inAfspraakWeergave, type AfspraakPersoon, type AfspraakWeergave } from "@/lib/afspraken-overzicht";
 import { cn, formatCurrency } from "@/lib/utils";
+import { Schakelaar } from "./Schakelaar";
 
 export type AfspraakRegel = AfspraakPersoon & { href: string };
 
 const eenheid = (r: AfspraakPersoon) => (r.rateUnit === "DAY" ? "/dag" : "/u");
 const bedrag = (n: number) => (n > 0 ? formatCurrency(n) : <Leeg />);
 
-const KOLOMMEN: Kolom<AfspraakRegel>[] = [
+const kolommen = (echt: boolean, vandaag: string): Kolom<AfspraakRegel>[] => [
   {
     k: "naam",
     label: "Persoon en klant",
@@ -29,6 +30,12 @@ const KOLOMMEN: Kolom<AfspraakRegel>[] = [
         </div>
       </div>
     ),
+  },
+  {
+    k: "aan",
+    label: "In facturatie",
+    waarde: (r) => (r.aan ? 1 : 0),
+    cel: (r) => <Schakelaar id={r.id} naam={r.naam} startDate={r.startDate} endDate={r.endDate} vandaag={vandaag} echt={echt} />,
   },
   { k: "inkoop", label: "Wij betalen", rechts: true, waarde: (r) => r.costRate, cel: (r) => (r.soort === "eigen" ? <span className="text-ink-500">in dienst</span> : bedrag(r.costRate)) },
   { k: "verkoop", label: "Klant betaalt", rechts: true, waarde: (r) => r.chargeRate, cel: (r) => bedrag(r.chargeRate) },
@@ -77,7 +84,7 @@ const KOLOMMEN: Kolom<AfspraakRegel>[] = [
   },
 ];
 
-export function AfsprakenTable({ rijen, acties, balk }: { rijen: AfspraakRegel[]; acties: React.ReactNode; balk: React.ReactNode }) {
+export function AfsprakenTable({ rijen, echt, vandaag, acties, balk }: { rijen: AfspraakRegel[]; echt: boolean; vandaag: string; acties: React.ReactNode; balk: React.ReactNode }) {
   return (
     <Lijst<AfspraakRegel, AfspraakWeergave>
       titel="Afspraken"
@@ -85,7 +92,7 @@ export function AfsprakenTable({ rijen, acties, balk }: { rijen: AfspraakRegel[]
       acties={acties}
       balk={balk}
       rijen={rijen}
-      kolommen={KOLOMMEN}
+      kolommen={kolommen(echt, vandaag)}
       weergaven={AFSPRAAK_WEERGAVEN}
       inWeergave={inAfspraakWeergave}
       zoekPlaatshouder="Zoek persoon, klant of functie…"

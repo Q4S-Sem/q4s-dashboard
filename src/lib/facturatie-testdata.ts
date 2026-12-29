@@ -756,6 +756,9 @@ export function testAfspraakPersonen(): AfspraakPersoon[] {
     extra: extraAfspraken(k.plaatsing),
     betaaltermijn: k.isZZP ? TERMIJN_DAGEN : null,
     ritme: cadansLabel(k.cadans),
+    aan: true,
+    startDate: "2027-01-04",
+    endDate: null,
     ...afspraakStand(
       { ...k.plaatsing, heeftKlant: true },
       { employmentType: k.isZZP ? "ZZP" : "LOONDIENST", phone: "test", email: "test", address: "test", postalCode: "test", city: "test", nationality: "test", bsn: "test", dateOfBirth: new Date(0), ...k.persoon },

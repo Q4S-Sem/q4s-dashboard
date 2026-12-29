@@ -4,6 +4,8 @@ import { wekenInPeriode } from "@/lib/facturatie-volgende";
 import { recenteWeken, weekSlotVanDatum } from "@/lib/week-koppeling";
 import { celStatus, type CelStatus } from "@/lib/weekmatrix";
 import { afspraakStand } from "@/lib/afspraken-overzicht";
+import { schakelStand } from "@/lib/plaatsing-schakelaar";
+import { ymd } from "@/lib/week-nav";
 
 // shortcut: een jaar terug; ouder open werk alleen nog via Inkoop/Verkoop, langer maken als dat voorkomt.
 const WEKEN_TERUG = 53;
@@ -15,6 +17,8 @@ export type MatrixRij = {
   klant: string | null;
   /** Er mist iets bij Afspraken waardoor er niet gefactureerd kan worden. */
   onvolledig: boolean;
+  /** Staat uit in de facturatie: "laatste dag …". */
+  uit: string | null;
   cellen: Record<string, CelStatus>;
 };
 
@@ -53,7 +57,11 @@ export async function weekMatrix(nu: Date): Promise<{ weken: string[]; rijen: Ma
   );
   const huidig = weken[weken.length - 1];
 
+  const loopt = (p: (typeof plaatsingen)[number], w: string) =>
+    w >= weekSlotVanDatum(p.startDate)!.key && (!p.endDate || w <= weekSlotVanDatum(p.endDate)!.key);
+
   const rijen = plaatsingen.map((p): MatrixRij => {
+    const schakel = schakelStand(ymd(p.startDate), p.endDate ? ymd(p.endDate) : null, ymd(nu));
     const eerste = weekSlotVanDatum(p.startDate)!.key;
     const eigenStaten = weken.filter((w) => staat.has(`${p.id}|${w}`));
     // Gestopt zonder einddatum: loopt tot de laatste urenstaat.
@@ -65,10 +73,15 @@ export async function weekMatrix(nu: Date): Promise<{ weken: string[]; rijen: Ma
       persoon: `${p.consultant.firstName} ${p.consultant.lastName}`.trim(),
       klant: p.client?.companyName ?? null,
       onvolledig: afspraakStand({ ...p, heeftKlant: Boolean(p.client) }, p.consultant).blokkeert.length > 0,
+      uit: schakel.aan ? null : schakel.tekst,
       cellen: Object.fromEntries(
         weken.map((w): [string, CelStatus] => {
           const t = staat.get(`${p.id}|${w}`);
-          if (!t && (w < eerste || w > laatste)) return [w, "nvt"];
+          // Stuurt iemand die uit staat tóch een timesheet, dan moet die week zichtbaar zijn.
+          const onverwacht =
+            w > laatste &&
+            (scan.has(`${p.id}|${w}`) || (scan.has(`${p.consultantId}|${w}`) && !plaatsingen.some((x) => x.consultantId === p.consultantId && loopt(x, w))));
+          if (!t && !onverwacht && (w < eerste || w > laatste)) return [w, "nvt"];
           return [
             w,
             celStatus({

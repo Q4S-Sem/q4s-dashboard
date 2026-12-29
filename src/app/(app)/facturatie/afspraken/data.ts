@@ -6,6 +6,7 @@ import { TEST_AFSPRAKEN } from "@/lib/facturatie-testdata";
 import { cadansVanKlant } from "@/lib/facturatie-flow";
 import { cadansLabel } from "@/lib/inleverritme";
 import { ymd } from "@/lib/week-nav";
+import { schakelStand } from "@/lib/plaatsing-schakelaar";
 
 // Ophalen en platslaan voor Afspraken: de lijst en het invulscherm van één persoon.
 
@@ -16,7 +17,11 @@ export async function echtePersonen(): Promise<AfspraakPersoon[]> {
     orderBy: [{ consultant: { firstName: "asc" } }, { startDate: "desc" }],
     include: { client: { select: { companyName: true, billingCycle: true } }, consultant: true },
   });
+  const vandaag = ymd(new Date());
   return plaatsingen.map((p): AfspraakPersoon => ({
+    startDate: ymd(p.startDate),
+    endDate: p.endDate ? ymd(p.endDate) : null,
+    aan: schakelStand(ymd(p.startDate), p.endDate ? ymd(p.endDate) : null, vandaag).aan,
     id: p.id,
     naam: `${p.consultant.firstName} ${p.consultant.lastName}`.trim(),
     functie: p.title,

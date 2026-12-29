@@ -160,14 +160,13 @@ export async function getNotifications(): Promise<Notifications> {
   const betaalLate = betaaldagen.filter((d) => d < startToday).length;
   const betaalBinnenkort = betaaldagen.filter((d) => d >= startToday && d < addDays(startToday, 3)).length;
 
-  // Plaatsingen in hun laatste maand (of al over de einddatum maar nog actief).
+  // Plaatsingen in hun laatste maand. Voorbij de laatste werkdag staat iemand uit in de
+  // facturatie; dat is een keuze en geen melding.
   const lopend = await db.placement.findMany({
-    where: { status: { in: ["ACTIVE", "INCOMPLETE"] }, endDate: { not: null, lte: addDays(startToday, 32) } },
+    where: { status: { in: ["ACTIVE", "INCOMPLETE"] }, endDate: { gte: startToday, lte: addDays(startToday, 32) } },
     select: { id: true, endDate: true },
   });
   const eindes = lopend.map((p) => ({ id: p.id, e: eindeStatus(p.endDate, now) })).filter((x) => x.e);
-  const eindLate = eindes.filter((x) => x.e!.status === "verlopen").length;
-  const eindToday = eindes.length - eindLate;
 
   // Contracten in hun laatste maand (of al over de einddatum terwijl ze nog
   // lijken te gelden). Alleen verstuurde en getekende stukken: een concept
@@ -209,8 +208,8 @@ export async function getNotifications(): Promise<Notifications> {
       key: "plaatsing-einde",
       label: "Plaatsing loopt af",
       href: eindes.length === 1 ? `/plaatsingen/${eindes[0].id}` : "/plaatsingen",
-      late: eindLate,
-      today: eindToday,
+      late: 0,
+      today: eindes.length,
       future: 0,
     },
     {

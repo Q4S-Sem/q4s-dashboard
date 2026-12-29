@@ -895,3 +895,12 @@ test("uren uit het klantportaal hebben geen handtekening nodig", () => {
   assert.equal(met(false), "error");
   assert.equal(met(true), "ok");
 });
+
+test("uren na de laatste werkdag houden de week tegen, uren tot en met die dag niet", () => {
+  const x = basis();
+  const met = (endDate: Date | null) =>
+    evaluateFacturatieWeek({ ...x, placement: { ...x.placement!, endDate } }).checks.find((c) => c.id === "timesheet-na-einde")?.level;
+  assert.equal(met(null), undefined);
+  assert.equal(met(new Date(2026, 9, 2)), undefined); // vrijdag, zijn laatste dag
+  assert.equal(met(new Date(2026, 9, 1)), "error"); // donderdag, maar vrijdag staan er uren
+});

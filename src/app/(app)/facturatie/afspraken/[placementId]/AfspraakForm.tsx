@@ -336,7 +336,7 @@ export function AfspraakForm({ d, echt }: { d: AfspraakDossier; echt: boolean })
             {veld("title", "Functie", { required: true })}
             {veld("workLocation", "Werklocatie", { hint: "Staat op de factuur." })}
             {veld("startDate", "Eerste werkdag", { type: "date", required: true })}
-            {veld("endDate", "Laatste werkdag", { type: "date", hint: "Leeg zolang hij doorwerkt. Daarna verwachten we geen timesheets meer." })}
+            {veld("endDate", "Laatste werkdag", { type: "date", hint: "Leeg zolang hij doorwerkt. Komt hij later terug? Gebruik dan de schakelaar bovenaan." })}
           </div>
         </Blok>
 

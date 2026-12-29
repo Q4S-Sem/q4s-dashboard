@@ -40,6 +40,10 @@ export type AfspraakPersoon = {
   betaaltermijn: number | null;
   /** Hoe vaak de klant een factuur krijgt ("Elke week", "Elke maand"). */
   ritme: string;
+  /** Staat hij aan in de facturatie? Volgt uit de laatste werkdag. */
+  aan: boolean;
+  startDate: string;
+  endDate: string | null;
 } & AfspraakStand;
 
 export type AfspraakStand = {
@@ -80,11 +84,13 @@ export const AFSPRAAK_WEERGAVEN = [
   { id: "blokkeert", label: "Kan niet factureren" },
   { id: "aanvullen", label: "Nog aanvullen" },
   { id: "compleet", label: "Compleet" },
+  { id: "uit", label: "Uitgeschakeld" },
 ] as const;
 export type AfspraakWeergave = (typeof AFSPRAAK_WEERGAVEN)[number]["id"];
 
-export function inAfspraakWeergave(r: AfspraakStand, w: AfspraakWeergave): boolean {
+export function inAfspraakWeergave(r: AfspraakStand & { aan: boolean }, w: AfspraakWeergave): boolean {
   if (w === "alle") return true;
+  if (w === "uit") return !r.aan;
   const stand = r.blokkeert.length > 0 ? "blokkeert" : r.letOp.length > 0 ? "aanvullen" : "compleet";
   return stand === w;
 }

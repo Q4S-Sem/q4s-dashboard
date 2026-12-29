@@ -32,7 +32,8 @@ test("stand: marge nul mag (eigenaar), verlies is een let op", () => {
 
 test("weergaven: iedereen zit in Alle en in precies één andere", () => {
   const telt = (r: { blokkeert: string[]; letOp: string[] }) =>
-    (["blokkeert", "aanvullen", "compleet"] as const).filter((w) => inAfspraakWeergave(r, w));
+    (["blokkeert", "aanvullen", "compleet"] as const).filter((w) => inAfspraakWeergave({ ...r, aan: true }, w));
+  assert.equal(inAfspraakWeergave({ blokkeert: [], letOp: [], aan: false }, "uit"), true);
   assert.deepEqual(telt({ blokkeert: ["Klant"], letOp: ["IBAN"] }), ["blokkeert"]);
   assert.deepEqual(telt({ blokkeert: [], letOp: ["IBAN"] }), ["aanvullen"]);
   assert.deepEqual(telt({ blokkeert: [], letOp: [] }), ["compleet"]);
