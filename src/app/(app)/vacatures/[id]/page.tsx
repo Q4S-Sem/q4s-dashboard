@@ -82,7 +82,7 @@ export default async function VacatureDetailPage({
 
   return (
     <div className="space-y-6">
-      <BackLink href="/website">
+      <BackLink href="/online/vacatures">
         Terug naar vacatures
       </BackLink>
 

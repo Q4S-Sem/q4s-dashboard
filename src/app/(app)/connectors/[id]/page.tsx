@@ -223,7 +223,7 @@ export default async function ConnectorDetailPage({
         <CardHeader>
           <CardTitle>Recente vacatures</CardTitle>
           <Link
-            href="/vacatures"
+            href="/online/vacatures"
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             Vacatures maken

@@ -13,7 +13,7 @@ export const metadata = { title: "Vacatures importeren" };
 export default function VacaturesImporterenPage() {
   return (
     <div className="max-w-3xl space-y-6">
-      <BackLink href="/vacatures">
+      <BackLink href="/online/vacatures">
         Terug naar vacatures
       </BackLink>
       <PageHeader
@@ -42,7 +42,7 @@ export default function VacaturesImporterenPage() {
           </CardContent>
           <CardFooter className="flex justify-end gap-2">
             <Link
-              href="/vacatures"
+              href="/online/vacatures"
               className={buttonVariants({ variant: "outline" })}
             >
               Annuleren

@@ -117,6 +117,9 @@ const nextConfig: NextConfig = {
       // (/socials/talentpool, /socials/vakproef) houden hun adres, dus geen
       // catch-all. De CV-generator is wél verhuisd — zie hieronder.
       { source: "/socials", destination: "/online", permanent: false },
+      // Teksten en Website zijn opgegaan in het werkbord; hun detailpagina's blijven.
+      { source: "/vacatures", destination: "/online/vacatures", permanent: false },
+      { source: "/website", destination: "/online/vacatures", permanent: false },
 
       // --- CV opmaak: één pagina -------------------------------------------
       // De CV-generator (/socials/cv-generator) en de inbox met binnengekomen
@@ -186,7 +189,6 @@ const nextConfig: NextConfig = {
       { source: "/totaaloverzicht", destination: "/facturatie/rapportage", permanent: false },
       { source: "/boekhouding", destination: "/facturatie/rapportage", permanent: false },
       { source: "/boekhouding/:path*", destination: "/facturatie/rapportage", permanent: false },
-      { source: "/dashboard/facturatie", destination: "/facturatie/rapportage", permanent: false },
 
       // --- Instellingen & regels -------------------------------------------
       { source: "/instellingen", destination: "/facturatie/instellingen", permanent: false },

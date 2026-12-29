@@ -28,7 +28,7 @@ export async function cijfers(id:Onderwerp,p:Periode) {
       reeks[dagen?datum.getDate()-1:datum.getMonth()-p.gte.getMonth()].waarden.push(waarde);
     }
     const som=(a:number[])=>bereken(a,gemiddeld);
-    return {titel,eenheid,waarde:som(nu),vorig:som(voor),aantal:nu.length,
+    return {titel,eenheid,gemiddeld,waarde:som(nu),vorig:som(voor),aantal:nu.length,
       reeks:reeks.filter(r=>r.datum<p.tot).map(r=>({label:dagen?String(r.datum.getDate()):maand.format(r.datum),waarde:som(r.waarden)})),
       groepen:Array.from(groepen,([label,r])=>({label,waarde:som(r.nu),vorig:som(r.voor),aantal:r.nu.length})).sort((a,b)=>(b.waarde??0)-(a.waarde??0))};
   }
@@ -98,6 +98,7 @@ export async function cijfers(id:Onderwerp,p:Periode) {
       const f=await db.aiUsage.findMany({where:aangemaakt,select:{createdAt:true,provider:true,totalTokens:true,estCostUsd:true}});
       return [meet("Tokens",f.map(i=>[i.createdAt,i.provider,i.totalTokens])),meet("Aanroepen",f.map(i=>[i.createdAt,i.provider])),meet("Kostenraming",f.map(i=>[i.createdAt,i.provider,i.estCostUsd]),"$")];
     }
+    case "groei":
     case "audits":return [];
   }
 }

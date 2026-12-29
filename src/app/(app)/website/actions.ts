@@ -127,11 +127,6 @@ export async function importCvsBulk(formData: FormData) {
   redirect(`/website/cv-inbox?import=bulk&n=${created}&skip=${skipped}`);
 }
 
-/**
- * Stuur een openstaande recruitment-vacature (Deal) alsnog naar de website: maakt
- * een Vacancy-concept aan via de mirror. Voor bestaande deals van vóór de auto-
- * mirror, of als de eerdere spiegeling niet doorliep. Idempotent (mirror her-checkt).
- */
 /** Gekozen ids: de knop zelf (`knop`: één rij of "alles", komma-gescheiden),
  *  anders de aangevinkte rijen (`id`). */
 function gekozen(formData: FormData): string[] {
@@ -140,51 +135,24 @@ function gekozen(formData: FormData): string[] {
 }
 
 /**
- * Concept → gereed: website-vacature aanmaken (indien nodig) en de AI de tekst
- * laten schrijven; die zet de status op IMPROVED (= gereed). Eén of alle tegelijk.
- * Lukt de AI niet, dan blijft de vacature in concept en melden we hoeveel.
+ * De AI schrijft de website-tekst van één rij van het werkbord ("d:<dealId>" of
+ * "v:<vacancyId>"). Alleen bij een concept: uitgewerkte of live tekst blijft staan.
  */
-export async function naarGereed(formData: FormData) {
-  const dealIds = gekozen(formData);
-  const deals = await db.deal.findMany({
-    where: { id: { in: dealIds }, status: "OPEN", candidateId: null },
-    select: { id: true, vacancyId: true },
-  });
-  // ponytail: parallel binnen één request (maxDuration op de pagina); bij heel
-  // veel concepten tegelijk een achtergrondjob.
-  const uitkomst = await Promise.allSettled(
-    deals.map(async (d) => {
-      const vacancyId = d.vacancyId ?? (await mirrorDealToVacancy(d.id));
-      if (!vacancyId) throw new Error("geen vacature");
-      await aiImproveVacancy(vacancyId);
-    }),
-  );
-  const fouten = uitkomst.filter((u): u is PromiseRejectedResult => u.status === "rejected");
-  const mislukt = fouten.length;
-  const reden = (f: PromiseRejectedResult) => String(f.reason instanceof Error ? f.reason.message : f.reason);
-  if (mislukt) console.error("[website] tekst schrijven mislukt:", fouten.map(reden));
-  revalidatePath("/website");
-  redirect(
-    mislukt
-      ? `/website?tab=concept&mislukt=${mislukt}&reden=${encodeURIComponent(reden(fouten[0]).slice(0, 160))}`
-      : "/website?tab=gereed",
-  );
-}
-
-/**
- * Eén concept → gereed, zonder redirect: de knoppen roepen dit per vacature aan
- * zodat de pagina per rij een draaiend icoon en daarna een groen vinkje toont.
- */
-export async function schrijfWebsiteTekst(dealId: string): Promise<{ ok: true } | { ok: false; fout: string }> {
+export async function schrijfWebsiteTekst(rijId: string): Promise<{ ok: true } | { ok: false; fout: string }> {
   try {
-    const d = await db.deal.findFirst({
-      where: { id: String(dealId), status: "OPEN", candidateId: null },
-      select: { id: true, vacancyId: true },
-    });
-    if (!d) return { ok: false, fout: "vacature niet gevonden" };
-    const vacancyId = d.vacancyId ?? (await mirrorDealToVacancy(d.id));
-    if (!vacancyId) return { ok: false, fout: "geen vacature" };
-    await aiImproveVacancy(vacancyId);
+    const [soort, id] = String(rijId).split(":");
+    let vacancyId: string | null = soort === "v" ? id : null;
+    if (soort === "d") {
+      const d = await db.deal.findFirst({
+        where: { id, status: "OPEN", candidateId: null },
+        select: { id: true, vacancyId: true },
+      });
+      if (!d) return { ok: false, fout: "vacature niet gevonden" };
+      vacancyId = d.vacancyId ?? (await mirrorDealToVacancy(d.id));
+    }
+    const concept = vacancyId && (await db.vacancy.findFirst({ where: { id: vacancyId, status: "CONCEPT" }, select: { id: true } }));
+    if (!concept) return { ok: false, fout: "deze vacature is geen concept meer" };
+    await aiImproveVacancy(concept.id);
     return { ok: true };
   } catch (e) {
     const fout = e instanceof Error ? e.message : String(e);
@@ -195,18 +163,22 @@ export async function schrijfWebsiteTekst(dealId: string): Promise<{ ok: true } 
 
 /** Na de voortgang: lijsten verversen. */
 export async function verversWebsite() {
-  revalidatePath("/website");
+  revalidatePath("/online/vacatures");
 }
 
-/** Gereed → online: één, de selectie of alles tegelijk live op q4s.nl. */
+/** Online zetten: één of alles tegelijk live op q4s.nl. Zonder complete tekst gaat hij niet mee. */
 export async function zetOnline(formData: FormData) {
   const ids = gekozen(formData);
-  const waar = { id: { in: ids }, status: { in: ["IMPROVED", "PAUSED"] as ("IMPROVED" | "PAUSED")[] } };
+  const waar = {
+    id: { in: ids },
+    status: { not: "PUBLISHED" },
+    NOT: (["summary", "responsibilities", "requirements"] as const).flatMap((veld) => [{ [veld]: null }, { [veld]: "" }]),
+  };
   if (ids.length) {
     await db.vacancy.updateMany({ where: { ...waar, publishedAt: null }, data: { publishedAt: new Date() } });
     await db.vacancy.updateMany({ where: waar, data: { status: "PUBLISHED" } });
   }
-  revalidatePath("/website");
-  revalidatePath("/vacatures");
-  redirect("/website?tab=online");
+  revalidatePath("/online/vacatures");
+  revalidatePath("/website/linkedin");
+  redirect("/online/vacatures?stap=social");
 }

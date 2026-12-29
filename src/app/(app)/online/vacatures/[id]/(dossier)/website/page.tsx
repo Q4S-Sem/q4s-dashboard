@@ -63,7 +63,7 @@ export default async function VacatureWebsitePage({ params }: { params: Promise<
             online op q4s.nl.
           </p>
           <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
-            <Link href="/website?tab=concept" className={buttonVariants({ size: "sm" })}>
+            <Link href="/online/vacatures?stap=tekst" className={buttonVariants({ size: "sm" })}>
               Naar Website → Concept <ArrowRight className="h-3.5 w-3.5" />
             </Link>
             <Link href={`/online/vacatures/${d.id}/tekst`} className={buttonVariants({ variant: "outline", size: "sm" })}>

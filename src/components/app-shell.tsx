@@ -148,7 +148,7 @@ function AppTabs({ hub, badges, access }: { hub: NavHub; badges?: Record<string,
     const actueel = balk?.querySelector<HTMLElement>("[aria-current]");
     if (balk && actueel) balk.scrollLeft = actueel.offsetLeft - (balk.clientWidth - actueel.offsetWidth) / 2;
   }, [pathname]);
-  const actief = actiefItem(pathname, hub);
+  const actief = actiefItem(pathname, { ...hub, items: visibleItems(hub, access) });
   const items = visibleItems(hub, access).filter((it) => !it.hidden);
 
   return (
@@ -185,7 +185,7 @@ function AppTabs({ hub, badges, access }: { hub: NavHub; badges?: Record<string,
 /** De pagina's van de huidige app onder elkaar (zijbalk); groepen krijgen hun eigen kopje. */
 function AppMenu({ hub, badges, access }: { hub: NavHub; badges?: Record<string, number>; access: UserAccess | null }) {
   const pathname = usePathname();
-  const actief = actiefItem(pathname, hub);
+  const actief = actiefItem(pathname, { ...hub, items: visibleItems(hub, access) });
   const items = visibleItems(hub, access).filter((it) => !it.hidden);
   return (
     <nav aria-label={`Pagina's in ${hub.label}`} className="flex flex-col gap-0.5">
@@ -382,7 +382,7 @@ export function AppShell({
   const hub = rawHub && (access === null || hubs.some((h) => h.href === rawHub.href)) ? rawHub : null;
 
   if (hub) {
-    const actief = actiefItem(pathname, hub);
+    const actief = actiefItem(pathname, { ...hub, items: visibleItems(hub, access) });
     return (
       <div className="q4s-werkbank min-h-screen bg-canvas min-[900px]:grid min-[900px]:grid-cols-[236px_minmax(0,1fr)]">
         {/* Zijbalk op het canvas: alleen de pagina's van deze app. */}

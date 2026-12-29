@@ -1,30 +1,27 @@
 import { db } from "@/lib/db";
-import { EmptyState } from "@/components/ui/empty-state";
-import { Briefcase } from "lucide-react";
-import type { VacatureRij } from "@/lib/vacatures-lijst";
-import { VacaturesLijst } from "./VacaturesLijst";
+import type { OnlineRij } from "@/lib/online-flow";
+import { Werkbord } from "./Werkbord";
 
 // ---------------------------------------------------------------------------
-// ONLINE → VACATURES: de vacaturelijst van de werkplek. Hier stonden er twee
-// (de werving onder /crm/vacatures en de website-vacatures onder /vacatures);
-// dit is er één in de nieuwe stijl, met de weergaven van beide:
-// Openstaand · In pipeline · Concept · Gereed · Online.
+// ONLINE → VACATURES: het werkbord. Tekst schrijven → online zetten → LinkedIn → klaar.
+// Vervangt de losse pagina's Overzicht, Vacatures, Teksten en Website.
 //
-// Welke vacatures hier staan (zelfde regel als het overzicht, zie ../page.tsx):
-//  1. de vacature-deals met status OPEN — zonder kandidaat = openstaand, met
-//     kandidaat = in de pipeline — plus hun website-vacature (`Deal.vacancyId`);
+// Welke vacatures hier staan:
+//  1. de vacature-deals uit de werving (Deal met status OPEN en zonder kandidaat) met
+//     hun website-vacature (`Deal.vacancyId`, zie src/lib/vacancy-mirror.ts);
 //  2. website-vacatures zonder zo'n deal: zelf geplakt, geïmporteerd of uit de
-//     vacaturehub opgepakt. De rúwe MSP-instroom (nog CONCEPT uit een VMS)
-//     hoort in de vacaturehub en blijft hier buiten.
+//     vacaturehub opgepakt. De rúwe MSP-instroom (nog CONCEPT uit een VMS) blijft daar.
 // ---------------------------------------------------------------------------
 
 export const metadata = { title: "Vacatures" };
 export const dynamic = "force-dynamic";
+// De AI schrijft vanaf dit scherm teksten; dat duurt langer dan een gewone actie.
+export const maxDuration = 60;
 
 /** De drie secties die een vacaturepagina op q4s.nl nodig heeft. */
 const WEBSITE_SECTIES = ["summary", "responsibilities", "requirements"] as const;
 
-/** Wat we van een website-vacature nodig hebben voor de kolommen Website/Tekst. */
+/** Wat we van een website-vacature nodig hebben. */
 const VACATURE_SELECT = {
   id: true,
   title: true,
@@ -37,9 +34,10 @@ const VACATURE_SELECT = {
   summary: true,
   responsibilities: true,
   requirements: true,
+  linkedinPost: true,
   updatedAt: true,
-  client: { select: { id: true, companyName: true } },
-  vmsConnector: { select: { name: true } },
+  client: { select: { companyName: true } },
+  socialPosts: { select: { platform: true, status: true } },
   _count: { select: { applications: true } },
 } as const;
 
@@ -54,9 +52,10 @@ type VacatureUitDb = {
   summary: string | null;
   responsibilities: string | null;
   requirements: string | null;
+  linkedinPost: string | null;
   updatedAt: Date;
-  client: { id: string; companyName: string } | null;
-  vmsConnector: { name: string } | null;
+  client: { companyName: string } | null;
+  socialPosts: { platform: string; status: string }[];
   _count: { applications: number };
 };
 
@@ -66,26 +65,25 @@ function gevuld(v: Pick<VacatureUitDb, (typeof WEBSITE_SECTIES)[number]> | null)
   return WEBSITE_SECTIES.filter((f) => (v[f] ?? "").trim().length > 0).length;
 }
 
-/** De velden die alleen van de website-vacature komen. */
+/** De stap-velden die alleen van de website-vacature komen. */
 function vanVacature(v: VacatureUitDb | null) {
   return {
     vacatureId: v?.id ?? null,
+    slug: v?.slug ?? null,
     tekstGevuld: gevuld(v),
     websiteStatus: v?.status ?? null,
     bekeken: v?.views ?? 0,
     sollicitaties: v?._count.applications ?? 0,
+    linkedinTekst: Boolean(v?.linkedinPost?.trim()),
+    posts: v?.socialPosts ?? [],
   };
 }
 
-/** De bron alleen tonen als die iets toevoegt naast de opdrachtgever. */
-function bronVan(bron: string | null | undefined, opdrachtgever: string | null): string | null {
-  if (!bron) return null;
-  return (opdrachtgever ?? "").toLowerCase().includes(bron.toLowerCase()) ? null : bron;
-}
+export default async function VacaturesPage({ searchParams }: { searchParams: Promise<{ stap?: string; fout?: string }> }) {
+  const sp = await searchParams;
 
-export default async function OnlineVacaturesPage() {
   const deals = await db.deal.findMany({
-    where: { status: "OPEN" },
+    where: { status: "OPEN", candidateId: null },
     orderBy: { updatedAt: "desc" },
     select: {
       id: true,
@@ -94,92 +92,59 @@ export default async function OnlineVacaturesPage() {
       discipline: true,
       location: true,
       positions: true,
-      candidateId: true,
       expectedCloseDate: true,
       updatedAt: true,
-      client: { select: { id: true, companyName: true } },
-      stage: { select: { name: true } },
+      client: { select: { companyName: true } },
       vacancy: { select: VACATURE_SELECT },
     },
   });
 
-  // Kandidaatnamen bij de gevulde vacatures (Deal.candidateId heeft geen relatie).
-  const kandidaatIds = [...new Set(deals.map((d) => d.candidateId).filter((x): x is string => Boolean(x)))];
-  const kandidaten = kandidaatIds.length
-    ? await db.candidate.findMany({
-        where: { id: { in: kandidaatIds } },
-        select: { id: true, firstName: true, lastName: true },
-      })
-    : [];
-  const naamVan = new Map(kandidaten.map((c) => [c.id, `${c.firstName} ${c.lastName ?? ""}`.trim()]));
+  const inPipeline = await db.deal.count({ where: { status: "OPEN", candidateId: { not: null } } });
 
   const alGezien = deals.map((d) => d.vacancy?.id).filter((x): x is string => Boolean(x));
   const losseVacatures = await db.vacancy.findMany({
     where: {
+      // De vacatures die al bij een deal hierboven horen, niet dubbel.
       ...(alGezien.length > 0 ? { id: { notIn: alGezien } } : {}),
+      // Al uitgewerkt of online? Dan hoort hij in de flow. Nog onbewerkte
+      // instroom van een VMS/MSP blijft in de vacaturehub.
       OR: [{ status: { not: "CONCEPT" } }, { source: { not: "VMS" } }],
     },
     orderBy: { updatedAt: "desc" },
     select: VACATURE_SELECT,
   });
 
-  const rijen: VacatureRij[] = [
-    ...deals.map((d): VacatureRij => {
+  const rijen: OnlineRij[] = [
+    ...deals.map((d): OnlineRij => {
       const v = d.vacancy;
-      const opdrachtgever = d.client?.companyName ?? (d.company.trim() || null);
+      // De vacature-deal is leidend voor de gegevens; de website-vacature vult
+      // aan waar de deal niets heeft (bv. een plaats uit de MSP-tekst).
       return {
-        id: d.id,
-        dealId: d.id,
+        id: `d:${d.id}`,
         functie: d.title,
-        // De deal is leidend; de website-vacature vult aan waar de deal niets
-        // heeft (bv. een plaats die uit de MSP-tekst kwam).
         discipline: d.discipline ?? v?.discipline ?? null,
-        opdrachtgever,
-        klantId: d.client?.id ?? null,
+        opdrachtgever: d.client?.companyName ?? (d.company.trim() || null),
         plaats: d.location ?? v?.location ?? null,
         posities: d.positions,
-        kandidaat: d.candidateId ? (naamVan.get(d.candidateId) ?? "Kandidaat gekoppeld") : null,
-        fase: d.stage.name,
+        dealId: d.id,
         start: d.expectedCloseDate?.toISOString() ?? null,
-        bron: bronVan(v?.vmsConnector?.name, opdrachtgever),
         ...vanVacature(v),
         bijgewerkt: (v && v.updatedAt > d.updatedAt ? v.updatedAt : d.updatedAt).toISOString(),
       };
     }),
-    ...losseVacatures.map((v): VacatureRij => {
-      const opdrachtgever = v.client?.companyName ?? (v.companyName?.trim() || null);
-      return {
-        id: v.id,
-        dealId: null,
-        functie: v.title,
-        discipline: v.discipline,
-        opdrachtgever,
-        klantId: v.client?.id ?? null,
-        plaats: v.location,
-        posities: 1,
-        kandidaat: null,
-        fase: null,
-        start: null,
-        bron: bronVan(v.vmsConnector?.name, opdrachtgever),
-        ...vanVacature(v),
-        bijgewerkt: v.updatedAt.toISOString(),
-      };
-    }),
+    ...losseVacatures.map((v): OnlineRij => ({
+      id: `v:${v.id}`,
+      functie: v.title,
+      discipline: v.discipline,
+      opdrachtgever: v.client?.companyName ?? (v.companyName?.trim() || null),
+      plaats: v.location,
+      posities: 1,
+      dealId: null,
+      start: null,
+      ...vanVacature(v),
+      bijgewerkt: v.updatedAt.toISOString(),
+    })),
   ];
 
-  return (
-    <div className="-mx-4 -my-6 sm:-mx-6 lg:-mx-8">
-      {rijen.length === 0 ? (
-        <div className="p-6">
-          <EmptyState
-            icon={<Briefcase className="h-6 w-6" />}
-            title="Nog geen vacatures"
-            description="Leg een vacature vast; daarna loopt hij hier langs tekst, website en social."
-          />
-        </div>
-      ) : (
-        <VacaturesLijst rijen={rijen} />
-      )}
-    </div>
-  );
+  return <Werkbord rijen={rijen} inPipeline={inPipeline} begin={sp.stap} fout={sp.fout} />;
 }

@@ -255,6 +255,7 @@ export function rijVan(d: VacatureDossier): OnlineRij {
     sollicitaties: d.sollicitaties,
     linkedinTekst: Boolean(d.linkedinTekst),
     posts: d.posts.map((p) => ({ platform: p.platform, status: p.status })),
+    start: d.start?.toISOString() ?? null,
     bijgewerkt: d.bijgewerkt.toISOString(),
   };
 }

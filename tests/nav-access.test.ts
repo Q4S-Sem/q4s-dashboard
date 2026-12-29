@@ -61,26 +61,17 @@ test("een bewaard recht op /socials werkt op /online", () => {
   assert.equal(canAccessPath("/kandidaten/alle", u), false);
 });
 
-test("het recht op de pagina Website blijft op /website staan", () => {
-  // Deze map geldt ook voor allowedPages (src/lib/session.ts): "/website" is
-  // sinds de verhuizing een gewoon menu-item en mag dus niet omgeleid worden.
-  assert.deepEqual(migrateAccessHrefs(["/website"]), ["/website"]);
-  const u = { role: "GEBRUIKER", allowedHubs: ["/online"], allowedPages: ["/website"] };
-  assert.equal(canAccessPath("/website", u), true);
-  assert.equal(canAccessPath("/website/vacatures/abc/sollicitaties", u), true);
-  assert.equal(canAccessPath("/online", u), false);
-});
-
-test("een bewaard recht op /crm/vacatures werkt op /online/vacatures", () => {
-  assert.deepEqual(migrateAccessHrefs(["/crm/vacatures"]), ["/online/vacatures"]);
-  const u = { role: "GEBRUIKER", allowedHubs: ["/online"], allowedPages: migrateAccessHrefs(["/crm/vacatures"]) };
-  assert.equal(canAccessPath("/online/vacatures", u), true);
-  assert.equal(canAccessPath("/online/vacatures/abc/match", u), true);
-  // Eén pagina expliciet = alleen die pagina, niet de rest van de werkplek.
-  assert.equal(canAccessPath("/online", u), false);
-  assert.equal(canAccessPath("/website", u), false);
-  // En zeker niet de pipeline, die bij Recruitment bleef.
-  assert.equal(canAccessPath("/crm", u), false);
+test("oude rechten op Overzicht, Vacatures, Teksten en Website geven het hele werkbord", () => {
+  for (const oud of ["/online", "/online/vacatures", "/crm/vacatures", "/vacatures", "/website"]) {
+    const u = { role: "GEBRUIKER", allowedHubs: ["/online"], allowedPages: [oud] };
+    // Het bord zelf plus de schermen die eraan hangen…
+    for (const pad of ["/online/vacatures", "/online/vacatures/abc/match", "/vacatures/abc", "/website/vacatures/abc/sollicitaties"])
+      assert.equal(canAccessPath(pad, u), true, `${oud} → ${pad}`);
+    // …maar niet de andere pagina's van Online, en niet de pipeline.
+    for (const pad of ["/website/linkedin", "/online/kanalen", "/crm"]) assert.equal(canAccessPath(pad, u), false, `${oud} → ${pad}`);
+  }
+  const alleenKanalen = { role: "GEBRUIKER", allowedHubs: ["/online"], allowedPages: ["/online/kanalen"] };
+  assert.equal(canAccessPath("/online/vacatures", alleenKanalen), false);
 });
 
 // --- De agenda is één pagina (takenlijst + verlof als zijpaneel) ------------

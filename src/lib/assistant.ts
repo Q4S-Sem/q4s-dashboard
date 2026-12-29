@@ -238,7 +238,7 @@ function keywordRoute(question: string,catalog:RouteEntry[]): RouteEntry | null 
   const synonyms: { terms: string[]; href: string }[] = [
     { terms: ["beschikbaar", "inzetbaar", "vrij"], href: "/kandidaten/beschikbaar" },
     { terms: ["kandidaat", "kandidaten", "talentpool", "cv"], href: "/kandidaten" },
-    { terms: ["vacature", "vacatures"], href: "/vacatures" },
+    { terms: ["vacature", "vacatures"], href: "/online/vacatures" },
     { terms: ["sollicitatie", "sollicitaties", "pipeline"], href: "/sollicitaties" },
     { terms: ["crm", "opportunit", "deal"], href: "/crm" },
     { terms: ["opdrachtgever", "klant van", "prospect"], href: "/opdrachtgevers" },
@@ -252,7 +252,7 @@ function keywordRoute(question: string,catalog:RouteEntry[]): RouteEntry | null 
     { terms: ["evaluatie", "beoordeling vcu"], href: "/evaluaties/vcu" },
     { terms: ["medewerker", "personeel"], href: "/medewerkers" },
     { terms: ["gebruiker", "inloggen", "toegang"], href: "/gebruikers" },
-    { terms: ["social", "linkedin", "post", "online"], href: "/online" },
+    { terms: ["social", "linkedin", "post", "online"], href: "/online/vacatures" },
   ];
   for (const s of synonyms) {
     if (s.terms.some((t) => q.includes(t))) {

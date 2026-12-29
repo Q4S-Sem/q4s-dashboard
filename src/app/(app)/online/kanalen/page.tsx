@@ -72,7 +72,7 @@ export default async function KanalenPage({ searchParams }: { searchParams: Prom
           tekst en de website al klaar zijn. */}
       <p className="text-[13px] text-ink-500">
         Welke vacature nog een post nodig heeft, staat op{" "}
-        <Link href="/online" className="font-semibold text-ink-700 underline hover:text-ink-900">
+        <Link href="/online/vacatures" className="font-semibold text-ink-700 underline hover:text-ink-900">
           Overzicht
         </Link>{" "}
         bij de stap Social.

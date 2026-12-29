@@ -60,6 +60,8 @@ export type OnlineRij = {
   linkedinTekst: boolean;
   /** De posts van deze vacature: platform + status (DRAFT/SCHEDULED/PUBLISHED). */
   posts: { platform: string; status: string }[];
+  /** Verwachte startdatum (ISO) uit de werving, als die bekend is. */
+  start: string | null;
   /** ISO-datum van de laatste wijziging (deal of vacature, de nieuwste). */
   bijgewerkt: string;
 };
@@ -67,8 +69,6 @@ export type OnlineRij = {
 /**
  * Websitefase van een vacature: geen tekst (of CONCEPT) → concept,
  * PUBLISHED → online, al het andere (IMPROVED, PAUSED) → gereed.
- * Staat hier zodat de mappenbalk van Vacatures en deze flow dezelfde grens
- * gebruiken.
  */
 export function websiteFase(vac: { status: string } | null): "concept" | "gereed" | "online" {
   if (!vac || vac.status === "CONCEPT") return "concept";
@@ -129,56 +129,36 @@ export function klaarAantal(r: OnlineRij): number {
   return STAPPEN.filter((s) => standVan(r, s) === "klaar").length;
 }
 
-/** De eerste stap die nog niet klaar is; null = helemaal online én gepost. */
-export function wachtStap(r: OnlineRij): Stap | null {
-  return STAPPEN.find((s) => standVan(r, s) !== "klaar") ?? null;
-}
-
-export const WEERGAVEN = [
-  { id: "alles", label: "Alles" },
-  { id: "vacature", label: "Vacature" },
-  { id: "tekst", label: "Tekst" },
-  { id: "website", label: "Website" },
-  { id: "social", label: "Social" },
-  { id: "klaar", label: "Helemaal online" },
+/** De kolommen van het werkbord: wat er met de vacature moet gebeuren. */
+export const KOLOMMEN = [
+  { id: "tekst", label: "Tekst schrijven", leeg: "Alle teksten zijn geschreven." },
+  { id: "website", label: "Online zetten", leeg: "Er wacht niets om online te zetten." },
+  { id: "social", label: "LinkedIn-post", leeg: "Alles wat online staat, is gepost." },
+  { id: "klaar", label: "Klaar", leeg: "Nog niets online én gepost." },
 ] as const;
 
-export type Weergave = (typeof WEERGAVEN)[number]["id"];
+export type Kolom = (typeof KOLOMMEN)[number]["id"];
 
-/** Een stap-weergave toont wat BIJ DIE STAP WACHT, dus elke vacature staat in
- *  precies één stap-weergave. Zo tellen de vier tegels op tot het totaal. */
-export function inWeergave(r: OnlineRij, w: Weergave): boolean {
-  if (w === "alles") return true;
-  if (w === "klaar") return wachtStap(r) === null;
-  return wachtStap(r) === w;
+/**
+ * Elke vacature staat in precies één kolom. Wat al online staat gaat nooit terug naar
+ * "Tekst schrijven", ook niet als er een onderdeel ontbreekt: dat meldt de kaart zelf.
+ */
+export function kolomVan(r: OnlineRij): Kolom {
+  if (r.websiteStatus === "PUBLISHED") return stapSocial(r) === "klaar" ? "klaar" : "social";
+  return stapTekst(r) === "klaar" ? "website" : "tekst";
 }
 
-export type StapTeller = {
-  /** Vacatures die hier wachten (de eerste onafgeronde stap is deze). */
-  wacht: number;
-  /** Vacatures die deze stap af hebben. */
-  klaar: number;
-  /** Vacatures die hiermee begonnen zijn. */
-  bezig: number;
-};
+/** Mag de AI de tekst schrijven? Alleen bij een concept: uitgewerkte tekst overschrijven we niet. */
+export function magAiSchrijven(r: OnlineRij): boolean {
+  return !r.websiteStatus || r.websiteStatus === "CONCEPT";
+}
 
-export function stapTellers(rijen: OnlineRij[]): Record<Stap, StapTeller> {
-  const leeg = () => ({ wacht: 0, klaar: 0, bezig: 0 });
-  const uit: Record<Stap, StapTeller> = {
-    vacature: leeg(),
-    tekst: leeg(),
-    website: leeg(),
-    social: leeg(),
-  };
-  for (const r of rijen) {
-    const wacht = wachtStap(r);
-    for (const s of STAPPEN) {
-      const stand = standVan(r, s);
-      if (stand === "klaar") uit[s].klaar++;
-      if (stand === "bezig") uit[s].bezig++;
-      if (wacht === s) uit[s].wacht++;
-    }
-  }
+/** Wat er aan deze vacature nog mist of haast heeft, in gewone woorden. */
+export function letOp(r: OnlineRij, nu: Date = new Date()): string[] {
+  const uit: string[] = [];
+  if (!r.discipline) uit.push("Vakgebied ontbreekt");
+  if (r.tekstGevuld > 0 && r.tekstGevuld < TEKST_SECTIES) uit.push(`Tekst ${r.tekstGevuld} van ${TEKST_SECTIES} delen`);
+  if (r.start && new Date(r.start) < nu) uit.push("Startdatum voorbij");
   return uit;
 }
 

@@ -23,7 +23,7 @@ export default async function NieuweVacaturePage() {
 
   return (
     <div className="space-y-6">
-      <BackLink href="/vacatures">
+      <BackLink href="/online/vacatures">
         Terug naar vacatures
       </BackLink>
       <PageHeader
@@ -35,7 +35,7 @@ export default async function NieuweVacaturePage() {
         clients={clients}
         disciplineSuggestions={disciplineSuggestions}
         submitLabel="Vacature opslaan"
-        cancelHref="/vacatures"
+        cancelHref="/online/vacatures"
         aiReady={isAIConfigured()}
       />
     </div>

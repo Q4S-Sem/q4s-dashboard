@@ -14,7 +14,7 @@ export async function setVacancyApplicationStatus(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   const vacancyId = String(formData.get("vacancyId") ?? "");
   const status = String(formData.get("status") ?? "");
-  if (!id || !vacancyId) redirect("/website");
+  if (!id || !vacancyId) redirect("/online/vacatures");
   if (!APPLICATION_STATUS_VALUES.includes(status)) {
     redirect(`/website/vacatures/${vacancyId}/sollicitaties?error=status`);
   }

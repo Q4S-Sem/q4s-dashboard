@@ -75,7 +75,7 @@ export default async function VacancyApplicationsPage({
 
   return (
     <div className="space-y-5">
-      <Link href="/website" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-500 hover:text-ink-900">
+      <Link href="/online/vacatures" className="inline-flex items-center gap-1.5 text-[13px] font-medium text-ink-500 hover:text-ink-900">
         <ArrowLeft className="h-4 w-4" /> Vacatures
       </Link>
 

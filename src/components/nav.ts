@@ -1,4 +1,4 @@
-import { analyses, onderwerpen } from "@/lib/analyse";
+import { analyses, groepen, groepVan, onderwerpen, type Onderwerp } from "@/lib/analyse";
 import {
   AlertTriangle,
   Handshake,
@@ -94,7 +94,7 @@ export const DASHBOARD_APP = {
   icon: ChartNoAxesCombined,
 };
 
-const analyseIconen={facturatie:Receipt,rapportage:BarChart3,plaatsingen:Briefcase,uren:CalendarClock,recruitment:Sparkles,crm:Target,online:Globe,cv:FileUser,contracten:FileSignature,medewerkers:Users,agenda:CalendarDays,evaluaties:ClipboardCheck,data:Database,audits:ShieldCheck,ai:Wand2};
+const analyseIconen={groei:TrendingUp,facturatie:Receipt,rapportage:BarChart3,plaatsingen:Briefcase,uren:CalendarClock,recruitment:Sparkles,crm:Target,online:Globe,cv:FileUser,contracten:FileSignature,medewerkers:Users,agenda:CalendarDays,evaluaties:ClipboardCheck,data:Database,audits:ShieldCheck,ai:Wand2};
 
 const HUB_LIST: NavHub[] = [
   {
@@ -103,8 +103,10 @@ const HUB_LIST: NavHub[] = [
     icon: ChartNoAxesCombined,
     illustration: "rapport",
     items: [
-      { href: "/dashboard", label: "Overzicht", icon: LayoutDashboard, exact: true },
-      ...onderwerpen.map(id=>({href:`/dashboard/${id}`,label:analyses[id].titel,icon:analyseIconen[id]})),
+      // Alleen nog een doorgang naar de eerste analyse die je mag zien.
+      { href: "/dashboard", label: "Analytics", icon: LayoutDashboard, exact: true, hidden: true },
+      // Per groep één menu-item; de andere analyses zijn tabs op die pagina.
+      ...groepen.flatMap(g=>g.ids.map((id,i)=>({href:`/dashboard/${id}`,label:i?analyses[id].titel:g.label,icon:analyseIconen[id],hidden:i>0}))),
     ],
   },
   {
@@ -217,12 +219,13 @@ const HUB_LIST: NavHub[] = [
     icon: Megaphone,
     illustration: "social",
     items: [
-      { href: "/online", label: "Overzicht", icon: LayoutDashboard, exact: true },
-      // De vier stappen in dezelfde volgorde als de flow op het overzicht.
-      { href: "/online/vacatures", label: "Vacatures", icon: Briefcase, section: "Van vacature naar online" },
-      { href: "/vacatures", label: "Teksten", icon: PencilLine, section: "Van vacature naar online" },
-      { href: "/website", label: "Website", icon: Globe, section: "Van vacature naar online" },
-      { href: "/website/linkedin", label: "LinkedIn", icon: Sparkles, section: "Van vacature naar online" },
+      { href: "/online", label: "Online", icon: LayoutDashboard, exact: true, hidden: true },
+      // Eén werkbord: tekst schrijven → online zetten → LinkedIn → klaar.
+      { href: "/online/vacatures", label: "Vacatures", icon: Briefcase },
+      // Horen bij het werkbord (tekst bewerken, sollicitaties), geen eigen menu-item.
+      { href: "/vacatures", label: "Tekst bewerken", icon: PencilLine, hidden: true },
+      { href: "/website", label: "Sollicitaties", icon: Globe, hidden: true },
+      { href: "/website/linkedin", label: "LinkedIn", icon: Sparkles },
       { href: "/website/linkedin-afbeelding", label: "LinkedIn-afbeelding", icon: Sparkles, hidden: true },
       { href: "/online/kanalen", label: "Kanalen", icon: TrendingUp, section: "Meten" },
       { href: "/socials/talentpool", label: "Campagnelinks", icon: Share2, section: "Meten" },
@@ -411,7 +414,15 @@ export function canSeeHub(hub: NavHub, access: UserAccess | null | undefined): b
  */
 export function visibleItems(hub: NavHub, access: UserAccess | null | undefined): NavItem[] {
   if (isFullAccess(access)) return hub.items;
-  if (hub.href === "/dashboard") return hub.items.filter(i=>canAccessPath(i.href,access));
+  if (hub.href === "/dashboard") {
+    // Mag je de eerste analyse van een groep niet zien, dan staat de volgende in het menu.
+    const mag = hub.items.filter(i=>canAccessPath(i.href,access));
+    const eerste = groepen.map(g=>g.ids.map(id=>`/dashboard/${id}`).find(h=>mag.some(i=>i.href===h)));
+    return mag.map(i=>{
+      const n = eerste.indexOf(i.href);
+      return n < 0 ? {...i,hidden:true} : {...i,label:groepen[n].label,hidden:false};
+    });
+  }
   if (hub.href === "/gebruikers") return hub.items.filter(i => i.section === "Persoonlijk");
   const explicit = expliciet(hub, access!);
   if (explicit.length === 0) return hub.items;
@@ -423,7 +434,12 @@ export function visibleItems(hub: NavHub, access: UserAccess | null | undefined)
 /** De pagina's van déze hub die expliciet zijn aangevinkt (`elders` doet niet mee). */
 function expliciet(hub: NavHub, access: UserAccess): string[] {
   const eigen = eigenHrefs(hub);
-  return access.allowedPages.filter((p) => eigen.includes(p));
+  const pages = migrateAccessHrefs(access.allowedPages);
+  // Overzicht, Teksten en Website zijn opgegaan in het werkbord: één recht voor het geheel.
+  if (hub.href === "/online" && (pages.includes("/online") || pages.includes("/online/vacatures"))) {
+    pages.push("/online", "/online/vacatures", "/vacatures", "/website");
+  }
+  return [...new Set(pages)].filter((p) => eigen.includes(p));
 }
 
 /** De hrefs die deze hub écht bezit — dus zonder de doorsteekjes (`elders`). */
@@ -461,7 +477,9 @@ export function canAccessPath(pathname: string, access: UserAccess | null | unde
   }
   if (!canSeeHub(hub, access)) return false;
 
-  if (hub.href === "/dashboard" && pathname!=="/dashboard") {
+  // De landingspagina stuurt zelf door naar de eerste analyse die je mag zien.
+  if (pathname === "/dashboard") return true;
+  if (hub.href === "/dashboard") {
     const id=onderwerpen.find(k=>pathname===`/dashboard/${k}`);
     if(!id || id==="ai" || id==="audits" || !analyses[id].bronnen.every(p=>canAccessPath(p,access))) return false;
   }
@@ -499,11 +517,10 @@ const LEGACY_HREFS: Record<string, string> = {
   // De werkplek Socials heet nu Online en staat op /online. Eén bewaard recht
   // "/socials" (hub én de Overzicht-pagina) wijst dus naar /online.
   //
-  // LET OP: "/website" staat hier bewust NIET meer in. Dat pad is sinds de
-  // vacature-items naar Online verhuisden een gewoon menu-item ("Website"), en
-  // deze map geldt ook voor allowedPages (zie src/lib/session.ts) — een recht op
-  // die pagina moet dus blijven staan zoals het is. Wie nog een recht op de
-  // ópgeheven Vacatures-wérkplek had, moet één keer "Online" aangevinkt krijgen.
+  // Teksten en Website zijn opgegaan in het werkbord Vacatures. Als hub-recht betekent
+  // "/website" niets meer: wie alleen de oude werkplek had, moet "Online" aangevinkt krijgen.
+  "/vacatures": "/online/vacatures",
+  "/website": "/online/vacatures",
   "/socials": "/online",
   // De agenda is één pagina geworden: de takenlijst en het verlofoverzicht zijn
   // zijpanelen van /agenda. Wie recht had op zo'n pagina houdt dus recht op de
@@ -565,7 +582,11 @@ export function navTree(): NavTreeHub[] {
     items: h.items
       // Verborgen items kies je niet los; een `elders`-item hoort bij de
       // werkplek die de pagina bezit, dus daar vink je het aan.
-      .filter((it) => !it.hidden && !it.elders)
-      .map((it) => ({ href: it.href, label: it.label, section: it.section })),
+      // Analytics: elke analyse is los te kiezen, ook als hij een tab is.
+      .filter((it) => (!it.hidden || it.href.startsWith("/dashboard/")) && !it.elders)
+      .map((it) => {
+        const id = h.href === "/dashboard" ? (it.href.slice("/dashboard/".length) as Onderwerp) : null;
+        return { href: it.href, label: id ? analyses[id].titel : it.label, section: id ? groepVan(id).label : it.section };
+      }),
   }));
 }

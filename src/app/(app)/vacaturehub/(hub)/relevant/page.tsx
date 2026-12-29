@@ -50,7 +50,7 @@ export default async function RelevantPage({ searchParams }: { searchParams: Pro
             <Sparkles className="h-5 w-5 text-violet-500" /> Opgepakt
             <span className="text-sm font-normal text-ink-400">({c.opgepakt})</span>
           </CardTitle>
-          <Link href="/vacatures" className={buttonVariants({ variant: "outline", size: "sm" })}>
+          <Link href="/online/vacatures" className={buttonVariants({ variant: "outline", size: "sm" })}>
             <PencilLine className="h-4 w-4" /> Naar maken
           </Link>
         </CardHeader>

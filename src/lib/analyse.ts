@@ -2,6 +2,7 @@ import { werkperiode } from "./recruiter-uren";
 import { round2 } from "./utils";
 
 export const analyses={
+  groei: {titel:"Kansen & lekken",bronnen:["/facturatie/verkoop", "/facturatie", "/plaatsingen", "/medewerkers", "/certificeringen", "/kandidaten/alle", "/crm", "/online/vacatures"],uitleg:"De stand van vandaag. De trechter telt de laatste 90 dagen."},
   facturatie: {titel:"Facturatie",bronnen:["/facturatie/verkoop", "/facturatie/inkoop"],uitleg:"Verzonden, vervallen en betaalde verkoop minus goedgekeurde en betaalde ontvangen facturen, op factuurdatum en exclusief btw. Dit saldo is geen nettowinst."},
   rapportage: {titel:"Omzet per klant",bronnen:["/facturatie/verkoop", "/klanten"],uitleg:"Verkoop per klant op factuurdatum. Omzet exclusief btw, openstaande bedragen inclusief btw op basis van de huidige status."},
   plaatsingen: {titel:"Plaatsingen & marges",bronnen:["/plaatsingen"],uitleg:"Nieuwe plaatsingen met status actief of beëindigd. Uurmarge op basis van actuele EUR-tarieven, zonder toeslagen. Geen gerealiseerde winst."},
@@ -19,6 +20,15 @@ export const analyses={
   ai: {titel:"AI-verbruik",bronnen:["/gebruikers/tokenverbruik"],uitleg:"Geregistreerd verbruik per aanbieder. Lokale proeven en de assistent zonder verbruikslog ontbreken."},
 };
 export type Onderwerp=keyof typeof analyses;
+/** Het menu van Analytics: vijf onderwerpen, elk met zijn analyses als tabs. */
+export const groepen:{label:string;ids:Onderwerp[]}[]=[
+  {label:"Kansen & lekken",ids:["groei"]},
+  {label:"Geld",ids:["facturatie","rapportage"]},
+  {label:"Plaatsingen & uren",ids:["plaatsingen","uren"]},
+  {label:"Werving & verkoop",ids:["recruitment","crm","online"]},
+  {label:"Organisatie",ids:["medewerkers","contracten","cv","agenda","evaluaties","data","audits","ai"]},
+];
+export const groepVan=(id:Onderwerp)=>groepen.find(g=>g.ids.includes(id))!;
 export type Keuze={periode?:string;year?:string;q?:string};
 export const onderwerpen=Object.keys(analyses) as Onderwerp[];
 export function venster(sp:Keuze,nu:Date){

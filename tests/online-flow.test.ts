@@ -1,17 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  kolomVan,
+  letOp,
+  magAiSchrijven,
   STAPPEN,
   TEKST_SECTIES,
-  inWeergave,
   klaarAantal,
   standen,
   stapSocial,
   stapTekst,
-  stapTellers,
   stapVacature,
   stapWebsite,
-  wachtStap,
   websiteFase,
   zoekVelden,
   dossierTerug,
@@ -36,6 +36,7 @@ function rij(extra: Partial<OnlineRij> = {}): OnlineRij {
     sollicitaties: 0,
     linkedinTekst: false,
     posts: [],
+    start: null,
     bijgewerkt: "2026-12-01T10:00:00.000Z",
     ...extra,
   };
@@ -95,82 +96,31 @@ test("social is klaar bij een gepubliceerde LinkedIn-post", () => {
 
 // --- De flow als geheel -----------------------------------------------------
 
-test("wachtStap wijst de eerste onafgeronde stap aan", () => {
-  assert.equal(wachtStap(rij({ discipline: null })), "vacature");
-  assert.equal(wachtStap(rij()), "tekst");
-  assert.equal(wachtStap(rij({ tekstGevuld: 3 })), "website");
-  assert.equal(wachtStap(rij({ tekstGevuld: 3, websiteStatus: "PUBLISHED" })), "social");
-  assert.equal(
-    wachtStap(
-      rij({
-        tekstGevuld: 3,
-        websiteStatus: "PUBLISHED",
-        posts: [{ platform: "LINKEDIN", status: "PUBLISHED" }],
-      }),
-    ),
-    null,
-  );
+const gepost = [{ platform: "LINKEDIN", status: "PUBLISHED" }];
+
+test("elke vacature staat in één kolom van het werkbord", () => {
+  assert.equal(kolomVan(rij()), "tekst");
+  assert.equal(kolomVan(rij({ tekstGevuld: 3 })), "website");
+  assert.equal(kolomVan(rij({ tekstGevuld: 3, websiteStatus: "PUBLISHED" })), "social");
+  assert.equal(kolomVan(rij({ tekstGevuld: 3, websiteStatus: "PUBLISHED", posts: gepost })), "klaar");
+  // Live met een gat in de tekst: niet terug naar schrijven, wel een melding op de kaart.
+  const gat = rij({ tekstGevuld: 1, websiteStatus: "PUBLISHED" });
+  assert.equal(kolomVan(gat), "social");
+  assert.deepEqual(letOp(gat), ["Tekst 1 van 3 delen"]);
+  assert.equal(klaarAantal(gat), 2);
 });
 
-test("een latere stap die al klaar is maakt de eerdere niet af", () => {
-  // Online op q4s.nl, maar de secties zijn niet alle drie gevuld: de vacature
-  // wacht dan nog bij Tekst — de bolletjes laten dat ook zo zien.
-  const r = rij({ tekstGevuld: 1, websiteStatus: "PUBLISHED" });
-  assert.equal(wachtStap(r), "tekst");
-  assert.deepEqual(standen(r), {
-    vacature: "klaar",
-    tekst: "bezig",
-    website: "klaar",
-    social: "leeg",
-  });
-  assert.equal(klaarAantal(r), 2);
+test("de AI schrijft alleen concepten, nooit over uitgewerkte of live tekst", () => {
+  assert.equal(magAiSchrijven(rij({ websiteStatus: null })), true);
+  assert.equal(magAiSchrijven(rij({ websiteStatus: "CONCEPT" })), true);
+  assert.equal(magAiSchrijven(rij({ websiteStatus: "IMPROVED" })), false);
+  assert.equal(magAiSchrijven(rij({ websiteStatus: "PUBLISHED" })), false);
 });
 
-test("elke vacature staat in precies één stap-weergave", () => {
-  const rijen = [
-    rij({ id: "a", discipline: null }),
-    rij({ id: "b" }),
-    rij({ id: "c", tekstGevuld: 3 }),
-    rij({ id: "d", tekstGevuld: 3, websiteStatus: "PUBLISHED" }),
-    rij({
-      id: "e",
-      tekstGevuld: 3,
-      websiteStatus: "PUBLISHED",
-      posts: [{ platform: "LINKEDIN", status: "PUBLISHED" }],
-    }),
-  ];
-  for (const r of rijen) {
-    const treffers = STAPPEN.filter((s) => inWeergave(r, s));
-    const af = inWeergave(r, "klaar");
-    assert.equal(treffers.length + (af ? 1 : 0), 1, `${r.id} staat in ${treffers.join("+")}`);
-    assert.equal(inWeergave(r, "alles"), true);
-  }
-});
-
-test("de tegels tellen op tot het totaal en melden wat al klaar is", () => {
-  const rijen = [
-    rij({ id: "a", discipline: null }),
-    rij({ id: "b" }),
-    rij({ id: "c", tekstGevuld: 3 }),
-    rij({ id: "d", tekstGevuld: 3, websiteStatus: "PUBLISHED" }),
-    rij({
-      id: "e",
-      tekstGevuld: 3,
-      websiteStatus: "PUBLISHED",
-      posts: [{ platform: "LINKEDIN", status: "PUBLISHED" }],
-    }),
-  ];
-  const t = stapTellers(rijen);
-  assert.deepEqual(
-    STAPPEN.map((s) => t[s].wacht),
-    [1, 1, 1, 1],
-  );
-  // Eén staat helemaal online, dus 4 van de 5 wachten nog ergens.
-  assert.equal(STAPPEN.reduce((s, k) => s + t[k].wacht, 0), rijen.length - 1);
-  assert.equal(t.vacature.klaar, 4);
-  assert.equal(t.tekst.klaar, 3);
-  assert.equal(t.website.klaar, 2);
-  assert.equal(t.social.klaar, 1);
+test("letOp meldt ontbrekend vakgebied en een startdatum die voorbij is", () => {
+  const nu = new Date("2027-01-10");
+  assert.deepEqual(letOp(rij({ discipline: null, start: "2027-01-05" }), nu), ["Vakgebied ontbreekt", "Startdatum voorbij"]);
+  assert.deepEqual(letOp(rij({ start: "2027-02-01" }), nu), []);
 });
 
 test("de zoekbalk zoekt op functie, opdrachtgever, plaats en vakgebied", () => {

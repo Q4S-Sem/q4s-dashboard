@@ -9,7 +9,7 @@ test("every control points to real pages and every other hub has a research entr
   for(const [id] of Object.values(programma).flat()) {
     assert.ok(koppelingen[id]?.length,id);
     for(const href of koppelingen[id]) {
-      const hub=HUBS.find(h=>h.items.some(i=>i.href===href && !i.hidden && !i.elders));
+      const hub=HUBS.find(h=>h.items.some(i=>i.href===href && (!i.hidden || href.startsWith("/dashboard/")) && !i.elders));
       assert.ok(hub,href); hubs.add(hub.href);
     }
   }

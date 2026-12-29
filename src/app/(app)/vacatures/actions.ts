@@ -50,12 +50,10 @@ function toData(data: z.infer<typeof VacancySchema>) {
   };
 }
 
-/** Where to return after a publish/pause/resume — back to the list, the website
- *  hub or the vacancy detail, depending on where the action was triggered. */
+/** Where to return after a publish/pause/resume: the board, the dossier tab or the vacancy. */
 function backTo(formData: FormData, id: string): string {
   const from = formData.get("from");
-  if (from === "website") return "/website";
-  if (from === "list") return "/vacatures";
+  if (from === "bord") return "/online/vacatures";
   // Vanuit het vacature-dossier: terug naar het tabblad waar je stond (zie
   // dossierTerug voor waarom dat pad wordt afgegrensd).
   return dossierTerug(formData.get("terug"), `/vacatures/${id}`);
@@ -85,7 +83,7 @@ export async function createVacancy(
       slug: makeSlug(parsed.data.title),
     },
   });
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   redirect(`/vacatures/${created.id}`);
 }
 
@@ -96,7 +94,7 @@ export async function createVacancy(
  */
 export async function quickCreateVacancy(formData: FormData) {
   const rawText = String(formData.get("rawText") ?? "").trim();
-  if (!rawText) redirect("/vacatures?error=leeg");
+  if (!rawText) redirect("/online/vacatures?fout=leeg");
 
   const typedTitle = String(formData.get("title") ?? "").trim();
   const firstLine = rawText.split("\n")[0]?.trim() ?? "";
@@ -112,7 +110,7 @@ export async function quickCreateVacancy(formData: FormData) {
     },
   });
 
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath("/vacaturehub", "layout");
   redirect(`/vacatures/${created.id}`);
 }
@@ -128,7 +126,7 @@ export async function updateVacancy(
   if (!parsed.success) return parsed.state;
 
   await db.vacancy.update({ where: { id }, data: toData(parsed.data) });
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
   redirect(`/vacatures/${id}`);
 }
@@ -141,8 +139,8 @@ export async function deleteVacancy(formData: FormData) {
   } catch {
     redirect(`/vacatures/${id}?error=in-use`);
   }
-  revalidatePath("/vacatures");
-  redirect("/vacatures");
+  revalidatePath("/online/vacatures");
+  redirect("/online/vacatures");
 }
 
 /** AI: rewrite the raw vacancy into a professional text + LinkedIn post. */
@@ -154,7 +152,7 @@ export async function improveVacancy(formData: FormData) {
   } catch {
     redirect(`/vacatures/${id}?error=ai`);
   }
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
   redirect(`/vacatures/${id}`);
 }
@@ -192,13 +190,11 @@ export async function saveVacancyContent(formData: FormData) {
     await db.deal.updateMany({ where: { vacancyId: id }, data: { durationText: text("duration") } });
   }
 
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
-  revalidatePath("/website");
   revalidatePath("/vacaturehub", "layout");
-  // Na publiceren terug naar de vacaturelijst (tab Online); LinkedIn start je
-  // daar zelf met de LinkedIn-knop. Alleen opslaan → terug naar de vacature.
-  if (publish) redirect("/website?tab=online");
+  // Na publiceren terug naar het werkbord, waar hij nu bij LinkedIn staat.
+  if (publish) redirect("/online/vacatures?stap=social");
   redirect(`/vacatures/${id}?saved=1`);
 }
 
@@ -219,7 +215,7 @@ export async function saveLinkedinPost(formData: FormData) {
 
   await db.vacancy.update({ where: { id }, data: { linkedinPost: post || null } });
 
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
   revalidatePath("/website/linkedin");
   revalidatePath("/online", "layout");
@@ -235,7 +231,7 @@ export async function filterRelevance(formData: FormData) {
   } catch {
     redirect(`/vacatures/${id}?error=ai`);
   }
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
   redirect(`/vacatures/${id}`);
 }
@@ -260,9 +256,8 @@ export async function publishVacancy(formData: FormData) {
     data: { status: "PUBLISHED", publishedAt: new Date() },
   });
 
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
-  revalidatePath("/website");
   redirect(backTo(formData, id));
 }
 
@@ -271,9 +266,8 @@ export async function pauseVacancy(formData: FormData) {
   const id = String(formData.get("id") ?? "");
   if (!id) return;
   await db.vacancy.update({ where: { id }, data: { status: "PAUSED" } });
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
-  revalidatePath("/website");
   redirect(backTo(formData, id));
 }
 
@@ -286,9 +280,8 @@ export async function resumeVacancy(formData: FormData) {
     where: { id },
     data: { status: "PUBLISHED", publishedAt: vacancy?.publishedAt ?? new Date() },
   });
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
-  revalidatePath("/website");
   redirect(backTo(formData, id));
 }
 
@@ -297,7 +290,7 @@ export async function unpublishVacancy(formData: FormData) {
   if (!id) return;
 
   const vacancy = await db.vacancy.findUnique({ where: { id } });
-  if (!vacancy) redirect("/vacatures");
+  if (!vacancy) redirect("/online/vacatures");
 
   await db.vacancy.update({
     where: { id },
@@ -307,7 +300,7 @@ export async function unpublishVacancy(formData: FormData) {
     },
   });
 
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath(`/vacatures/${id}`);
   redirect(`/vacatures/${id}`);
 }
@@ -341,7 +334,7 @@ export async function importVacancies(formData: FormData) {
     });
   }
 
-  revalidatePath("/vacatures");
+  revalidatePath("/online/vacatures");
   revalidatePath("/vacaturehub");
   redirect("/vacaturehub");
 }
