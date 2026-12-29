@@ -97,7 +97,8 @@ function Verdeling({m}:{m:Metingen[number]}){
 export function Verkenner({id,tabs,metingen,jaar,nu,maand,code,tijd,vorige}:{id:Onderwerp;tabs:Onderwerp[];metingen:Metingen;jaar:number;nu:number;maand:number;code:string;tijd:string;vorige:string}){
   const router=useRouter();
   const [zoek,setZoek]=useState("");
-  const [index,kies]=useState(0);
+  // Open op het eerste kengetal met cijfers, niet op een lege grafiek.
+  const [index,kies]=useState(()=>Math.max(0,metingen.findIndex(k=>k.aantal>0)));
   const m=metingen[index];
   const periode=(v:string,y=jaar)=>router.push(`?year=${y}&periode=${v}`);
   const getoond=(m?.groepen??[]).filter(r=>r.label.toLowerCase().includes(zoek.trim().toLowerCase()));

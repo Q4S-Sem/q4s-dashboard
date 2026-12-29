@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { margePct, margePer, vraagAanbod } from "../src/lib/groei";
+import { margePct, margePer, vakGroep, vraagAanbod } from "../src/lib/groei";
 
 const p = (klant: string, verkoop: number, inkoop: number) => ({ naam: "x", klant, vak: "QC", verkoop, inkoop });
 
@@ -20,4 +20,8 @@ test("vraag en aanbod: grootste tekort eerst, vakken zonder vraag tellen ook mee
     { vak: "Lassen", plekken: 0, mensen: 1 },
     { vak: "QC", plekken: 1, mensen: 2 },
   ]);
+});
+
+test("QA en QC tellen samen als QA/QC, andere vakken blijven zichzelf", () => {
+  assert.deepEqual(["QA", "QC", "QA/QC", "NDO / NDT"].map(vakGroep), ["QA/QC", "QA/QC", "QA/QC", "NDO / NDT"]);
 });

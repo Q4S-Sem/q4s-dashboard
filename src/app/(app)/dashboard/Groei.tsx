@@ -2,13 +2,13 @@ import type { LucideIcon } from "lucide-react";
 import { AlarmClock, Armchair, Award, Banknote, CalendarX, CheckCircle2, ChevronDown, Hourglass, TrendingDown } from "lucide-react";
 import { db } from "@/lib/db";
 import { CANDIDATE_AVAILABLE_VALUES, DISCIPLINES, disciplineValueOf, labelFor } from "@/lib/domain";
-import { LAGE_MARGE_PCT, margePct, margePer, vraagAanbod } from "@/lib/groei";
+import { LAGE_MARGE_PCT, margePct, margePer, vakGroep, vraagAanbod } from "@/lib/groei";
 import { computeTimesheetMoney, isDagtarief, UREN_PER_DAG } from "@/lib/toeslag";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const DAG = 86_400_000;
 const datum = (d: Date) => d.toLocaleDateString("nl-NL", { day: "numeric", month: "short" });
-const vakLabel = (v: string | null) => (v ? labelFor(DISCIPLINES, disciplineValueOf(v)) : "Niet ingevuld");
+const vakLabel = (v: string | null) => (v ? vakGroep(labelFor(DISCIPLINES, disciplineValueOf(v))) : "Niet ingevuld");
 const som = (a: number[]) => a.reduce((x, y) => x + y, 0);
 
 type Lek = { titel: string; uitleg: string; icoon: LucideIcon; waarde: string; rijen: { naam: string; info: string }[] };
@@ -124,7 +124,7 @@ export async function Groei() {
                 const tekort = b.plekken - b.mensen;
                 return (
                   <li key={b.vak}>
-                    <div className="mb-1.5 flex justify-between gap-3 text-[13px]"><span className="font-medium text-ink-900">{b.vak}</span><span className={tekort > 0 ? "font-medium text-brand-700" : "text-ink-600"}>{tekort > 0 ? `${tekort} mensen tekort` : tekort < 0 ? `${-tekort} over: zoek opdrachten` : "In balans"}</span></div>
+                    <div className="mb-1.5 flex justify-between gap-3 text-[13px]"><span className="font-medium text-ink-900">{b.vak}</span><span className={tekort > 0 ? "font-medium text-brand-700" : "text-ink-600"}>{tekort > 0 ? `${tekort} ${tekort === 1 ? "persoon" : "mensen"} tekort` : tekort < 0 ? `${-tekort} over: zoek opdrachten` : "In balans"}</span></div>
                     <Staaf label="Plekken" n={b.plekken} max={max} kleur="bg-brand-600" />
                     <Staaf label="Mensen" n={b.mensen} max={max} kleur="bg-ink-800" />
                   </li>

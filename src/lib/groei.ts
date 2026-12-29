@@ -7,6 +7,9 @@ export const LAGE_MARGE_PCT = 10;
 
 export type MargePlaatsing = { naam: string; klant: string; vak: string; verkoop: number; inkoop: number };
 
+/** QA, QC en QA/QC zijn voor vraag en aanbod hetzelfde vak; los geteld lijkt er een tekort dat er niet is. */
+export const vakGroep = (label: string) => (/^(QA|QC)$/.test(label) ? "QA/QC" : label);
+
 /** Marge als percentage van het verkooptarief; null als een van de tarieven ontbreekt (bv. in dienst). */
 export function margePct(p: { verkoop: number; inkoop: number }): number | null {
   return p.verkoop > 0 && p.inkoop > 0 ? Math.round(((p.verkoop - p.inkoop) / p.verkoop) * 1000) / 10 : null;
