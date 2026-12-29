@@ -17,11 +17,8 @@ export type LinkedInCardData = {
   foto?: number;
   /** Naam van de foto. Vast na het vertalen: de Engelse titel mag geen andere foto geven. */
   fotoNaam?: string;
-  /** Opmaak van de kaart (KAART_STIJLEN); leeg = wisselt mee met de foto. */
-  stijl?: number;
 };
 
-export const KAART_STIJLEN = ["Foto groot", "Hele foto", "Met taken"] as const;
 
 /** Standaard oproep-regel onderaan de kaart (door de gebruiker aanpasbaar). */
 export const DEFAULT_CTA = "Apply in 2 minutes";
@@ -140,13 +137,11 @@ export function cardToParams(d: LinkedInCardData): URLSearchParams {
   d.points.forEach((pt) => p.append("point", pt));
   if (d.foto) p.set("foto", String(d.foto));
   if (d.fotoNaam) p.set("fotoNaam", d.fotoNaam);
-  if (d.stijl !== undefined) p.set("stijl", String(d.stijl));
   return p;
 }
 
 /** Lees de kaart-data terug uit URL-query params (in de OG-route). */
 export function cardFromParams(sp: URLSearchParams): LinkedInCardData {
-  const foto = Number(sp.get("foto")) || 0;
   return {
     discipline: sp.get("discipline") || "Opdracht",
     title: sp.get("title") || "Nieuwe opdracht",
@@ -157,8 +152,7 @@ export function cardFromParams(sp: URLSearchParams): LinkedInCardData {
     points: sp.getAll("point").filter(Boolean).slice(0, 4),
     cta: sp.get("cta") || DEFAULT_CTA,
     badge: sp.get("badge") || DEFAULT_BADGE,
-    foto,
+    foto: Number(sp.get("foto")) || 0,
     fotoNaam: sp.get("fotoNaam") || undefined,
-    stijl: Math.abs(Math.trunc(Number(sp.get("stijl") ?? foto) || 0)) % KAART_STIJLEN.length,
   };
 }

@@ -9,7 +9,7 @@ import { buttonVariants, SEGMENT_GROEP, segmentVariants } from "@/components/ui/
 import { kopieer, KopieerKnop } from "@/components/ui/kopieer-knop";
 import { cn } from "@/lib/utils";
 import { ZOEK_ICOON, ZOEK_INPUT } from "@/components/ui/tabel-zoek";
-import { cardToParams, KAART_STIJLEN, type LinkedInCardData } from "@/lib/linkedin-card";
+import { cardToParams, type LinkedInCardData } from "@/lib/linkedin-card";
 import { fotosVoor } from "@/lib/linkedin-foto";
 import {
   buildLinkedinPost,
@@ -311,13 +311,6 @@ export function LinkedInStudio({
           <Card className="overflow-hidden">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-ink-100 px-4 py-3">
               <h2 className="text-sm font-semibold text-ink-900">Afbeelding</h2>
-              <div className={SEGMENT_GROEP} role="group" aria-label="Stijl van de afbeelding">
-                {KAART_STIJLEN.map((s, i) => (
-                  <button key={s} type="button" disabled={vertalen} aria-pressed={kaart.stijl === i} onClick={() => setKaart({ stijl: i })} className={segmentVariants(kaart.stijl === i, "px-2")}>
-                    {s}
-                  </button>
-                ))}
-              </div>
             </div>
             {vertalen ? (
               <div className="flex aspect-[4/5] w-full items-center justify-center gap-2 bg-ink-50 text-sm text-ink-500">
@@ -350,22 +343,21 @@ export function LinkedInStudio({
               <div className="space-y-2 px-4 pb-4">
                 <Input value={kaart.title} disabled={vertalen} onChange={(e) => setKaart({ title: e.target.value })} aria-label="Functietitel" className="h-8" />
                 <Input value={kaart.location} disabled={vertalen} onChange={(e) => setKaart({ location: e.target.value })} aria-label="Plaats" placeholder="Plaats" className="h-8" />
-                {kaart.stijl === 2 &&
-                  [0, 1, 2].map((i) => (
-                    <Input
-                      key={i}
-                      value={kaart.points[i] ?? ""}
-                      disabled={vertalen}
-                      onChange={(e) => {
-                        const p = [...kaart.points];
-                        p[i] = e.target.value;
-                        setKaart({ points: p });
-                      }}
-                      placeholder={`Taak ${i + 1}`}
-                      aria-label={`Taak ${i + 1}`}
-                      className="h-8"
-                    />
-                  ))}
+                {[0, 1, 2].map((i) => (
+                  <Input
+                    key={i}
+                    value={kaart.points[i] ?? ""}
+                    disabled={vertalen}
+                    onChange={(e) => {
+                      const p = [...kaart.points];
+                      p[i] = e.target.value;
+                      setKaart({ points: p });
+                    }}
+                    placeholder={`Taak ${i + 1}`}
+                    aria-label={`Taak ${i + 1}`}
+                    className="h-8"
+                  />
+                ))}
                 <Input value={kaart.cta} disabled={vertalen} onChange={(e) => setKaart({ cta: e.target.value })} aria-label="Actieregel" className="h-8" />
               </div>
             </details>

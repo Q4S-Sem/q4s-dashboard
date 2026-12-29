@@ -1,7 +1,7 @@
 import { db } from "@/lib/db";
 import { getCompanySettings } from "@/lib/settings";
 import { PaginaKop } from "@/components/ui/filter-tegels";
-import { cardDefaultsFromVacancy, KAART_STIJLEN } from "@/lib/linkedin-card";
+import { cardDefaultsFromVacancy } from "@/lib/linkedin-card";
 import { fotoNaam, verdeelFotos } from "@/lib/linkedin-foto";
 import { LinkedInStudio, type StudioVacature } from "./LinkedInStudio";
 
@@ -35,8 +35,6 @@ export default async function LinkedInStudioPage({ searchParams }: { searchParam
   // Oudste eerst verdelen: een nieuwe vacature verandert de foto's van eerdere posts niet.
   const oudsteEerst = [...vacancies].reverse();
   const fotoNr = verdeelFotos(oudsteEerst.map((v) => ({ id: v.id, vakgebied: v.discipline ?? "", titel: v.title })));
-  // De kaartstijl loopt gewoon rond, zodat de tijdlijn niet steeds hetzelfde beeld toont.
-  const stijlNr = new Map(oudsteEerst.map((v, i) => [v.id, i % KAART_STIJLEN.length]));
 
   const vacatures: StudioVacature[] = vacancies.map((v) => ({
       id: v.id,
@@ -55,7 +53,6 @@ export default async function LinkedInStudioPage({ searchParams }: { searchParam
         foto: fotoNr.get(v.id) ?? 0,
         // Op naam vastgezet: na het vertalen van de titel blijft het dezelfde foto.
         fotoNaam: fotoNaam(v.discipline ?? "", v.title, fotoNr.get(v.id)),
-        stijl: stijlNr.get(v.id) ?? 0,
       },
       gepostOp: v.socialPosts[0]?.publishedAt?.toISOString() ?? null,
     }));
